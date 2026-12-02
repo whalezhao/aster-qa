@@ -14,7 +14,7 @@ const runnerRoot = path.resolve(here, '..');
 const sessionScript = path.join(here, 'playground-session.mjs');
 
 const CONTROL_PORT = Number(process.env.PLAYGROUND_CONTROL_PORT || 5801);
-const UI_PORT_BASE = Number(process.env.PLAYGROUND_UI_PORT_BASE || 5900);
+const UI_PORT_BASE = Number(process.env.PLAYGROUND_UI_PORT_BASE || 19000);
 const UI_INTERNAL_BASE = UI_PORT_BASE + 1000;
 const SLOTS = Math.max(1, Number(process.env.PLAYGROUND_SLOTS || 10));
 const CONTROL_TOKEN = process.env.PLAYGROUND_TOKEN || '';

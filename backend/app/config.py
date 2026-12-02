@@ -54,7 +54,7 @@ class Settings(BaseSettings):
     # Midscene Playground 控制服务地址（只在内网访问）
     # 调试台容器池：controlPort:uiPortBase,...；每个容器内再分 PLAYGROUND_SLOTS 个槽位
     playground_host: str = "127.0.0.1"
-    playground_pool: str = "5801:5900"
+    playground_pool: str = "5801:19000"
     playground_slots: int = 10
     # 单个用户同时打开的调试会话上限
     playground_max_sessions_per_user: int = 2
