@@ -24,6 +24,10 @@ const READY_TIMEOUT_MS = Number(
 const IDLE_TIMEOUT_MS = Number(
   process.env.PLAYGROUND_IDLE_TIMEOUT_MS || 10 * 60 * 1000,
 );
+// 重放已经跑完（或停下）后，再留一段时间给用户手动操作，然后自动回收
+const COMPLETED_TIMEOUT_MS = Number(
+  process.env.PLAYGROUND_COMPLETED_TIMEOUT_MS || 10 * 60 * 1000,
+);
 const MAX_SESSION_MS = Number(
   process.env.PLAYGROUND_MAX_SESSION_MS || 2 * 60 * 60 * 1000,
 );
@@ -40,6 +44,7 @@ const slots = Array.from({ length: SLOTS }, (_, slot) => ({
   child: null,
   tmpDir: null,
   readyTimer: null,
+  completedAt: null,
   stopping: null,
   lastActivityAt: 0,
   state: idleState(),
@@ -58,6 +63,8 @@ function snapshot(record) {
     token: record.token,
     owner: record.owner,
     context: record.context,
+    project_id: record.projectId,
+    team_id: record.teamId,
     status: record.state.status,
     label: record.state.label,
     startedAt: record.state.startedAt,
@@ -112,6 +119,9 @@ function releaseSlot(record, id, reason) {
   record.token = null;
   record.owner = null;
   record.context = null;
+  record.projectId = null;
+  record.teamId = null;
+  record.completedAt = null;
   record.stopping = null;
   record.state = idleState();
   record.lastActivityAt = 0;
@@ -331,6 +341,9 @@ function spawnSession(payload) {
   record.token = randomUUID();
   record.owner = payload.owner || null;
   record.context = payload.context || null;
+  record.projectId = payload.projectId || null;
+  record.teamId = payload.teamId || null;
+  record.completedAt = null;
   record.stopping = null;
   record.state = {
     status: 'starting',
@@ -369,6 +382,8 @@ function spawnSession(payload) {
     record.token = null;
     record.owner = null;
     record.context = null;
+    record.projectId = null;
+    record.teamId = null;
     if (record.state.status !== 'ready') {
       record.state.status = 'failed';
       record.state.error = record.state.error || `调试台进程退出（${code}）`;
@@ -453,6 +468,13 @@ const server = http.createServer(async (req, res) => {
       res.end(JSON.stringify(created));
       return;
     }
+    const completed = req.url.match(/^\/sessions\/([^/]+)\/completed$/);
+    if (req.method === 'POST' && completed) {
+      const record = findById(decodeURIComponent(completed[1]));
+      if (record) record.completedAt = Date.now();
+      res.end(JSON.stringify({ ok: true, active: Boolean(record) }));
+      return;
+    }
     const keepalive = req.url.match(/^\/sessions\/([^/]+)\/keepalive$/);
     if (req.method === 'POST' && keepalive) {
       const record = findById(decodeURIComponent(keepalive[1]));
@@ -489,12 +511,20 @@ cleanupStaleDirs();
 // 页面的心跳负责续命；同时兜底空闲超时和单会话最长时长
 const sweepMs = Math.min(
   60000,
-  Math.max(5000, Math.min(IDLE_TIMEOUT_MS, MAX_SESSION_MS) / 4),
+  Math.max(
+    5000,
+    Math.min(IDLE_TIMEOUT_MS, MAX_SESSION_MS, COMPLETED_TIMEOUT_MS) / 4,
+  ),
 );
 setInterval(() => {
   const now = Date.now();
   for (const record of slots) {
     if (!record.child || record.state.status !== 'ready') continue;
+    if (record.completedAt && now - record.completedAt > COMPLETED_TIMEOUT_MS) {
+      console.log(`slot ${record.slot} completed timeout, closing`);
+      void stopSlot(record, 'completed-timeout');
+      continue;
+    }
     if (now - record.lastActivityAt > IDLE_TIMEOUT_MS) {
       console.log(`slot ${record.slot} idle timeout, closing`);
       void stopSlot(record, 'idle-timeout');

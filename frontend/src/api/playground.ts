@@ -73,6 +73,14 @@ export async function getPlaygroundSessionStatus(
   return data;
 }
 
+export async function markPlaygroundSessionCompleted(
+  sessionId: string,
+): Promise<void> {
+  await http.post(
+    `/api/playground/sessions/${encodeURIComponent(sessionId)}/completed`,
+  );
+}
+
 export async function keepalivePlaygroundSession(
   sessionId: string,
 ): Promise<void> {
@@ -100,6 +108,10 @@ export interface PlaygroundDebugger {
   error?: string | null;
   duration_ms?: number | null;
   owner?: string | null;
+  project_id?: string | null;
+  team_id?: string | null;
+  /** 当前用户是否可以释放这个会话（自己的 / 本团队管理范围 / 平台管理员） */
+  can_release?: boolean;
 }
 
 export interface PlaygroundHistoryItem {

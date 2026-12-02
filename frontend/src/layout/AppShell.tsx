@@ -141,11 +141,10 @@ export default function AppShell() {
   const routes = [
     ...menuRoutes.slice(0, 5),
     ...(canSeeWorkers
-      ? [
-          { path: '/workers', name: '执行器', icon: <ClusterOutlined /> },
-          { path: '/debuggers', name: '调试器', icon: <DesktopOutlined /> },
-        ]
+      ? [{ path: '/workers', name: '执行器', icon: <ClusterOutlined /> }]
       : []),
+    // 调试器对所有成员开放，释放操作只允许处理自己的会话
+    { path: '/debuggers', name: '调试器', icon: <DesktopOutlined /> },
     ...menuRoutes.slice(5),
   ].map((item) => ({
     ...item,

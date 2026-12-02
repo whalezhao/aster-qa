@@ -33,6 +33,7 @@ const STATUS: Record<
 const END_REASONS: Record<string, string> = {
   closed: '手动关闭',
   'idle-timeout': '空闲超时',
+  'completed-timeout': '跑完后超时回收',
   'max-duration': '超时释放',
   exited: '进程退出',
   shutdown: '服务停止',
@@ -167,7 +168,8 @@ export default function Debuggers() {
             {
               title: t('操作'),
               render: (_: unknown, row: PlaygroundDebugger) =>
-                row.status === 'busy' || row.status === 'failed' ? (
+                row.can_release &&
+                (row.status === 'busy' || row.status === 'failed') ? (
                   <Popconfirm
                     title={t('释放这个调试槽位？')}
                     description={t('当前调试会话会被立即关闭。')}

@@ -9,6 +9,7 @@ import {
   createPlaygroundSession,
   getPlaygroundSessionStatus,
   keepalivePlaygroundSession,
+  markPlaygroundSessionCompleted,
   releaseMyPlaygroundSessions,
   type PlaygroundPrefix,
   type PlaygroundPrompt,
@@ -81,6 +82,7 @@ export default function DebugModal({
   const [frameKey, setFrameKey] = useState(0);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const promptsSent = useRef(false);
+  const completionSent = useRef(false);
   // StrictMode/快速重试时，过期的创建结果要自己关掉，别留下没人管的会话
   const generationRef = useRef(0);
   const mountedRef = useRef(false);
@@ -136,6 +138,7 @@ export default function DebugModal({
       }
       queryClient.removeQueries({ queryKey: ['playground-status'] });
       promptsSent.current = false;
+      completionSent.current = false;
       setPromptProgress({});
       setPrefixError(null);
       setError(null);
@@ -250,8 +253,13 @@ export default function DebugModal({
         }));
         return;
       }
-      if (data.type === 'qa-prefix-done' && data.error) {
-        setPrefixError(data.error);
+      if (data.type === 'qa-prefix-done') {
+        if (data.error) setPrefixError(data.error);
+        const current = sessionRef.current;
+        if (current && !completionSent.current) {
+          completionSent.current = true;
+          void markPlaygroundSessionCompleted(current.id).catch(() => {});
+        }
       }
     }
     window.addEventListener('message', onMessage);

@@ -25,14 +25,15 @@ from sqlalchemy import select
 
 from ..browser_proxy import resolve_browser_proxy
 from ..config import get_settings
-from ..deps import (
-    CurrentUser,
-    DbSession,
-    require_people_admin,
-    require_project_access,
-)
+from ..deps import CurrentUser, DbSession, require_project_access
 from ..environments import load_environment_variables
-from ..models import Project, ProjectEnvironment, ProjectFile, ProjectModelConfig
+from ..models import (
+    Project,
+    ProjectEnvironment,
+    ProjectFile,
+    ProjectModelConfig,
+    TeamMember,
+)
 from ..project_files import resolve_storage_path
 from ..runner import staging
 
@@ -390,6 +391,34 @@ def _find_reusable_session(
     return (ready or candidates)[0] if candidates else None
 
 
+async def _can_release(
+    db: DbSession, user: CurrentUser, slot: dict
+) -> bool:
+    """成员只能释放自己的；团队管理员/拥有者可释放本团队项目的；平台管理员全部。"""
+    if not slot.get("id"):
+        return False
+    if slot.get("owner") == str(user.id):
+        return True
+    if getattr(user, "is_superuser", False):
+        return True
+    team_id = slot.get("team_id")
+    if not team_id:
+        return False
+    try:
+        team_uuid = uuid.UUID(str(team_id))
+    except ValueError:
+        return False
+    role = (
+        await db.execute(
+            select(TeamMember.role).where(
+                TeamMember.team_id == team_uuid,
+                TeamMember.user_id == user.id,
+            )
+        )
+    ).scalar_one_or_none()
+    return role in ("owner", "admin")
+
+
 def _debugger_state(slots: list[dict]) -> list[dict]:
     """控制服务槽位 → 状态页条目。"""
     result: list[dict] = []
@@ -404,6 +433,9 @@ def _debugger_state(slots: list[dict]) -> list[dict]:
         result.append(
             {
                 "slot": item.get("slot"),
+                "id": item.get("id"),
+                "project_id": item.get("project_id"),
+                "team_id": item.get("team_id"),
                 "ui_port": item.get("uiPort"),
                 "status": value,
                 "label": item.get("label"),
@@ -477,6 +509,8 @@ async def create_playground_session(
         "files": file_rows,
         "cacheDir": str(cache_dir),
         "context": body.context_key or None,
+        "projectId": str(project.id),
+        "teamId": str(project.team_id),
     }
     public_host = _public_host(request)
     settings = get_settings()
@@ -633,6 +667,22 @@ async def playground_keepalive(
     )
 
 
+@router.post("/api/playground/sessions/{session_id}/completed")
+async def playground_session_completed(
+    session_id: str, user: CurrentUser, db: DbSession
+) -> dict:
+    """重放已经跑完：通知容器开始完成超时计时。"""
+    _ = db
+    port, control_id = _session_target(session_id, user)
+    if await _current_on(port, control_id) is None:
+        return {"ok": True}
+    return await _call_control(
+        port,
+        "POST",
+        f"/sessions/{quote(control_id, safe='')}/completed",
+    )
+
+
 @router.delete("/api/playground/sessions/{session_id}")
 async def close_playground_session(
     session_id: str, user: CurrentUser, db: DbSession
@@ -648,7 +698,6 @@ async def close_playground_session(
 
 @router.get("/api/playground/pool")
 async def playground_pool(user: CurrentUser, db: DbSession) -> dict:
-    await require_people_admin(db, user)
     settings = get_settings()
     per_container = max(1, settings.playground_slots)
     debuggers: list[dict] = []
@@ -671,6 +720,9 @@ async def playground_pool(user: CurrentUser, db: DbSession) -> dict:
                         "error": str(exc.detail),
                         "duration_ms": None,
                         "owner": None,
+                        "project_id": None,
+                        "team_id": None,
+                        "can_release": False,
                     }
                 )
             continue
@@ -702,6 +754,9 @@ async def playground_pool(user: CurrentUser, db: DbSession) -> dict:
                     "error": item["error"],
                     "duration_ms": duration,
                     "owner": item["owner"],
+                    "project_id": item.get("project_id"),
+                    "team_id": item.get("team_id"),
+                    "can_release": await _can_release(db, user, item),
                 }
             )
         try:
@@ -725,7 +780,6 @@ async def playground_pool(user: CurrentUser, db: DbSession) -> dict:
 async def release_pool_slot(
     container: int, slot: int, user: CurrentUser, db: DbSession
 ) -> dict:
-    await require_people_admin(db, user)
     members = _pool_members()
     if container < 0 or container >= len(members):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "调试器不存在")
@@ -733,6 +787,11 @@ async def release_pool_slot(
     data = await _call_control(port, "GET", "/sessions")
     for item in data.get("slots") or []:
         if item.get("slot") == slot and item.get("id"):
+            if not await _can_release(db, user, item):
+                raise HTTPException(
+                    status.HTTP_403_FORBIDDEN,
+                    "只能释放自己的调试会话，或你所管理项目的会话",
+                )
             await _call_control(
                 port, "DELETE", f"/sessions/{quote(item['id'], safe='')}"
             )

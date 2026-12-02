@@ -77,6 +77,7 @@ export const pages: Record<string, string> = {
   结束原因: 'End reason',
   手动关闭: 'Closed manually',
   空闲超时: 'Idle timeout',
+  跑完后超时回收: 'Auto-released after replay finished',
   超时释放: 'Max duration reached',
   进程退出: 'Process exited',
   服务停止: 'Service stopped',
@@ -95,6 +96,7 @@ export const pages: Record<string, string> = {
   '调试槽位都满了或调试器离线，请稍后再试':
     'All debug slots are busy or debuggers are offline; please try again later',
   释放我的旧调试会话: 'Release my old debug sessions',
+  只能释放自己的调试会话: 'You can only release your own debug sessions',
   上次的调试还没有结束: 'The previous debug session is still running',
   '无法开始新的调试，请先关闭上次的调试。':
     'A new debug session cannot start; close the previous one first.',
