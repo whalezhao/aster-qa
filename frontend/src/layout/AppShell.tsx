@@ -8,6 +8,7 @@ import {
   BarChartOutlined,
   ClusterOutlined,
   DashboardOutlined,
+  DesktopOutlined,
   FileSearchOutlined,
   MoonOutlined,
   PlayCircleOutlined,
@@ -42,6 +43,7 @@ const NAV_EN: Record<string, string> = {
   测试团队: 'Test teams',
   人员: 'Users',
   执行器: 'Runners',
+  调试器: 'Debuggers',
 };
 
 // 入口顺序按使用频率：干活（系统/任务/执行）在前，组织和配置（测试团队/人员）在后
@@ -78,6 +80,7 @@ const MENU_PREFIXES = [
   '/runs',
   '/stats',
   '/workers',
+  '/debuggers',
   '/release-notes',
 ];
 
@@ -135,15 +138,16 @@ export default function AppShell() {
 
   const activePath = MENU_PREFIXES.find((p) => location.pathname.startsWith(p)) ?? '/';
   const canSeeWorkers = user?.teams.some((t) => t.role !== 'member') ?? false;
-  const routes = (
-    canSeeWorkers
+  const routes = [
+    ...menuRoutes.slice(0, 5),
+    ...(canSeeWorkers
       ? [
-          ...menuRoutes.slice(0, 5),
           { path: '/workers', name: '执行器', icon: <ClusterOutlined /> },
-          ...menuRoutes.slice(5),
+          { path: '/debuggers', name: '调试器', icon: <DesktopOutlined /> },
         ]
-      : menuRoutes
-  ).map((item) => ({
+      : []),
+    ...menuRoutes.slice(5),
+  ].map((item) => ({
     ...item,
     name: getLocale() === 'en' ? (NAV_EN[item.name] ?? t(item.name)) : item.name,
   }));

@@ -24,6 +24,7 @@ const BatchReport = lazy(() => import('./pages/BatchReport'));
 const RunDetail = lazy(() => import('./pages/RunDetail'));
 const Stats = lazy(() => import('./pages/Stats'));
 const Workers = lazy(() => import('./pages/Workers'));
+const Debuggers = lazy(() => import('./pages/Debuggers'));
 const Users = lazy(() => import('./pages/Users'));
 const ReleaseNotes = lazy(() => import('./pages/ReleaseNotes'));
 
@@ -79,6 +80,7 @@ export default function App() {
         <Route path="/runs/:rid" element={<RunDetail />} />
         <Route path="/stats" element={<Stats />} />
         <Route path="/workers" element={<Workers />} />
+        <Route path="/debuggers" element={<Debuggers />} />
         <Route path="/release-notes" element={<ReleaseNotes />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

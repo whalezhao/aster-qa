@@ -17,7 +17,7 @@ import shutil
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import get_settings
@@ -31,10 +31,15 @@ INTERVAL_SECONDS = 24 * 3600
 
 
 async def collect_artifacts(
-    db: AsyncSession, runner_root: Path, keep_days: int, keep_per_task: int
+    db: AsyncSession,
+    runner_root: Path,
+    keep_days: int,
+    keep_per_task: int,
+    debug_hours: int = 24,
 ) -> list[tuple[Path, str]]:
     """返回 (要删的工作目录, 原因)。两种规则取并集。"""
     cutoff = datetime.now(UTC) - timedelta(days=keep_days)
+    debug_cutoff = datetime.now(UTC) - timedelta(hours=debug_hours)
     runs = list(
         (
             await db.execute(
@@ -53,6 +58,13 @@ async def collect_artifacts(
             continue
         work_dir = Path(run.work_dir)
         if not work_dir.is_relative_to(runner_root) or not work_dir.exists():
+            continue
+
+        if run.is_debug:
+            # 试跑只是临时调试：产物和记录都只留一小段时间
+            ended = run.ended_at or run.started_at or run.created_at
+            if ended < debug_cutoff:
+                victims[work_dir] = f"试跑产物超过 {debug_hours} 小时"
             continue
 
         if run.task_id is not None:
@@ -91,13 +103,26 @@ async def purge_artifacts_once() -> tuple[int, int]:
     if not settings.artifact_cleanup_enabled:
         return (0, 0)
 
+    debug_hours = settings.artifact_debug_retention_hours
     async with SessionLocal() as db:
         victims = await collect_artifacts(
             db,
             settings.runner_path,
             settings.artifact_retention_days,
             settings.artifact_keep_per_task,
+            debug_hours,
         )
+        # 试跑的 run 行也一并清掉：它是临时会话，不该在执行记录里留档
+        debug_cutoff = datetime.now(UTC) - timedelta(hours=debug_hours)
+        await db.execute(
+            delete(Run).where(
+                Run.is_debug.is_(True),
+                Run.status.in_(TERMINAL),
+                func.coalesce(Run.ended_at, Run.started_at, Run.created_at)
+                < debug_cutoff,
+            )
+        )
+        await db.commit()
 
     removed = 0
     for path, _reason in victims:

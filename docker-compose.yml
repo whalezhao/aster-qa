@@ -21,6 +21,35 @@ x-backend-env: &backend-env
   # 环境编辑里可选的网络出口：code:名称:代理地址，逗号分隔。
   # 例：sinopharm:国药司库:http://127.0.0.1:8889,cnpc:CNPC:socks5://127.0.0.1:11081
   BROWSER_PROXY_OPTIONS: ${BROWSER_PROXY_OPTIONS:-}
+  # 调试台容器池：控制端口:UI 端口基数；每个容器再分 PLAYGROUND_SLOTS 个槽位
+  # 控制端口 58xx，UI 端口 59xx（两段不能重叠）
+  PLAYGROUND_HOST: ${PLAYGROUND_HOST:-host.docker.internal}
+  PLAYGROUND_POOL: ${PLAYGROUND_POOL:-5801:5900,5811:5910,5821:5920}
+  PLAYGROUND_SLOTS: ${PLAYGROUND_SLOTS:-10}
+  # 浏览器访问调试台 UI 用的主机名；留空取请求 Host
+  PLAYGROUND_PUBLIC_HOST: ${PLAYGROUND_PUBLIC_HOST:-}
+  # 控制端口共享令牌（宿主机上其它进程也会看到这些端口）
+  PLAYGROUND_TOKEN: ${PLAYGROUND_TOKEN:-}
+
+# 调试台容器的公共配置；每个池成员只改控制/UI 端口
+x-playground-base: &playground-base
+  image: ${DOCKERHUB_NAMESPACE:-whalezhao}/aster-qa-worker:${ASTER_QA_VERSION:-latest}
+  build:
+    context: ./backend
+    dockerfile: Dockerfile.worker
+    args:
+      DEBIAN_MIRROR: ${DEBIAN_MIRROR:-}
+      PLAYWRIGHT_DOWNLOAD_HOST: ${PLAYWRIGHT_DOWNLOAD_HOST:-}
+      UV_INDEX_URL: ${UV_INDEX_URL:-}
+  restart: unless-stopped
+  network_mode: host
+  init: true
+  # 与 worker 共用 AI 缓存目录，调试重放能命中已执行的步骤
+  volumes:
+    - midscene_global:/app/runner/midscene_run
+  mem_limit: ${PLAYGROUND_MEM_LIMIT:-8g}
+  cpus: ${PLAYGROUND_CPUS:-4}
+  command: ["node", "/app/runner/scripts/playground-server.mjs"]
 
 services:
   postgres:
@@ -57,6 +86,9 @@ services:
       - test_assets:/app/assets
     ports:
       - "${API_PORT:-8000}:8000"
+    # 访问宿主机上的 playground 控制服务
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       postgres:
         condition: service_healthy
@@ -110,6 +142,42 @@ services:
     # 缩容/重启时给正在跑的用例留足时间，别把 run 中途杀掉
     stop_grace_period: 900s
 
+  # Midscene Playground 调试容器池：每个容器单会话，后端按空闲分配。
+  # 用 host 网络，调试时才能访问宿主机的 VPN 代理和被测内网地址。
+  # 控制端口 5801/5811/5821，UI 端口 5900+/5910+/5920+（需与 PLAYGROUND_POOL 对应）。
+  playground:
+    <<: *playground-base
+    environment:
+      HEADLESS: "true"
+      CHROMIUM_NO_SANDBOX: "1"
+      MIDSCENE_PLAYGROUND_HOST: "0.0.0.0"
+      PLAYGROUND_CONTROL_PORT: "5801"
+      PLAYGROUND_UI_PORT_BASE: "5900"
+      PLAYGROUND_SLOTS: "10"
+      PLAYGROUND_TOKEN: ${PLAYGROUND_TOKEN:-}
+
+  playground-2:
+    <<: *playground-base
+    environment:
+      HEADLESS: "true"
+      CHROMIUM_NO_SANDBOX: "1"
+      MIDSCENE_PLAYGROUND_HOST: "0.0.0.0"
+      PLAYGROUND_CONTROL_PORT: "5811"
+      PLAYGROUND_UI_PORT_BASE: "5910"
+      PLAYGROUND_SLOTS: "10"
+      PLAYGROUND_TOKEN: ${PLAYGROUND_TOKEN:-}
+
+  playground-3:
+    <<: *playground-base
+    environment:
+      HEADLESS: "true"
+      CHROMIUM_NO_SANDBOX: "1"
+      MIDSCENE_PLAYGROUND_HOST: "0.0.0.0"
+      PLAYGROUND_CONTROL_PORT: "5821"
+      PLAYGROUND_UI_PORT_BASE: "5920"
+      PLAYGROUND_SLOTS: "10"
+      PLAYGROUND_TOKEN: ${PLAYGROUND_TOKEN:-}
+
   web:
     image: ${DOCKERHUB_NAMESPACE:-whalezhao}/aster-qa-web:${ASTER_QA_VERSION:-latest}
     build:
@@ -119,6 +187,11 @@ services:
     restart: unless-stopped
     ports:
       - "${WEB_PORT:-8080}:80"
+      # 调试台（独立端口，playground UI 的根路径资源不和平台冲突）
+      - "${PLAYGROUND_WEB_PORT:-8081}:8081"
+    # 反代调试台（playground 在 host 网络）
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       api:
         condition: service_healthy

@@ -201,6 +201,7 @@ async def test_model_config(
     probe = SimpleNamespace(
         base_url=pick(body.base_url, row.base_url if row else None),
         model_name=pick(body.model_name, row.model_name if row else None),
+        model_family=row.model_family if row else None,
         api_key=pick(body.api_key, row.api_key if row else None),
         reasoning_enabled=row.reasoning_enabled if row else None,
     )

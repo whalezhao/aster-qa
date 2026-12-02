@@ -128,6 +128,15 @@ cases:
   `capture: { name: ORDER_NO, datasource: <数据源名>, sql: <单条 SELECT>, column: <列名>, params: [...] }`。
   只能指定 prompt、selector、sql 中的一个；不要套 `options`。
 
+其他框架节点（有需要时可用，参数按节点 schema 写）：
+- `observe: { act: <动作>, assert: <断言>, settleMs: <毫秒> }` —— 把动作、断言和前后截图作为一个观察窗口记录下来。
+- `recordToReport: { content: <结论文字> }` —— 往执行报告里写一段结论。
+- `setAIContext: { target: aiAct|aiAssert|default, context: <规则> }` —— 设置后续 AI 调用的上下文。
+- `evaluateJavaScript: <脚本>` / `javascript` —— 在页面内执行只读脚本。
+- `setViewportSize: { width, height }`、`setCookies: [...]`、`clearCookies: {}` —— 视口与 Cookie 控制。
+- `sleep: { ms }` / `wait: { duration, unit }` —— 固定等待；能用 `aiWaitFor` 就不要用。
+- `aiQuery: <自然语言>` 的返回值不会自动落成变量；需要变量时用 `capture`。
+
 ## 缓存（每个 aiAct 都必须显式判断）
 
 平台已开启执行缓存。缓存的正确写法是 `aiAct` 的选项，不是步骤的独立字段：
@@ -526,201 +535,6 @@ _CONTEXT_NODES = {"aiAct", "aiAssert", "aiWaitFor"}
 _MESSAGE_NODES = {"aiAssert"}
 
 
-def apply_step_options(yaml_text: str, overrides: list[dict]) -> str:
-    """按 (case 下标, 步骤下标) 给单步加执行选项。
-
-    `cache=False` → 删掉 `options.cacheable`（界面上的「不要这个键」）；
-    `deep_locate=True` → `options.deepLocate: true`（定位时多看一遍画面）。
-    下标以原文档为准：截断只会砍掉尾部，保留下来的步骤下标不变。
-    """
-    wanted = {
-        (int(o["case_index"]), int(o["step"])): o
-        for o in overrides
-        if isinstance(o, dict) and "case_index" in o and "step" in o
-    }
-    if not wanted:
-        return yaml_text
-    try:
-        doc = yaml.safe_load(yaml_text)
-    except yaml.YAMLError:
-        return yaml_text
-    if not isinstance(doc, dict) or not isinstance(doc.get("cases"), list):
-        return yaml_text
-    for case_index, case in enumerate(doc["cases"]):
-        if not isinstance(case, dict):
-            continue
-        steps = []
-        for step_index, step in enumerate(case.get("steps") or []):
-            override = wanted.get((case_index, step_index))
-            if (
-                not isinstance(override, dict)
-                or not isinstance(step, dict)
-                or len(step) != 1
-            ):
-                steps.append(step)
-                continue
-            node = next(iter(step))
-            value = step[node]
-            chosen = override
-            if node == "dbAssert":
-                base = dict(value) if isinstance(value, dict) else {}
-                fields = {
-                    "datasource": "datasource",
-                    "sql": "sql",
-                    "params": "params",
-                    "column": "column",
-                    "row": "row",
-                    "as_": "as",
-                    "tolerance": "tolerance",
-                    "prompt": "prompt",
-                    "selector": "selector",
-                    "ignore_case": "ignoreCase",
-                    "message": "message",
-                    "timeout_ms": "timeoutMs",
-                }
-                for source_key, yaml_key in fields.items():
-                    if source_key not in chosen:
-                        continue
-                    value_to_set = chosen[source_key]
-                    if (
-                        value_to_set is None
-                        or (isinstance(value_to_set, str) and not value_to_set.strip())
-                        or (isinstance(value_to_set, list) and not value_to_set)
-                    ):
-                        base.pop(yaml_key, None)
-                    elif isinstance(value_to_set, str):
-                        base[yaml_key] = value_to_set.strip()
-                    else:
-                        base[yaml_key] = value_to_set
-                    if yaml_key == "selector" and str(value_to_set or "").strip():
-                        base.pop("prompt", None)
-                    elif yaml_key == "prompt" and str(value_to_set or "").strip():
-                        base.pop("selector", None)
-                steps.append({node: base})
-                continue
-            if node in ("upload", "download"):
-                base = dict(value) if isinstance(value, dict) else {}
-                fields = {
-                    "prompt": "prompt",
-                    "file": "file",
-                    "files": "files",
-                }
-                if node == "download":
-                    fields.update(
-                        {
-                            "trigger": "trigger",
-                            "filename": "filename",
-                            "min_bytes": "minBytes",
-                            "timeout_ms": "timeoutMs",
-                            "save_as": "saveAs",
-                        }
-                    )
-                for source_key, yaml_key in fields.items():
-                    if source_key not in chosen:
-                        continue
-                    value_to_set = chosen[source_key]
-                    if (
-                        value_to_set is None
-                        or (isinstance(value_to_set, str) and not value_to_set.strip())
-                        or (isinstance(value_to_set, list) and not value_to_set)
-                    ):
-                        base.pop(yaml_key, None)
-                    elif isinstance(value_to_set, str):
-                        base[yaml_key] = value_to_set.strip()
-                    else:
-                        base[yaml_key] = value_to_set
-                    if yaml_key == "files":
-                        base.pop("file", None)
-                    elif yaml_key == "file":
-                        base.pop("files", None)
-                steps.append({node: base})
-                continue
-            if node in (_CACHE_NODES | _TIMEOUT_NODES | _CONTEXT_NODES | _MESSAGE_NODES):
-                # 开 = 写 true；关 = 把这个键删掉（界面上就是「不要这个 key」）
-                merged = dict(value.get("options") or {}) if isinstance(value, dict) else {}
-                if node in _CACHE_NODES:
-                    cache = chosen.get("cache")
-                    deep = chosen.get("deep_locate")
-                    if cache is True:
-                        merged["cacheable"] = True
-                    elif cache is False:
-                        merged.pop("cacheable", None)
-                    if deep is True:
-                        merged["deepLocate"] = True
-                    elif deep is False:
-                        merged.pop("deepLocate", None)
-                elif node in _TIMEOUT_NODES and "timeout_ms" in chosen:
-                    timeout = chosen["timeout_ms"]
-                    if timeout is None:
-                        merged.pop("timeoutMs", None)
-                    else:
-                        merged["timeoutMs"] = int(timeout)
-                if node in _CACHE_NODES and "effort" in chosen:
-                    effort = chosen["effort"]
-                    if effort in (None, "balance"):
-                        merged.pop("effort", None)
-                    else:
-                        merged["effort"] = effort
-                if node in _CONTEXT_NODES and "context" in chosen:
-                    context = (chosen["context"] or "").strip()
-                    if context:
-                        merged["context"] = context
-                    else:
-                        merged.pop("context", None)
-                base_value = value if isinstance(value, dict) else {"prompt": value}
-                base_value = {k: v for k, v in base_value.items() if k != "options"}
-                if merged:
-                    base_value["options"] = merged
-                if node in _MESSAGE_NODES and "message" in chosen:
-                    msg = (chosen["message"] or "").strip()
-                    if msg:
-                        base_value["message"] = msg
-                    else:
-                        base_value.pop("message", None)
-                value = base_value
-                step = {node: value}
-            steps.append(step)
-        case["steps"] = steps
-    return yaml.safe_dump(doc, allow_unicode=True, sort_keys=False)
-
-
-def truncate_steps(yaml_text: str, limit: int, case_index: int | None = None) -> str:
-    """截到「第 case_index 条的前 limit 步」为止。
-
-    执行器是**顺序**跑同一份文档里的 case 的（core 的 run-workflow-document 里
-    是 for...of + await），所以「跑到这里」的含义是：前面的 case 整条跑完，
-    目标 case 跑前 limit 步，后面的 case 不跑。
-    case_index 为空时退回老行为：每条 case 都只留前 limit 步。
-    """
-    try:
-        doc = yaml.safe_load(yaml_text)
-    except yaml.YAMLError:
-        return yaml_text
-    if not isinstance(doc, dict) or not isinstance(doc.get("cases"), list):
-        return yaml_text
-    cases = [case for case in doc["cases"] if isinstance(case, dict)]
-
-    if case_index is None:
-        changed = False
-        for case in cases:
-            steps = case.get("steps")
-            if isinstance(steps, list) and len(steps) > limit:
-                case["steps"] = steps[:limit]
-                changed = True
-        if not changed:
-            return yaml_text
-    else:
-        if not 0 <= case_index < len(cases):
-            raise ValueError("步骤所属的用例不存在，请刷新后重试")
-        target = cases[case_index]
-        steps = target.get("steps")
-        if isinstance(steps, list) and len(steps) > limit:
-            target["steps"] = steps[:limit]
-        doc["cases"] = cases[: case_index + 1]
-
-    return yaml.safe_dump(doc, allow_unicode=True, sort_keys=False)
-
-
 def verify_prefix(old_yaml: str, new_yaml: str) -> bool:
     """追加模式下，新 YAML 必须原样保留旧用例的步骤前缀。
 
@@ -960,7 +774,11 @@ def _reasoning_off_payload(config: ProjectModelConfig) -> dict:
     """
     if config.reasoning_enabled is not False:
         return {}
-    family = f"{config.model_family or ''} {config.model_name or ''}".lower()
+    # 连接测试会用轻量对象传配置，字段不一定齐全
+    family = (
+        f"{getattr(config, 'model_family', None) or ''} "
+        f"{getattr(config, 'model_name', None) or ''}"
+    ).lower()
     if "glm" in family:
         return {}
     return {

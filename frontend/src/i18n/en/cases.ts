@@ -70,7 +70,7 @@ export const cases: Record<string, string> = {
   '在左侧描述要测什么': 'Describe what to test on the left',
   '模型生成后在这里预览步骤和 YAML':
     'Preview the steps and YAML here once it is generated',
-  '可以试跑验证，再保存为用例': 'Run a trial, then save it as a test case',
+  '可以调试验证，再保存为用例': 'Debug it first, then save it as a test case',
   保存用例: 'Save case',
   用例目录: 'Case outline',
   环境变量怎么用: 'How environment variables work',
@@ -113,6 +113,8 @@ export const cases: Record<string, string> = {
   '用例 {n}：{name}': 'Case {n}: {name}',
   试跑到这里: 'Run up to here',
   试跑: 'Run',
+  '参数（YAML）': 'Parameters (YAML)',
+  应用参数: 'Apply parameters',
   版本说明: 'Version note',
   '保存后会记在这次版本里，方便以后查看和回滚':
     'Saved with this version so you can review or roll back later',

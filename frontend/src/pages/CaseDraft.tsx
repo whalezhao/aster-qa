@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Alert,
   App,
   Button,
   Collapse,
@@ -34,20 +33,18 @@ import {
   getFeatureAiDraft,
   saveCaseAiDraft,
   saveFeatureAiDraft,
-  trialRun,
   updateCase,
   validateYaml,
   type CaseAiDraft,
   type CaseDraftResult,
   type ChatMessage,
-  type TrialStepOption,
 } from '../api/cases';
 import { getProjectDataSources } from '../api/datasources';
 import { getFeature, getFeatures } from '../api/features';
-import { getRun } from '../api/runs';
 import { apiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import ModelConfigNotice from '../components/ModelConfigNotice';
+import DebugModal, { type DebugTarget } from '../components/DebugModal';
 import EnvVariableHint from '../components/EnvVariableHint';
 import AiMascot from '../components/AiMascot';
 import UserAvatar from '../components/UserAvatar';
@@ -55,12 +52,18 @@ import CaseOutline from '../components/CaseOutline';
 import CaseTestTable from '../components/CaseTestTable';
 import StepYamlPanel from '../components/StepYamlPanel';
 import UnifiedDiff from '../components/UnifiedDiff';
-import { previewStepOptions, type StepOption } from '../lib/caseYaml';
+import {
+  previewStepOptions,
+  replaceStepBlock,
+  type Step,
+  type StepOption,
+} from '../lib/caseYaml';
+import { useActiveTeam } from '../team/TeamContext';
 import { downloadBlob, testCaseFileName } from '../lib/download';
 import { clearDraft, loadDraft, saveDraft } from '../lib/draft';
 import { useResizablePercent } from '../lib/useResizablePercent';
 import { t } from '../i18n';
-import type { CaseStep, RunDetail, TestCaseDoc } from '../api/types';
+import type { CaseStep, TestCaseDoc } from '../api/types';
 
 /** 空状态给的起手示例 —— 比一个光标干等着好，顺便示范「把测试数据一起给它」。 */
 const EXAMPLES = [
@@ -98,6 +101,7 @@ export default function CaseDraft() {
   const { message } = App.useApp();
   const queryClient = useQueryClient();
   const { user: me } = useAuth();
+  const { teamId } = useActiveTeam();
   // 对话区/气泡的颜色走主题 token，深色模式下才不会出现一块刺眼的白
   const { token } = theme.useToken();
   const [form] = Form.useForm<{ name: string; description?: string }>();
@@ -117,10 +121,9 @@ export default function CaseDraft() {
   const [appendMode, setAppendMode] = useState(false);
   const [viewMode, setViewMode] = useState<'yaml' | 'table'>('yaml');
   const [diff, setDiff] = useState<string | null>(null);
-  const [trial, setTrial] = useState<RunDetail | null>(null);
-  const [trialEnvName, setTrialEnvName] = useState<string | null>(null);
-  const [trialBusy, setTrialBusy] = useState(false);
-  const [trialError, setTrialError] = useState<string | null>(null);
+  const [debugEnvName, setDebugEnvName] = useState<string | null>(null);
+  const [debugTarget, setDebugTarget] = useState<DebugTarget | null>(null);
+  const [debugOpen, setDebugOpen] = useState(false);
   const [highlightKey, setHighlightKey] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
@@ -129,7 +132,6 @@ export default function CaseDraft() {
     name: string;
     description?: string;
   } | null>(null);
-  const trialTimer = useRef<number | null>(null);
   const draftSaveSeq = useRef(0);
   const draftCleared = useRef(false);
   useEffect(() => {
@@ -206,17 +208,17 @@ export default function CaseDraft() {
     queryFn: () => getProjectDataSources(feature!.project_id as string),
     enabled: Boolean(feature?.project_id),
   });
-  // 试跑环境：默认项目默认环境，可切换
-  const { data: trialEnvs = [] } = useQuery({
+  // 调试环境：默认项目默认环境，可切换
+  const { data: debugEnvs = [] } = useQuery({
     queryKey: ['project-environments', feature?.project_id],
     queryFn: () => getProjectEnvironments(feature!.project_id as string),
     enabled: Boolean(feature?.project_id),
   });
   useEffect(() => {
-    if (trialEnvName !== null || trialEnvs.length === 0) return;
-    const preferred = trialEnvs.find((env) => env.is_default) ?? trialEnvs[0];
-    setTrialEnvName(preferred.name);
-  }, [trialEnvs, trialEnvName]);
+    if (debugEnvName !== null || debugEnvs.length === 0) return;
+    const preferred = debugEnvs.find((env) => env.is_default) ?? debugEnvs[0];
+    setDebugEnvName(preferred.name);
+  }, [debugEnvs, debugEnvName]);
 
   // 右侧 YAML 的实时校验，和手动编辑页用的是同一个接口
   const { data: validation } = useQuery({
@@ -224,8 +226,10 @@ export default function CaseDraft() {
     queryFn: () => validateYaml(yaml as string),
     enabled: Boolean(yaml),
   });
-  const steps = modelSteps ?? validation?.steps ?? [];
-  const testCases = modelTestCases ?? validation?.test_cases ?? [];
+  // 以当前 YAML 的解析结果为准：手工改过 YAML 后，上一轮模型返回的 steps 已经过期，
+  // 继续优先用它会让气泡文字、用例名（cases[].name）和调试来源都停留在旧内容上。
+  const steps = validation?.steps ?? modelSteps ?? [];
+  const testCases = validation?.test_cases ?? modelTestCases ?? [];
   const previewYaml = useMemo(
     () => (yaml ? previewStepOptions(yaml, steps, stepOpts) : ''),
     [yaml, steps, stepOpts],
@@ -343,9 +347,6 @@ export default function CaseDraft() {
 
     try {
       const mode = appendMode ? 'append' : 'rewrite';
-      if (mode === 'rewrite') {
-        setTrial(null);
-      }
       await draftCaseWithAiStream(
         fid,
         history,
@@ -387,13 +388,6 @@ export default function CaseDraft() {
     ).catch((error) => message.error(apiError(error)));
   }
 
-  const stopTrial = () => {
-    if (trialTimer.current) window.clearInterval(trialTimer.current);
-    trialTimer.current = null;
-    setTrialBusy(false);
-  };
-  useEffect(() => () => stopTrial(), []);
-
   /** 目录点击：滚动到对应 case / step，并短暂高亮。 */
   function jumpTo(key: string) {
     setHighlightKey(key);
@@ -402,97 +396,47 @@ export default function CaseDraft() {
     });
   }
 
-  async function startTrial(caseIndex: number, stepLimit: number) {
-    if (!previewYaml || trialBusy) return;
-    const stepOptions: TrialStepOption[] = Object.entries(stepOpts).map(
-      ([key, opt]) => {
-        const [ci, si] = key.split(':').map(Number);
-        const files = (opt.files ?? '')
-          .split(',')
-          .map((item) => item.trim())
-          .filter(Boolean);
-        let params: (string | number | boolean | null)[] | undefined;
-        if (opt.params !== undefined) {
-          try {
-            const parsed = JSON.parse(opt.params);
-            if (Array.isArray(parsed)) params = parsed;
-          } catch {
-            // 非法 JSON 不覆盖原 YAML；后端校验会提示修正
-          }
-        }
-        return {
-          case_index: ci,
-          step: si,
-          cache: opt.cache,
-          deep_locate: opt.deep,
-          timeout_ms: opt.timeoutMs,
-          effort: opt.effort,
-          context: opt.context,
-          message: opt.message,
-          prompt: opt.prompt,
-          trigger: opt.trigger,
-          file: files.length === 1 ? files[0] : opt.file,
-          files: files.length > 1 ? files : undefined,
-          filename: opt.filename,
-          min_bytes: opt.minBytes,
-          save_as: opt.saveAs,
-          datasource: opt.datasource,
-          sql: opt.sql,
-          params,
-          column: opt.column,
-          row: opt.row,
-          as: opt.as,
-          tolerance: opt.tolerance,
-          selector: opt.selector,
-          ignore_case: opt.ignoreCase,
-        };
-      },
-    );
-    setTrialBusy(true);
-    setTrial(null);
-    setTrialError(null);
-    try {
-      const result = await trialRun(
-        fid,
-        previewYaml,
-        stepLimit,
-        caseIndex,
-        stepOptions,
-        trialEnvName ?? undefined,
-      );
-      const poll = async (): Promise<boolean> => {
-        try {
-          const run = await getRun(result.run_id);
-          setTrial(run);
-          if (
-            ['succeeded', 'failed', 'timed_out', 'cancelled'].includes(
-              run.status,
-            )
-          ) {
-            stopTrial();
-            return true;
-          }
-          return false;
-        } catch (e) {
-          const msg = apiError(e);
-          setTrialError(msg);
-          message.error(msg);
-          stopTrial();
-          return true;
-        }
-      };
-      if (!(await poll())) {
-        trialTimer.current = window.setInterval(() => {
-          void poll();
-        }, 1500);
-      }
-    } catch (e) {
-      const msg = apiError(e);
-      setTrialError(msg);
-      message.error(msg);
-      setTrialBusy(false);
+  function openDebug(step: Step) {
+    if (!feature?.project_id) {
+      message.error(t('当前用例还没有关联系统，无法调试'));
+      return;
     }
+    const env =
+      debugEnvs.find((item) => item.name === debugEnvName) ??
+      debugEnvs.find((item) => item.is_default);
+    const base = env?.base_url ?? '';
+    // 用例自己的入口页（beforeEach 的 gotoUrl）优先，没有就用环境 Base URL
+    const goto = previewYaml?.match(/gotoUrl:\s*['"]?([^\s'"]+)/)?.[1] ?? '';
+    const pageUrl = goto
+      ? base
+        ? goto.split('${BASE_URL}').join(base)
+        : ''
+      : base;
+    const caseTitle = editing
+      ? (existing?.name ?? '')
+      : ((form.getFieldValue('name') as string | undefined) ?? '') ||
+        guessCaseName(previewYaml ?? '');
+    setDebugTarget({
+      projectId: feature.project_id,
+      environmentId: env?.id ?? null,
+      pageUrl,
+      prefix: previewYaml
+        ? {
+            yaml: previewYaml,
+            caseIndex: step.case_index,
+            stepNo: step.index + 1,
+          }
+        : null,
+      prompt: step.text,
+      stepNo: String(step.index + 1),
+      caseTitle,
+      caseName: step.case,
+      featureName: feature.name ?? '',
+      contextKey: cid || (fidParam ? `feature:${fidParam}` : ''),
+    });
+    setDebugOpen(true);
   }
+
 
   async function exportTable() {
     if (!previewYaml || !fid || exporting) return;
@@ -759,14 +703,14 @@ export default function CaseDraft() {
                     {t('目录')}
                   </Button>
                   <Space size={4}>
-                    <span>{t('试跑环境')}</span>
+                    <span>{t('调试环境')}</span>
                     <Select
                       size="small"
                       style={{ width: 140 }}
-                      value={trialEnvName ?? undefined}
-                      onChange={setTrialEnvName}
+                      value={debugEnvName ?? undefined}
+                      onChange={setDebugEnvName}
                       placeholder={t('默认环境')}
-                      options={trialEnvs.map((env) => ({
+                      options={debugEnvs.map((env) => ({
                         value: env.name,
                         label: env.name,
                       }))}
@@ -834,13 +778,14 @@ export default function CaseDraft() {
                     onOptionChange={(key, option) =>
                       setStepOpts((prev) => ({ ...prev, [key]: option }))
                     }
-                    trial={trial}
-                    trialBusy={trialBusy}
-                    onTrial={(caseIndex, stepLimit) =>
-                      startTrial(caseIndex, stepLimit)
-                    }
                     highlightKey={highlightKey ?? undefined}
                     onSelectStep={(key) => setHighlightKey(key)}
+                    onDebugStep={(step) => openDebug(step)}
+                    onReplaceStep={(step, text) =>
+                      setYaml((prev) =>
+                        prev ? replaceStepBlock(prev, step, steps, text) : prev,
+                      )
+                    }
                     datasources={datasources}
                     validation={validation}
                     onClearYaml={() => {
@@ -848,7 +793,6 @@ export default function CaseDraft() {
                       setModelSteps([]);
                       setStepOpts({});
                       setDiff(null);
-                      setTrial(null);
                     }}
                   />
                 )
@@ -871,64 +815,13 @@ export default function CaseDraft() {
                     </div>
                     <div className="qa-draft-step">
                       <b>3</b>
-                      <span>{t('可以试跑验证，再保存为用例')}</span>
+                      <span>{t('可以调试验证，再保存为用例')}</span>
                     </div>
                   </div>
                 </div>
               )}
               </div>
               </div>
-
-            {trialBusy && (
-              <Alert
-                type="info"
-                showIcon
-                style={{ marginTop: 8 }}
-                message={t('试跑执行中，请稍候…')}
-              />
-            )}
-            {trialError && (
-              <Alert
-                type="error"
-                showIcon
-                closable
-                style={{ marginTop: 8 }}
-                message={t('试跑请求失败')}
-                description={trialError}
-                onClose={() => setTrialError(null)}
-              />
-            )}
-            {!trialBusy && trial?.error_message && (
-              <Alert
-                type="error"
-                showIcon
-                style={{ marginTop: 8 }}
-                message={t('试跑失败')}
-                description={trial.error_message}
-              />
-            )}
-            {!trialBusy && trial && !trial.error_message && (trial.failed ?? 0) > 0 && (
-              <Alert
-                type="error"
-                showIcon
-                style={{ marginTop: 8 }}
-                message={t('试跑有失败步骤')}
-                description={t('见下方步骤标记；也可以打开执行详情查看报告。')}
-              />
-            )}
-            {!trialBusy &&
-              trial &&
-              !trial.error_message &&
-              (trial.failed ?? 0) === 0 &&
-              ['failed', 'timed_out', 'cancelled'].includes(trial.status) && (
-                <Alert
-                  type="error"
-                  showIcon
-                  style={{ marginTop: 8 }}
-                  message={t('试跑未完成')}
-                  description={t('执行没有正常结束，请打开执行详情查看原因。')}
-                />
-              )}
 
             {diff && (
               <Collapse
@@ -970,6 +863,18 @@ export default function CaseDraft() {
           allowClear
         />
       </Modal>
+      {debugTarget && (
+        <DebugModal
+          {...debugTarget}
+          teamId={teamId}
+          open={debugOpen}
+          onHide={() => setDebugOpen(false)}
+          onTerminate={() => {
+            setDebugOpen(false);
+            setDebugTarget(null);
+          }}
+        />
+      )}
     </div>
   );
 }

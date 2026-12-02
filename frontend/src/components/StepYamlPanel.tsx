@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
+  Collapse,
   Input,
   InputNumber,
   Select,
@@ -10,18 +11,30 @@ import {
   Tooltip,
   theme,
 } from 'antd';
-import {
-  CheckCircleOutlined,
-  CloseCircleOutlined,
-  DeleteOutlined,
-  PlayCircleOutlined,
-} from '@ant-design/icons';
-import type { ProjectDataSource, RunDetail } from '../api/types';
+import { BugOutlined, DeleteOutlined } from '@ant-design/icons';
+import type { ProjectDataSource } from '../api/types';
 import { t } from '../i18n';
-import { stepKindLabel, yamlRows, type Step, type StepOption } from '../lib/caseYaml';
+import {
+  stepBlockText,
+  stepKindLabel,
+  yamlRows,
+  type Step,
+  type StepOption,
+} from '../lib/caseYaml';
 import { useResizablePercent } from '../lib/useResizablePercent';
 import DbAssertFields from './DbAssertFields';
 import CaptureFields from './CaptureFields';
+
+// 这些节点有专用表单；其余框架原生节点走通用 YAML 参数编辑器
+const STEP_FIELD_KINDS = new Set([
+  'aiAct',
+  'aiWaitFor',
+  'aiAssert',
+  'upload',
+  'download',
+  'dbAssert',
+  'capture',
+]);
 
 const STEP_COLORS = [
   '#7dd3fc',
@@ -42,12 +55,13 @@ interface Props {
   steps: Step[];
   options: Record<string, StepOption>;
   onOptionChange: (key: string, option: StepOption) => void;
-  trial?: RunDetail | null;
-  trialBusy?: boolean;
-  onTrial?: (caseIndex: number, stepLimit: number) => void;
   /** 目录跳转后高亮的 key（case-{i} / step-{i}-{j}） */
   highlightKey?: string;
   onSelectStep?: (key: string) => void;
+  /** 带去调试台验证这个步骤 */
+  onDebugStep?: (step: Step) => void;
+  /** 框架原生节点（aiQuery/aiTap/observe…）的通用 YAML 参数编辑 */
+  onReplaceStep?: (step: Step, text: string) => void;
   datasources?: ProjectDataSource[];
   /** YAML 校验结果：面板边框和标题颜色跟着它变 */
   validation?: { ok: boolean; case_count: number; errors: string[] } | null;
@@ -60,11 +74,10 @@ export default function StepYamlPanel({
   steps,
   options,
   onOptionChange,
-  trial,
-  trialBusy = false,
-  onTrial,
   highlightKey,
   onSelectStep,
+  onDebugStep,
+  onReplaceStep,
   datasources = [],
   validation,
   onClearYaml,
@@ -73,16 +86,6 @@ export default function StepYamlPanel({
   const stepSplit = useResizablePercent('qa-split-step-yaml', 52, 28, 72);
 
   const rows = useMemo(() => yamlRows(yaml, steps), [yaml, steps]);
-  const results = useMemo(
-    () =>
-      new Map(
-        (trial?.step_results ?? []).map((item) => [
-          `${item.case_index}:${item.step}`,
-          item,
-        ]),
-      ),
-    [trial],
-  );
   const caseCount = useMemo(
     () => new Set(steps.map((step) => step.case_index)).size,
     [steps],
@@ -305,7 +308,6 @@ export default function StepYamlPanel({
           {blocks.map(({ key, row, stepKey, minHeight }) => {
             if (stepKey && row.step) {
               const step = row.step;
-              const result = results.get(`${step.case_index}:${step.index}`);
               const opt = options[`${step.case_index}:${step.index}`] ?? {};
               const tone = STEP_COLORS[step.case_index % STEP_COLORS.length];
               const active =
@@ -329,39 +331,15 @@ export default function StepYamlPanel({
                     </span>
                     <span className="qa-step-ordinal">#{step.index + 1}</span>
                     <span className="qa-step-bubble-head-right">
-                      {result && (
-                        <Tooltip title={result.reason || result.status}>
-                          <Tag
-                            style={{ marginInlineEnd: 0 }}
-                            color={
-                              ['success', 'passed'].includes(result.status)
-                                ? 'success'
-                                : 'error'
-                            }
-                            icon={
-                              ['success', 'passed'].includes(result.status) ? (
-                                <CheckCircleOutlined />
-                              ) : (
-                                <CloseCircleOutlined />
-                              )
-                            }
-                          >
-                            {['success', 'passed'].includes(result.status)
-                              ? t('通过')
-                              : t('失败')}
-                          </Tag>
-                        </Tooltip>
-                      )}
-                      {onTrial && (
+                      {onDebugStep && (
                         <Button
                           className="qa-step-trial"
                           size="small"
                           type="text"
-                          icon={<PlayCircleOutlined />}
-                          loading={trialBusy}
-                          onClick={() => onTrial(step.case_index, step.index + 1)}
+                          icon={<BugOutlined />}
+                          onClick={() => onDebugStep(step)}
                         >
-                          {t('试跑')}
+                          {t('调试')}
                         </Button>
                       )}
                     </span>
@@ -373,6 +351,14 @@ export default function StepYamlPanel({
                     datasources={datasources}
                     onChange={(patch) => set(step, patch)}
                   />
+                  {onReplaceStep && (
+                    <StepRawEditor
+                      yaml={yaml}
+                      steps={steps}
+                      step={step}
+                      onApply={onReplaceStep}
+                    />
+                  )}
                 </div>
               );
             }
@@ -499,6 +485,55 @@ export default function StepYamlPanel({
   );
 }
 
+/** 框架原生节点的通用参数编辑：直接编辑该步骤的 YAML 片段。 */
+function StepRawEditor({
+  yaml,
+  steps,
+  step,
+  onApply,
+}: {
+  yaml: string;
+  steps: Step[];
+  step: Step;
+  onApply: (step: Step, text: string) => void;
+}) {
+  const initial = stepBlockText(yaml, step, steps);
+  const [text, setText] = useState(initial);
+  useEffect(() => {
+    setText(initial);
+  }, [initial]);
+
+  return (
+    <Collapse
+      size="small"
+      ghost
+      style={{ marginTop: 6 }}
+      items={[
+        {
+          key: 'raw',
+          label: t('参数（YAML）'),
+          children: (
+            <Space direction="vertical" size={6} style={{ width: '100%' }}>
+              <Input.TextArea
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+                autoSize={{ minRows: 4, maxRows: 14 }}
+                style={{
+                  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                  fontSize: 12,
+                }}
+              />
+              <Button size="small" type="primary" onClick={() => onApply(step, text)}>
+                {t('应用参数')}
+              </Button>
+            </Space>
+          ),
+        },
+      ]}
+    />
+  );
+}
+
 function StepOptions({
   step,
   value,
@@ -510,11 +545,7 @@ function StepOptions({
   datasources: ProjectDataSource[];
   onChange: (patch: Partial<StepOption>) => void;
 }) {
-  if (
-    !['aiAct', 'aiWaitFor', 'aiAssert', 'upload', 'download', 'dbAssert', 'capture'].includes(
-      step.kind,
-    )
-  ) {
+  if (!STEP_FIELD_KINDS.has(step.kind)) {
     return null;
   }
   if (step.kind === 'capture') {

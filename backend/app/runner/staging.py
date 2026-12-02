@@ -29,7 +29,11 @@ from pathlib import Path
 
 import yaml
 
-from ..project_files import sanitize_filename, validate_file_key
+from ..project_files import (
+    sanitize_filename,
+    substitute_asset_paths,
+    validate_file_key,
+)
 
 _SAFE_RUN_ID = re.compile(r"[A-Za-z0-9._-]+")
 
@@ -326,11 +330,6 @@ def stage(
     for path in (cases_dir, result_dir, run_dir, files_dir, downloads_dir):
         path.mkdir(parents=True, exist_ok=True)
 
-    for case_id, yaml_text in cases:
-        # 文件名来自用例 UUID，UUID 的字符集里不可能出现 `..` 或路径分隔符，
-        # 所以这是安全的（这是唯一由数据决定落盘路径的地方）
-        (cases_dir / f"{case_id}.yaml").write_text(yaml_text, encoding="utf-8")
-
     staged_files: dict[str, str] = {}
     for key, source, original_name in files or []:
         key = validate_file_key(key)
@@ -339,6 +338,13 @@ def stage(
         dest = dest_dir / sanitize_filename(original_name)
         shutil.copyfile(source, dest)
         staged_files[key] = str(dest)
+
+    for case_id, yaml_text in cases:
+        # 文件名来自用例 UUID，UUID 的字符集里不可能出现 `..` 或路径分隔符，
+        # 所以这是安全的（这是唯一由数据决定落盘路径的地方）
+        (cases_dir / f"{case_id}.yaml").write_text(
+            substitute_asset_paths(yaml_text, staged_files), encoding="utf-8"
+        )
 
     config_path = work_dir / "midscene.config.run.ts"
     config_path.write_text(

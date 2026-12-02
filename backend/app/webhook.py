@@ -476,7 +476,11 @@ async def _deliver_due(db: AsyncSession) -> int:
     ).all()
 
     sent = 0
-    async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT, follow_redirects=False) as client:
+    # Webhook 地址由用户显式配置，直连；不读环境代理 —— 容器/宿主机注入的
+    # HTTP_PROXY 与 NO_PROXY（含 ::1 这类 IPv6 写法）会让 httpx 构造客户端时直接报错
+    async with httpx.AsyncClient(
+        timeout=REQUEST_TIMEOUT, follow_redirects=False, trust_env=False
+    ) as client:
         for delivery, hook in rows:
             rendered = render_provider_request(
                 hook.kind, hook.url, hook.secret, delivery.event, delivery.payload

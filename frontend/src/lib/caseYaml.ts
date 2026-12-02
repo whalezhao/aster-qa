@@ -515,3 +515,45 @@ export function previewStepOptions(
   }
   return lines.join('\n');
 }
+/** 某个步骤在 YAML 里的行范围（`- kind:` 到该步最后一行）。 */
+export function stepBlockRange(
+  yaml: string,
+  step: Step,
+  steps: Step[],
+): { start: number; end: number } | null {
+  const rows = yamlRows(yaml, steps);
+  const row = rows.find(
+    (item) =>
+      item.step &&
+      item.step.case_index === step.case_index &&
+      item.step.index === step.index,
+  );
+  if (!row || row.lines.length === 0) return null;
+  return { start: row.lines[0].no, end: row.lines[row.lines.length - 1].no };
+}
+
+/** 取某个步骤的 YAML 片段（保持原缩进），给通用参数编辑器用。 */
+export function stepBlockText(yaml: string, step: Step, steps: Step[]): string {
+  const range = stepBlockRange(yaml, step, steps);
+  if (!range) return '';
+  return yaml
+    .replace(/\n+$/, '')
+    .split('\n')
+    .slice(range.start - 1, range.end)
+    .join('\n');
+}
+
+/** 用编辑后的 YAML 片段替换该步骤。 */
+export function replaceStepBlock(
+  yaml: string,
+  step: Step,
+  steps: Step[],
+  text: string,
+): string {
+  const range = stepBlockRange(yaml, step, steps);
+  if (!range) return yaml;
+  const lines = yaml.replace(/\n+$/, '').split('\n');
+  const block = text.replace(/\n+$/, '').split('\n');
+  lines.splice(range.start - 1, range.end - range.start + 1, ...block);
+  return lines.join('\n');
+}

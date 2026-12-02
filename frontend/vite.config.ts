@@ -13,7 +13,30 @@ if (LATEST_RELEASE_VERSION && LATEST_RELEASE_VERSION !== pkg.version) {
 export default defineConfig({
   plugins: [react()],
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
-  server: { port: 5173 },
+  // 本地开发时 /api 直接转给本机后端，省掉跨端口 CORS 配置
+  server: {
+    port: 5173,
+    proxy: {
+      '/api': {
+        target: 'http://localhost:8001',
+        configure: (proxy) => {
+          // 后端没启动时 Vite 默认只回 500 空响应，浏览器只看到“登录 500”，
+          // 分不清是接口报错还是后端没起；这里换成 502 + 明确提示。
+          proxy.on('error', (_err, _req, res) => {
+            if (!res || !('writeHead' in res)) return;
+            res.writeHead(502, {
+              'Content-Type': 'application/json; charset=utf-8',
+            });
+            res.end(
+              JSON.stringify({
+                detail: '本地后端未启动：请确认 127.0.0.1:8001 正在运行',
+              }),
+            );
+          });
+        },
+      },
+    },
+  },
   build: {
     rollupOptions: {
       output: {

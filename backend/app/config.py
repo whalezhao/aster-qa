@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     artifact_cleanup_enabled: bool = True
     artifact_retention_days: int = 30
     artifact_keep_per_task: int = 5
+    # 试跑是临时调试，产物和 run 行只留一小段时间
+    artifact_debug_retention_hours: int = 24
 
     # worker 心跳超时：超过这个时间没心跳就视为失联，API 的 worker 状态页也用它
     worker_stale_seconds: int = 90
@@ -48,6 +50,18 @@ class Settings(BaseSettings):
     environment_secret_key: str = ""
     # 通知里拼报告链接用；留空则只发相对路径
     public_base_url: str = ""
+
+    # Midscene Playground 控制服务地址（只在内网访问）
+    # 调试台容器池：controlPort:uiPortBase,...；每个容器内再分 PLAYGROUND_SLOTS 个槽位
+    playground_host: str = "127.0.0.1"
+    playground_pool: str = "5801:5900"
+    playground_slots: int = 10
+    # 单个用户同时打开的调试会话上限
+    playground_max_sessions_per_user: int = 2
+    # 浏览器访问调试台 UI 用的主机名；留空取请求的 Host
+    playground_public_host: str = ""
+    # 控制端口的共享令牌（部署时设置；为空则不校验，方便本地开发）
+    playground_token: str = ""
 
     # 浏览器出口代理的内置路由：主机或通配符=代理地址，逗号分隔。
     # 代理属于部署信息，客户不需要也不应该在环境里配。

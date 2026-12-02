@@ -22,11 +22,6 @@ from ..deps import (
     require_feature_access,
     require_project_access,
 )
-from ..environments import (
-    DEFAULT_ENV_CODE,
-    DEFAULT_ENVIRONMENT,
-    ensure_default_environment,
-)
 from ..modelconfig import missing_fields
 from ..models import (
     CaseAiDraft,
@@ -34,7 +29,6 @@ from ..models import (
     Feature,
     Iteration,
     Project,
-    ProjectEnvironment,
     ProjectFile,
     ProjectModelConfig,
     Run,
@@ -56,8 +50,6 @@ from ..schemas import (
     TestCaseCreate,
     TestCaseOut,
     TestCaseUpdate,
-    TrialRunIn,
-    TrialRunOut,
     YamlValidateIn,
     YamlValidateOut,
 )
@@ -207,86 +199,6 @@ async def draft_case_with_ai_stream(
             # nginx 之类的反代会缓冲 SSE，显式关掉
             "X-Accel-Buffering": "no",
         },
-    )
-
-
-@router.post("/api/features/{feature_id}/ai/trial-run", response_model=TrialRunOut)
-async def trial_run(
-    feature_id: uuid.UUID, body: TrialRunIn, user: CurrentUser, db: DbSession
-) -> TrialRunOut:
-    """把当前 YAML 的前 N 步真正跑一遍，拿步骤级结果。
-
-    不落 TestCase、不进批次、不计入统计（Run.is_debug）—— 这是调试通道，
-    不是一次正式执行。
-    """
-    feature, _config = await _draft_ready(feature_id, user, db)
-    errors, _ = validate_yaml(body.yaml_content)
-    if errors:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "；".join(errors))
-    try:
-        text = ai_case.truncate_steps(
-            body.yaml_content, body.step_limit, body.case_index
-        )
-    except ValueError as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
-    if body.step_options:
-        text = ai_case.apply_step_options(
-            text, [o.model_dump(exclude_unset=True) for o in body.step_options]
-        )
-    # 返回的是这次真正会跑的范围（前面的 case + 目标 case 的前 N 步）
-    _, case_count = validate_yaml(text)
-
-    project = await db.get(Project, feature.project_id)
-    if project is None:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "功能所属项目不存在")
-    # 试跑没有环境选择器：不指定时用项目默认环境（按编码，和环境改名无关）
-    env_name = (body.environment_name or "").strip() or None
-    if env_name is None:
-        env = (
-            await db.execute(
-                select(ProjectEnvironment).where(
-                    ProjectEnvironment.project_id == feature.project_id,
-                    ProjectEnvironment.code == DEFAULT_ENV_CODE,
-                )
-            )
-        ).scalar_one_or_none()
-        if env is None:
-            env = await ensure_default_environment(db, feature.project_id)
-    else:
-        env = (
-            await db.execute(
-                select(ProjectEnvironment).where(
-                    ProjectEnvironment.project_id == feature.project_id,
-                    ProjectEnvironment.name == env_name,
-                )
-            )
-        ).scalar_one_or_none()
-        if env is None and env_name == DEFAULT_ENVIRONMENT:
-            env = await ensure_default_environment(db, feature.project_id)
-    if env is None:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST,
-            f"环境「{env_name or DEFAULT_ENVIRONMENT}」在该项目下不存在",
-        )
-
-    run = Run(
-        team_id=project.team_id,
-        project_id=feature.project_id,
-        status="queued",
-        run_kind="debug",
-        is_debug=True,
-        debug_yaml=text,
-        debug_step_limit=body.step_limit,
-        debug_cache=body.cache,
-        environment_id=env.id,
-        environment_name=env.name,
-        environment_base_url=env.base_url,
-        created_by=user.id,
-    )
-    db.add(run)
-    await db.commit()
-    return TrialRunOut(
-        run_id=run.id, steps=len(ai_case.steps_of(text)), case_count=case_count
     )
 
 

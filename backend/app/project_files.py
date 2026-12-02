@@ -13,6 +13,15 @@ from pathlib import Path
 import yaml
 
 FILE_KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
+# 参考图引用：prompt.images[].url = asset:KEY
+ASSET_KEY_RE = re.compile(r"asset:([A-Za-z_][A-Za-z0-9_]{0,63})")
+
+
+def substitute_asset_paths(yaml_text: str, files: dict[str, str]) -> str:
+    """把 `asset:KEY` 换成本次 run 暂存文件的绝对路径。"""
+    return ASSET_KEY_RE.sub(
+        lambda match: files.get(match.group(1), match.group(0)), yaml_text
+    )
 
 # 这些类型会在浏览器里直接执行脚本；测试文件用不到，默认拒绝，降低下载后被误打开的风险。
 _BLOCKED_SUFFIXES = {
@@ -117,6 +126,8 @@ def referenced_file_keys(yaml_text: str) -> set[str]:
     for case in doc.get("cases") or []:
         if isinstance(case, dict):
             visit(case.get("steps"))
+    # 参考图：aiAct/aiAssert 的 prompt.images[].url 里用 asset:KEY
+    keys.update(ASSET_KEY_RE.findall(yaml_text))
     return keys
 
 

@@ -4,7 +4,6 @@ import uuid
 from pathlib import Path
 
 import pytest
-import yaml
 
 from app import ai_case
 from app.project_files import (
@@ -180,50 +179,6 @@ cases:
     assert steps[2]["message"] == "失败文案"
 
 
-def test_apply_step_options_updates_upload_and_download_fields():
-    text = """
-cases:
-  - name: A
-    steps:
-      - upload:
-          prompt: 上传
-          file: OLD
-      - download:
-          trigger: 下载
-          filename: old.txt
-          minBytes: 1
-"""
-    out = ai_case.apply_step_options(
-        text,
-        [
-            {
-                "case_index": 0,
-                "step": 0,
-                "prompt": "点击上传入口",
-                "files": ["A", "B"],
-            },
-            {
-                "case_index": 0,
-                "step": 1,
-                "trigger": "点击导出",
-                "filename": "new.txt",
-                "min_bytes": 10,
-                "timeout_ms": 30000,
-                "save_as": "result.txt",
-            },
-        ],
-    )
-    steps = yaml.safe_load(out)["cases"][0]["steps"]
-    assert steps[0]["upload"] == {"prompt": "点击上传入口", "files": ["A", "B"]}
-    assert steps[1]["download"] == {
-        "trigger": "点击导出",
-        "filename": "new.txt",
-        "minBytes": 10,
-        "timeoutMs": 30000,
-        "saveAs": "result.txt",
-    }
-
-
 def test_structure_regression_rejects_truncated_repair():
     old = """
 beforeEach:
@@ -282,3 +237,30 @@ def test_stage_copies_referenced_file(tmp_path):
     assert staged.files == {"INVOICE": str(staged.files_dir / "INVOICE" / "发票.pdf")}
     assert Path(staged.files["INVOICE"]).read_bytes() == b"pdf"
     assert staged.downloads_dir.is_dir()
+
+def test_stage_substitutes_asset_reference(tmp_path):
+    image = tmp_path / "ref.png"
+    image.write_bytes(b"png")
+    yaml_text = (
+        "cases:\n"
+        "  - name: A\n"
+        "    steps:\n"
+        "      - aiAct:\n"
+        "          prompt:\n"
+        "            prompt: 按参考图\n"
+        "            images:\n"
+        "              - name: ref\n"
+        "                url: asset:REF_IMG\n"
+    )
+    staged = staging.stage(
+        runner_root=tmp_path / "runner",
+        run_id=uuid.uuid4(),
+        cases=[(uuid.uuid4(), yaml_text)],
+        base_url=None,
+        retry=0,
+        timeout_ms=1000,
+        files=[("REF_IMG", image, "ref.png")],
+    )
+    written = next(staged.cases_dir.glob("*.yaml")).read_text()
+    assert str(staged.files["REF_IMG"]) in written
+    assert "asset:REF_IMG" not in written

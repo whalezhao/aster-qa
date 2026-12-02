@@ -24,6 +24,7 @@ from .api import (
     files,
     flows,
     iterations,
+    playground,
     preflight,
     projects,
     runs,
@@ -138,6 +139,7 @@ app.include_router(files.router)
 app.include_router(session.router)
 app.include_router(api_tokens.router)
 app.include_router(ci.router)
+app.include_router(playground.router)
 app.include_router(preflight.router)
 app.include_router(workers.router)
 app.include_router(schedules.router)

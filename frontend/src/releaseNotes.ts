@@ -23,6 +23,54 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.7',
+    date: '2026-12-02',
+    items: [
+      {
+        category: 'feature',
+        title: '用例步骤可以直接调试',
+        description:
+          'AI 用例页的步骤气泡新增「调试」：弹窗里自动把到该步骤为止的操作真实跑一遍，然后停在浏览器里继续手动操作。上传文件、环境变量和环境网络出口都会带上；没调完可以收起弹窗，下次点调试接着打开。',
+      },
+      {
+        category: 'feature',
+        title: '调试器状态页',
+        description:
+          '侧栏新增「调试器」（管理员可见）：按容器和槽位显示空闲/使用中、使用人和已用时长，可强制释放某个槽位，并保留最近 20 条调试记录。',
+      },
+      {
+        category: 'feature',
+        title: '用例支持参考图',
+        description:
+          'aiAct / aiAssert 的 prompt.images 可以用 asset:KEY 引用环境里上传的测试文件，执行时自动带入本次运行的文件路径，调试重放同样支持。',
+      },
+      {
+        category: 'improvement',
+        title: '支持多人同时调试',
+        description:
+          '调试台改为调试容器池，多个同事可以同时调试；每个会话独立浏览器和访问令牌，默认每人最多同时开 2 个，关闭页面或长时间无操作会自动回收。',
+      },
+      {
+        category: 'improvement',
+        title: '单步试跑改为调试',
+        description:
+          '步骤气泡上的「试跑」入口和通过/失败标记移除，原来的「试跑环境」改为「调试环境」。调试会执行到目标步骤，失败步骤可以单独重试；只有执行器支持的节点会明确跳过并提示原因。',
+      },
+      {
+        category: 'fix',
+        title: '模型连接测试偶发报错',
+        description:
+          '修复部分模型配置下「测试连接」返回 500 的问题，保存前可以先正常验证模型是否可用。',
+      },
+      {
+        category: 'fix',
+        title: '代理环境下 Webhook 和内网请求失败',
+        description:
+          'Webhook 与调试台等内网请求不再读取机器的 HTTP 代理环境变量，避免 NO_PROXY 配置不兼容导致发送失败。',
+      },
+    ],
+  },
+  {
     version: '0.6.6',
     date: '2026-12-01',
     items: [

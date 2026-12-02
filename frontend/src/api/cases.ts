@@ -23,64 +23,6 @@ export interface CaseInput {
   change_note?: string | null;
 }
 
-export interface TrialStepOption {
-  case_index: number;
-  step: number;
-  cache?: boolean;
-  deep_locate?: boolean;
-  timeout_ms?: number | null;
-  effort?: 'fast' | 'balance' | 'deepThink';
-  context?: string;
-  message?: string;
-  prompt?: string;
-  trigger?: string;
-  file?: string;
-  files?: string[];
-  filename?: string;
-  min_bytes?: number | null;
-  save_as?: string;
-  datasource?: string;
-  sql?: string;
-  params?: (string | number | boolean | null)[];
-  column?: string;
-  row?: number | null;
-  as?: 'number' | 'string' | 'boolean';
-  tolerance?: number | null;
-  selector?: string;
-  ignore_case?: boolean;
-}
-
-export interface TrialRunResult {
-  run_id: string;
-  steps: number;
-  case_count: number;
-}
-
-/** 试跑到「第 case 条的 N 步」：不落用例、不进批次，只拿逐步结果。 */
-export async function trialRun(
-  featureId: string,
-  yamlContent: string,
-  stepLimit: number,
-  caseIndex: number | null,
-  stepOptions: TrialStepOption[] = [],
-  environmentName?: string | null,
-  cache = true,
-): Promise<TrialRunResult> {
-  const { data } = await http.post<TrialRunResult>(
-    `/api/features/${featureId}/ai/trial-run`,
-    {
-      yaml_content: yamlContent,
-      step_limit: stepLimit,
-      case_index: caseIndex,
-      environment_name: environmentName ?? null,
-      cache,
-      step_options: stepOptions,
-    },
-    { timeout: 60_000 },
-  );
-  return data;
-}
-
 export async function validateYaml(yaml_content: string): Promise<ValidateResult> {
   const { data } = await http.post<ValidateResult>('/api/cases/validate', { yaml_content });
   return data;
