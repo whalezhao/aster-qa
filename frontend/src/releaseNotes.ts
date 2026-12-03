@@ -23,6 +23,30 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.8',
+    date: '2026-12-03',
+    items: [
+      {
+        category: 'fix',
+        title: '调试弹窗步骤多时不再溢出',
+        description:
+          '步骤列表在弹窗内独立滚动，长列表不会再挡住浏览器和底部按钮；浏览器区域始终保留可见空间。',
+      },
+      {
+        category: 'improvement',
+        title: 'AI 生成的用例更准确',
+        description:
+          '修正了脚本、记录结论、Cookie 等节点的写法说明，并补齐定位、类型化取值、Gherkin、生命周期和参考图的用法，减少生成后跑不通的 YAML。',
+      },
+      {
+        category: 'fix',
+        title: 'YAML 顶层字段校验更准确',
+        description:
+          '顶层 tags/variables 这类执行器不支持的字段会在保存前直接提示，而不是等到执行时才失败。',
+      },
+    ],
+  },
+  {
     version: '0.6.7',
     date: '2026-12-02',
     items: [
