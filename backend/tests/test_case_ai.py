@@ -234,3 +234,19 @@ def test_read_step_results_includes_passed_steps(tmp_path):
             "reason": "找不到按钮",
         },
     ]
+
+def test_steps_of_reads_structured_prompt_images():
+    text = (
+        "cases:\n"
+        "  - name: A\n    steps:\n"
+        "      - aiAct:\n"
+        "          prompt:\n"
+        "            prompt: 按参考图操作\n"
+        "            images:\n"
+        "              - name: REF\n"
+        "                url: asset:REF\n"
+    )
+    steps = ai_case.steps_of(text)
+    assert steps[0]["text"] == "按参考图操作"
+    assert steps[0]["prompt"] == "按参考图操作"
+    assert steps[0]["images"][0]["url"] == "asset:REF"

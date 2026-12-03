@@ -40,6 +40,7 @@ import {
   type ChatMessage,
 } from '../api/cases';
 import { getProjectDataSources } from '../api/datasources';
+import { getEnvironmentFiles } from '../api/files';
 import { getFeature, getFeatures } from '../api/features';
 import { apiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
@@ -213,6 +214,16 @@ export default function CaseDraft() {
     queryKey: ['project-environments', feature?.project_id],
     queryFn: () => getProjectEnvironments(feature!.project_id as string),
     enabled: Boolean(feature?.project_id),
+  });
+  const debugEnv =
+    debugEnvs.find((env) => env.name === debugEnvName) ??
+    debugEnvs.find((env) => env.is_default);
+  // 参考图从当前调试环境已上传的测试文件里选
+  const { data: debugFilePage } = useQuery({
+    queryKey: ['environment-files', debugEnv?.id, 'case-draft'],
+    queryFn: () =>
+      getEnvironmentFiles(debugEnv!.id, { limit: 200, offset: 0 }),
+    enabled: Boolean(debugEnv?.id),
   });
   useEffect(() => {
     if (debugEnvName !== null || debugEnvs.length === 0) return;
@@ -810,6 +821,7 @@ export default function CaseDraft() {
                       )
                     }
                     datasources={datasources}
+                    files={debugFilePage?.items ?? []}
                     validation={validation}
                     onClearYaml={() => {
                       setYaml(null);

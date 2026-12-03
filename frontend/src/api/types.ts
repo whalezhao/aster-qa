@@ -258,6 +258,8 @@ export interface CaseStep {
   tolerance?: number | null;
   selector?: string | null;
   ignoreCase?: boolean | null;
+  /** 结构化 prompt 里的参考图（asset:KEY） */
+  images?: { name?: string; url?: string }[] | null;
 }
 
 export type TestCasePhase = 'precondition' | 'action' | 'wait' | 'assert' | 'cleanup';

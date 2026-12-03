@@ -210,8 +210,11 @@ def _prompt_item(node: str, value: object) -> dict:
         prompt = value
         params = None
     elif isinstance(value, dict):
-        prompt = value.get("prompt")
-        params = value
+        raw = value.get("prompt")
+        # 结构化 prompt（带参考图）取文本部分；调试台 /execute 只发文本，
+        # 参考图仍会在正式执行器里生效
+        prompt = raw.get("prompt") if isinstance(raw, dict) else raw
+        params = None if isinstance(raw, dict) else value
     else:
         prompt = None
         params = None

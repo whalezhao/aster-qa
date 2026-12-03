@@ -168,6 +168,115 @@ const DBASSERT_KIND = 'dbAssert';
  * - opts：options 下的键（value 为 null 表示删掉）
  * - stepKeys：与 prompt 同级的键（目前只有 aiAssert 的 message）
  */
+
+function unquoteYaml(value: string): string {
+  const text = value.trim();
+  if (text.startsWith('"') && text.endsWith('"')) {
+    try {
+      return JSON.parse(text);
+    } catch {
+      return text.slice(1, -1);
+    }
+  }
+  if (text.startsWith("'") && text.endsWith("'")) {
+    return text.slice(1, -1).replace(/''/g, "'");
+  }
+  return text;
+}
+
+/**
+ * 给步骤加/换参考图。只改动该步骤的 prompt 结构：
+ * 字符串 prompt 会转成 { prompt, images } 对象；已有对象则替换 images。
+ * 返回新的步骤 YAML 片段，交给 replaceStepBlock 落回整份 YAML。
+ */
+export function setStepImages(
+  block: string,
+  step: Step,
+  keys: string[],
+): string {
+  const lines = block.replace(/\n+$/, '').split('\n');
+  const first = lines[0] ?? '';
+  const match = first.match(/^(\s*-\s*[A-Za-z0-9_]+\s*:)\s*(.*)$/);
+  if (!match) return block;
+  if (match[2].trim().startsWith('{')) return block; // 行内映射交给通用参数编辑器
+  const prefix = match[1];
+  const inline = match[2].trim();
+  const indent = first.match(/^\s*/)?.[0] ?? '';
+  const child = `${indent}    `;
+  const childLen = child.length;
+  const leading = (line: string) => line.match(/^\s*/)?.[0].length ?? 0;
+
+  let promptText = '';
+  if (inline) {
+    promptText = unquoteYaml(inline);
+  } else {
+    const promptIndex = lines.findIndex(
+      (line, index) =>
+        index > 0 &&
+        leading(line) === childLen &&
+        /^prompt\s*:/.test(line.slice(childLen)),
+    );
+    if (promptIndex >= 0) {
+      const rest = lines[promptIndex].slice(childLen).replace(/^prompt\s*:\s*/, '');
+      if (rest && !rest.startsWith('{')) promptText = unquoteYaml(rest);
+      if (!rest) {
+        const nested = lines
+          .slice(promptIndex + 1)
+          .find(
+            (line) =>
+              leading(line) === childLen + 2 &&
+              /^prompt\s*:/.test(line.trim()),
+          );
+        if (nested) {
+          promptText = unquoteYaml(
+            nested.trim().replace(/^prompt\s*:\s*/, ''),
+          );
+        }
+      }
+    }
+  }
+  if (!promptText) promptText = step.text;
+
+  const imageLines = keys.length
+    ? [
+        `${child}  images:`,
+        ...keys.flatMap((key) => [
+          `${child}    - name: ${JSON.stringify(key)}`,
+          `${child}      url: asset:${key}`,
+        ]),
+      ]
+    : [];
+  const promptBlock = [
+    `${child}prompt:`,
+    `${child}  prompt: ${JSON.stringify(promptText)}`,
+    ...imageLines,
+  ];
+
+  if (inline) {
+    return [prefix, ...promptBlock, ...lines.slice(1)].join('\n');
+  }
+
+  const promptIndex = lines.findIndex(
+    (line, index) =>
+      index > 0 &&
+      leading(line) === childLen &&
+      /^prompt\s*:/.test(line.slice(childLen)),
+  );
+  if (promptIndex >= 0) {
+    let end = promptIndex + 1;
+    while (
+      end < lines.length &&
+      (lines[end].trim() === '' || leading(lines[end]) > childLen)
+    ) {
+      end += 1;
+    }
+    lines.splice(promptIndex, end - promptIndex, ...promptBlock);
+    return lines.join('\n');
+  }
+  lines.splice(1, 0, ...promptBlock);
+  return lines.join('\n');
+}
+
 export function optionSpec(
   kind: string,
   o: StepOption,

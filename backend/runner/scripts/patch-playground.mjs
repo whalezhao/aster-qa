@@ -200,20 +200,19 @@ const html = path.join(staticDir, 'index.html');
 if (fs.existsSync(html)) {
   const original = fs.readFileSync(html, 'utf8');
   let next = original.replace(/<title>[^<]*<\/title>/, '<title>调试台</title>');
-  // 顶部只保留设置图标：隐藏开源项目 GitHub 和帮助入口
-  if (!next.includes('anticon-setting')) {
-    const style =
-      '<style>' +
-      '.anticon-github,.anticon-question-circle,.anticon-setting{display:none!important}' +
-      'button:has(>.anticon-github),button:has(>.anticon-question-circle),' +
-      'button:has(>.anticon-setting),a:has(.anticon-github)' +
-      '{display:none!important}' +
-      '</style>';
-    const existing = /<style>[^<]*anticon-github[^<]*<\/style>/;
-    next = existing.test(next)
-      ? next.replace(existing, style)
-      : next.replace('</head>', style + '</head>');
-  }
+  // 隐藏开源品牌入口；顶部只剩被隐藏的图标时整条 header 也去掉，避免留白
+  const style =
+    '<style>' +
+    '.anticon-github,.anticon-question-circle,.anticon-setting{display:none!important}' +
+    'button:has(>.anticon-github),button:has(>.anticon-question-circle),' +
+    'button:has(>.anticon-setting),a:has(.anticon-github)' +
+    '{display:none!important}' +
+    '.playground-panel-header{display:none!important}' +
+    '</style>';
+  const existing = /<style>[^<]*anticon-github[^<]*<\/style>/;
+  next = existing.test(next)
+    ? next.replace(existing, style)
+    : next.replace('</head>', style + '</head>');
   // 先移除旧版本注入（含早期没有 marker 的版本），保证重复运行也能更新脚本
   if (next.includes(INJECT_MARKER)) {
     next = next.replace(

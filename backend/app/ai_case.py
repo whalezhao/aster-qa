@@ -384,11 +384,15 @@ def steps_of(yaml_text: str) -> list[dict]:
                 continue
             node = next(iter(step))
             value = step.get(node)
-            text = (
-                value.get("prompt") or value.get("trigger")
-                if isinstance(value, dict)
-                else value
-            )
+            prompt_value = value.get("prompt") if isinstance(value, dict) else None
+            if isinstance(prompt_value, dict):
+                text = prompt_value.get("prompt")
+            else:
+                text = prompt_value
+            if not text and isinstance(value, dict):
+                text = value.get("trigger")
+            if isinstance(value, str):
+                text = value
             detail = {}
             if isinstance(value, dict):
                 for key in (
@@ -413,7 +417,14 @@ def steps_of(yaml_text: str) -> list[dict]:
                     "ignoreCase",
                 ):
                     if key in value:
-                        detail[key] = value[key]
+                        # prompt 是结构化对象时，界面仍展示文本部分
+                        detail[key] = text if key == "prompt" and isinstance(
+                            prompt_value, dict
+                        ) else value[key]
+                if isinstance(prompt_value, dict):
+                    images = prompt_value.get("images")
+                    if isinstance(images, list) and images:
+                        detail["images"] = images
                 options = value.get("options")
                 if isinstance(options, dict):
                     for key in ("cacheable", "deepLocate", "effort", "context", "timeoutMs"):
@@ -611,6 +622,8 @@ def _node_text(step: dict, node: str) -> str:
     value = step.get(node)
     if isinstance(value, dict):
         value = value.get("prompt") or value.get("trigger")
+        if isinstance(value, dict):
+            value = value.get("prompt")
     return str(value).strip() if value else ""
 
 

@@ -12,9 +12,10 @@ import {
   theme,
 } from 'antd';
 import { BugOutlined, DeleteOutlined } from '@ant-design/icons';
-import type { ProjectDataSource } from '../api/types';
+import type { ProjectDataSource, ProjectFile } from '../api/types';
 import { t } from '../i18n';
 import {
+  setStepImages,
   stepBlockText,
   stepKindLabel,
   yamlRows,
@@ -30,6 +31,7 @@ const STEP_FIELD_KINDS = new Set([
   'aiAct',
   'aiWaitFor',
   'aiAssert',
+  'aiQuery',
   'upload',
   'download',
   'dbAssert',
@@ -63,6 +65,8 @@ interface Props {
   /** 框架原生节点（aiQuery/aiTap/observe…）的通用 YAML 参数编辑 */
   onReplaceStep?: (step: Step, text: string) => void;
   datasources?: ProjectDataSource[];
+  /** 当前调试环境的测试文件，用于步骤参考图 */
+  files?: ProjectFile[];
   /** YAML 校验结果：面板边框和标题颜色跟着它变 */
   validation?: { ok: boolean; case_count: number; errors: string[] } | null;
   onClearYaml?: () => void;
@@ -79,6 +83,7 @@ export default function StepYamlPanel({
   onDebugStep,
   onReplaceStep,
   datasources = [],
+  files = [],
   validation,
   onClearYaml,
 }: Props) {
@@ -349,7 +354,16 @@ export default function StepYamlPanel({
                     step={step}
                     value={opt}
                     datasources={datasources}
+                    files={files}
                     onChange={(patch) => set(step, patch)}
+                    onImagesChange={(target, keys) => {
+                      if (!onReplaceStep) return;
+                      const block = stepBlockText(yaml, target, steps);
+                      onReplaceStep(
+                        target,
+                        setStepImages(block, target, keys),
+                      );
+                    }}
                   />
                   {onReplaceStep && (
                     <StepRawEditor
@@ -534,17 +548,28 @@ function StepRawEditor({
   );
 }
 
+const IMAGE_KINDS = new Set(['aiAct', 'aiAssert', 'aiWaitFor', 'aiQuery']);
+
 function StepOptions({
   step,
   value,
   datasources,
+  files,
   onChange,
+  onImagesChange,
 }: {
   step: Step;
   value: StepOption;
   datasources: ProjectDataSource[];
+  files: ProjectFile[];
   onChange: (patch: Partial<StepOption>) => void;
+  onImagesChange: (step: Step, keys: string[]) => void;
 }) {
+  const imageKeys = (step.images ?? [])
+    .map((image) =>
+      typeof image?.url === 'string' ? image.url.replace(/^asset:/, '') : '',
+    )
+    .filter(Boolean);
   if (!STEP_FIELD_KINDS.has(step.kind)) {
     return null;
   }
@@ -695,6 +720,30 @@ function StepOptions({
         value={value.context ?? step.context ?? ''}
         onChange={(event) => onChange({ context: event.target.value })}
       />
+      {IMAGE_KINDS.has(step.kind) && (
+        <Space size={4} wrap align="center">
+          <span style={{ fontSize: 11 }}>{t('参考图')}</span>
+          <Select
+            mode="multiple"
+            size="small"
+            allowClear
+            style={{ minWidth: 220, maxWidth: 320 }}
+            placeholder={t('选择当前环境的测试文件')}
+            value={imageKeys}
+            options={files.map((file) => ({
+              value: file.key,
+              label: `${file.key}（${file.original_name}）`,
+            }))}
+            disabled={!files.length}
+            onChange={(keys) => onImagesChange(step, keys as string[])}
+          />
+          {!files.length && (
+            <span style={{ fontSize: 11, color: '#999' }}>
+              {t('该环境还没有上传测试文件')}
+            </span>
+          )}
+        </Space>
+      )}
     </Space>
   );
 }

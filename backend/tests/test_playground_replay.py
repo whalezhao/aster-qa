@@ -77,3 +77,19 @@ def test_unknown_case_is_rejected() -> None:
     with pytest.raises(HTTPException) as exc:
         _replay_prompts(CASE, 3, 1)
     assert exc.value.status_code == 400
+
+def test_structured_prompt_with_images_replays_its_text() -> None:
+    yaml_text = """
+cases:
+  - name: x
+    steps:
+      - aiAct:
+          prompt:
+            prompt: 按参考图操作
+            images:
+              - name: ref
+                url: asset:REF
+"""
+    prompts = _replay_prompts(yaml_text, 0, 1)
+    assert prompts[0]["type"] == "aiAct"
+    assert prompts[0]["prompt"] == "按参考图操作"
