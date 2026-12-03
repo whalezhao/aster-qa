@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { App, Button, Modal, Popconfirm, Space, Table, Tag, Typography } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import TableRefreshButton from './TableRefreshButton';
 import {
   getCaseVersionDiff,
   getCaseVersions,
@@ -27,7 +28,7 @@ export default function CaseVersionsTab({ caseId }: { caseId: string }) {
   const [viewing, setViewing] = useState<CaseVersion | null>(null);
   const [diff, setDiff] = useState<{ title: string; text: string } | null>(null);
 
-  const { data: versions = [], isLoading } = useQuery({
+  const { data: versions = [], isLoading, refetch, isFetching } = useQuery({
     queryKey: ['case-versions', caseId],
     queryFn: () => getCaseVersions(caseId),
     enabled: Boolean(caseId),
@@ -58,6 +59,9 @@ export default function CaseVersionsTab({ caseId }: { caseId: string }) {
 
   return (
     <div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <TableRefreshButton onClick={refetch} loading={isFetching} />
+      </div>
       <Table
         size="small"
         rowKey="id"

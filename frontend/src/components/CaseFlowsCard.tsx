@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import TableRefreshButton from './TableRefreshButton';
 import { App, Button, Modal, Popconfirm, Select, Space, Table, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { apiError } from '../api/client';
@@ -17,7 +18,7 @@ export default function CaseFlowsCard({ projectId }: { projectId: string }) {
   const [runTarget, setRunTarget] = useState<CaseFlowSummary | null>(null);
   const [runEnvironment, setRunEnvironment] = useState<string | undefined>();
 
-  const { data: flows = [], isLoading } = useQuery({
+  const { data: flows = [], isLoading, refetch, isFetching } = useQuery({
     queryKey: ['case-flows', projectId],
     queryFn: () => listCaseFlows(projectId),
     enabled: Boolean(projectId),
@@ -67,6 +68,7 @@ export default function CaseFlowsCard({ projectId }: { projectId: string }) {
         <span style={{ color: 'rgba(0,0,0,0.45)', fontSize: 12 }}>
           {t('编排是可复用的模板：可以跨功能选用例并设置依赖，再套用到任务或直接运行。')}
         </span>
+        <TableRefreshButton onClick={refetch} loading={isFetching} />
       </Space>
       <Table<CaseFlowSummary>
         size="small"

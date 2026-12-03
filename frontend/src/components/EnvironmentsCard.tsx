@@ -19,6 +19,7 @@ import {
 } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import TableRefreshButton from './TableRefreshButton';
 import {
   createEnvironment,
   deleteEnvironment,
@@ -285,7 +286,7 @@ export default function EnvironmentsCard({ projectId }: { projectId: string }) {
   const [dataSourcesFor, setDataSourcesFor] = useState<Environment | null>(null);
   const [sessionFor, setSessionFor] = useState<Environment | null>(null);
 
-  const { data: environments = [], isLoading } = useQuery({
+  const { data: environments = [], isLoading, refetch, isFetching } = useQuery({
     queryKey: ['environments', projectId],
     queryFn: () => getProjectEnvironments(projectId),
     enabled: Boolean(projectId),
@@ -354,6 +355,7 @@ export default function EnvironmentsCard({ projectId }: { projectId: string }) {
         <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
           {t('新建环境')}
         </Button>
+        <TableRefreshButton onClick={refetch} loading={isFetching} />
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
           {t('任务按环境绑定；跨系统任务要求每个系统都有对应的环境。')}
         </Typography.Text>

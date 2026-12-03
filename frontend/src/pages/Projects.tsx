@@ -20,7 +20,7 @@ export default function Projects() {
   const { teamId } = useActiveTeam();
   const queryClient = useQueryClient();
 
-  const { data: projects = [], isLoading } = useQuery({
+  const { data: projects = [], isLoading, refetch, isFetching } = useQuery({
     queryKey: ['projects', teamId],
     queryFn: () => getProjects(teamId as string),
     enabled: Boolean(teamId),
@@ -74,6 +74,8 @@ export default function Projects() {
       }}
     >
       <QaTable<Project>
+        onRefresh={refetch}
+        refreshing={isFetching}
         rowKey="id"
         loading={isLoading}
         dataSource={projects}

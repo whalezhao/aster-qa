@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { ProTable, type ProColumns, type ProTableProps } from '@ant-design/pro-components';
+import TableRefreshButton from './TableRefreshButton';
 
 /**
  * ProTable 的列适配层。
@@ -22,9 +23,16 @@ export type QaColumn<T> = Omit<ProColumns<T>, 'render'> & {
 
 type QaTableProps<T> = Omit<ProTableProps<T, any>, 'columns'> & {
   columns?: QaColumn<T>[];
+  /** 表格局部刷新：只重取这张表的数据 */
+  onRefresh?: () => void;
+  refreshing?: boolean;
 };
 
-export default function QaTable<T extends Record<string, any>>(props: QaTableProps<T>) {
+export default function QaTable<T extends Record<string, any>>({
+  onRefresh,
+  refreshing = false,
+  ...props
+}: QaTableProps<T>) {
   const columns = (props.columns ?? []).map((column) => {
     const render = column.render;
     if (!render) return column;
@@ -36,5 +44,25 @@ export default function QaTable<T extends Record<string, any>>(props: QaTablePro
         render((record as any)?.[column.dataIndex as string], record, index, action),
     };
   });
-  return <ProTable<T> search={false} options={false} {...props} columns={columns as any} />;
+  return (
+    <ProTable<T>
+      search={false}
+      options={false}
+      {...props}
+      toolbar={
+        onRefresh
+          ? {
+              actions: [
+                <TableRefreshButton
+                  key="refresh"
+                  onClick={onRefresh}
+                  loading={refreshing}
+                />,
+              ],
+            }
+          : props.toolbar
+      }
+      columns={columns as any}
+    />
+  );
 }

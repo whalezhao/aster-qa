@@ -28,7 +28,7 @@ export default function WebhooksTab({ tid }: { tid: string }) {
   const [form] = Form.useForm<WebhookFormValues>();
   const kind = Form.useWatch('kind', form) ?? 'generic';
 
-  const { data: hooks = [], isLoading } = useQuery({
+  const { data: hooks = [], isLoading, refetch, isFetching } = useQuery({
     queryKey: ['webhooks', tid],
     queryFn: () => getWebhooks(tid),
   });
@@ -106,6 +106,8 @@ export default function WebhooksTab({ tid }: { tid: string }) {
       </Button>
 
       <QaTable<Webhook>
+        onRefresh={refetch}
+        refreshing={isFetching}
         rowKey="id"
         loading={isLoading}
         dataSource={hooks}
@@ -321,7 +323,7 @@ export default function WebhooksTab({ tid }: { tid: string }) {
 export function DeliveriesModal({ hook, onClose }: { hook: Webhook | null; onClose: () => void }) {
   const { message } = App.useApp();
   const queryClient = useQueryClient();
-  const { data: rows = [], isLoading } = useQuery({
+  const { data: rows = [], isLoading, refetch, isFetching } = useQuery({
     queryKey: ['webhook-deliveries', hook?.id],
     queryFn: () => getDeliveries(hook!.id),
     enabled: Boolean(hook),
@@ -347,6 +349,8 @@ export function DeliveriesModal({ hook, onClose }: { hook: Webhook | null; onClo
       width={1040}
     >
       <QaTable<WebhookDelivery>
+        onRefresh={refetch}
+        refreshing={isFetching}
         rowKey="id"
         size="small"
         loading={isLoading}

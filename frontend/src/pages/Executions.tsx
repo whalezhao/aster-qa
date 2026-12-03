@@ -128,7 +128,7 @@ export default function Executions() {
     [teamId, projectId, stage, name, taskId, createdBy, page, pageSize],
   );
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ['batches', params],
     queryFn: () => getBatches(params),
     enabled: Boolean(teamId),
@@ -223,6 +223,8 @@ export default function Executions() {
       </Space>
 
       <QaTable<Batch>
+        onRefresh={refetch}
+        refreshing={isFetching}
         rowKey="id"
         loading={isLoading}
         dataSource={batches}

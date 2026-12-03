@@ -16,6 +16,7 @@ import {
 } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import TableRefreshButton from './TableRefreshButton';
 import {
   createEnvironmentDataSource,
   deleteEnvironmentDataSource,
@@ -64,7 +65,7 @@ export default function EnvironmentDataSourcesModal({
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<EnvironmentDataSource | null>(null);
 
-  const { data: rows = [], isLoading } = useQuery({
+  const { data: rows = [], isLoading, refetch, isFetching } = useQuery({
     queryKey: ['environment-datasources', env?.id],
     queryFn: () => getEnvironmentDataSources(env!.id),
     enabled: Boolean(env),
@@ -171,6 +172,7 @@ export default function EnvironmentDataSourcesModal({
           <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
             {t('新建数据源')}
           </Button>
+          <TableRefreshButton onClick={refetch} loading={isFetching} />
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             {t('用例里用 dbAssert.datasource 引用名称；建议使用只读账号。')}
           </Typography.Text>

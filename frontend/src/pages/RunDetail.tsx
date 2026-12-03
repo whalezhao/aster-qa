@@ -351,7 +351,7 @@ function CasesTab({ rid }: { rid: string }) {
     versionNo: number | null;
     name: string;
   } | null>(null);
-  const { data: cases = [], isLoading } = useQuery({
+  const { data: cases = [], isLoading, refetch, isFetching } = useQuery({
     queryKey: ['run-cases', rid],
     queryFn: () => getRunCases(rid),
     refetchInterval: 5000,
@@ -360,6 +360,8 @@ function CasesTab({ rid }: { rid: string }) {
   return (
     <>
       <QaTable<RunCase>
+        onRefresh={refetch}
+        refreshing={isFetching}
         rowKey="id"
         loading={isLoading}
         dataSource={cases}

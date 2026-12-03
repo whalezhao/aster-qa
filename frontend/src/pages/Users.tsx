@@ -26,7 +26,7 @@ export default function Users() {
   // 与后端 require_people_admin 同一个口径：在任一测试团队里不是 member 就能维护人员
   const canMaintain = Boolean(me?.teams.some((team) => team.role !== 'member'));
 
-  const { data: users = [], isLoading } = useQuery({
+  const { data: users = [], isLoading, refetch, isFetching } = useQuery({
     // 与测试团队页那个不带测试团队的 ['users'] 分开缓存：同一个 key 两种形状会互相覆盖
     queryKey: ['users', 'with-teams'],
     queryFn: () => getUsers(true),
@@ -121,6 +121,8 @@ export default function Users() {
       )}
 
       <QaTable<User>
+        onRefresh={refetch}
+        refreshing={isFetching}
         rowKey="id"
         loading={isLoading}
         dataSource={filtered}

@@ -267,13 +267,15 @@ function ValidationPanel({ result }: { result: ValidateResult | null }) {
 
 function HistoryTab({ cid }: { cid: string }) {
   const navigate = useNavigate();
-  const { data: history = [], isLoading } = useQuery({
+  const { data: history = [], isLoading, refetch, isFetching } = useQuery({
     queryKey: ['case-history', cid],
     queryFn: () => getCaseHistory(cid),
   });
 
   return (
     <QaTable<CaseHistoryItem>
+      onRefresh={refetch}
+      refreshing={isFetching}
       rowKey="run_id"
       loading={isLoading}
       dataSource={history}

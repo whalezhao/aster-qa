@@ -15,6 +15,7 @@ import {
 import type { UploadFile } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import TableRefreshButton from './TableRefreshButton';
 import {
   deleteEnvironmentFile,
   downloadEnvironmentFile,
@@ -59,7 +60,7 @@ export default function EnvironmentFilesModal({
     setPage(1);
   }, [env?.id]);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ['environment-files', env?.id, page, pageSize],
     queryFn: () =>
       getEnvironmentFiles(env!.id, {
@@ -130,6 +131,7 @@ export default function EnvironmentFilesModal({
           <Button type="primary" icon={<PlusOutlined />} onClick={openUpload}>
             {t('上传文件')}
           </Button>
+          <TableRefreshButton onClick={refetch} loading={isFetching} />
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             {t('文件只对当前环境生效；用例里用 upload 节点的 file 字段引用 key。')}
           </Typography.Text>

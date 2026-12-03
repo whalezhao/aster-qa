@@ -1,13 +1,14 @@
 import { Alert, Card, Col, Progress, Row, Space, Statistic, Table, Tag, Typography } from 'antd';
 import { PageContainer } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
+import TableRefreshButton from '../components/TableRefreshButton';
 import { getWorkerStatus } from '../api/workers';
 import type { WorkerRun } from '../api/types';
 import { fmtDateTime, fmtDuration } from '../lib/format';
 import { t } from '../i18n';
 
 export default function Workers() {
-  const { data, isLoading, isError, error } = useQuery({
+  const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
     queryKey: ['workers-status'],
     queryFn: getWorkerStatus,
     refetchInterval: 5000,
@@ -60,7 +61,12 @@ export default function Workers() {
         </Col>
       </Row>
 
-      <Card style={{ marginTop: 16 }} loading={isLoading} title={t('执行器列表')}>
+      <Card
+        style={{ marginTop: 16 }}
+        loading={isLoading}
+        title={t('执行器列表')}
+        extra={<TableRefreshButton onClick={refetch} loading={isFetching} />}
+      >
         <Table
           size="small"
           rowKey="id"

@@ -281,7 +281,7 @@ function OverviewTab({
     queryFn: () => getStatsFailures({ ...scope, days, limit: 20 }),
     enabled: !!teamId,
   });
-  const { data: flaky = [] } = useQuery({
+  const { data: flaky = [], refetch: refetchFlaky, isFetching: fetchingFlaky } = useQuery({
     queryKey: ['stats-flaky', dimension, scope.team_id, scope.project_id],
     queryFn: () => getStatsFlaky({ team_id: scope.team_id, project_id: scope.project_id, limit: 50 }),
     enabled: !!teamId,
@@ -561,6 +561,8 @@ function OverviewTab({
           message={t('AI 执行器对同一用例时过时不过属常态，单次失败不等价于缺陷。flakiness 越高越值得人工复核。')}
         />
         <QaTable<StatsFlaky>
+          onRefresh={refetchFlaky}
+          refreshing={fetchingFlaky}
           rowKey="test_case_id"
           dataSource={flaky}
           pagination={PAGE}
@@ -697,7 +699,7 @@ function RegressionTab({
   teamId: string | null;
   iterationId?: string;
 }) {
-  const { data: rows = [], isLoading } = useQuery({
+  const { data: rows = [], isLoading, refetch, isFetching } = useQuery({
     queryKey: ['stats-regression', teamId, iterationId],
     queryFn: () => getStatsRegression({ team_id: teamId ?? undefined, iteration_id: iterationId }),
     enabled: !!teamId,
@@ -705,6 +707,8 @@ function RegressionTab({
 
   return (
     <QaTable<StatsRegressionRow>
+      onRefresh={refetch}
+      refreshing={isFetching}
       rowKey="task_id"
       loading={isLoading}
       dataSource={rows}

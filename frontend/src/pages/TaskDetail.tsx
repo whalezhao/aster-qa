@@ -446,7 +446,7 @@ function SignoffBanner({
 }
 
 function CasesTab({ tid, taskName }: { tid: string; taskName?: string }) {
-  const { data: cases = [], isLoading } = useQuery({ queryKey: ['task-cases', tid], queryFn: () => getTaskCases(tid) });
+  const { data: cases = [], isLoading, refetch, isFetching } = useQuery({ queryKey: ['task-cases', tid], queryFn: () => getTaskCases(tid) });
   const { message } = App.useApp();
   const [exporting, setExporting] = useState(false);
 
@@ -471,6 +471,8 @@ function CasesTab({ tid, taskName }: { tid: string; taskName?: string }) {
         </Button>
       </div>
       <QaTable<TaskCase>
+      onRefresh={refetch}
+      refreshing={isFetching}
       rowKey="id"
       loading={isLoading}
       dataSource={cases}
@@ -550,7 +552,7 @@ function TagsTab({ tid, teamId }: { tid: string; teamId?: string }) {
   const [open, setOpen] = useState(false);
   const [form] = Form.useForm<{ tag_ids: string[] }>();
 
-  const { data: taskTags = [], isLoading } = useQuery({ queryKey: ['task-tags', tid], queryFn: () => getTaskTags(tid) });
+  const { data: taskTags = [], isLoading, refetch, isFetching } = useQuery({ queryKey: ['task-tags', tid], queryFn: () => getTaskTags(tid) });
   const { data: teamTags = [] } = useQuery({
     queryKey: ['tags', teamId],
     queryFn: () => getTagsByTeam(teamId!),
@@ -580,6 +582,8 @@ function TagsTab({ tid, teamId }: { tid: string; teamId?: string }) {
         {t('设置标签')}
       </Button>
       <QaTable<TaskTag>
+        onRefresh={refetch}
+        refreshing={isFetching}
         rowKey="id"
         loading={isLoading}
         dataSource={taskTags}
@@ -625,7 +629,7 @@ function TagsTab({ tid, teamId }: { tid: string; teamId?: string }) {
 
 function BatchesTab({ tid }: { tid: string }) {
   const navigate = useNavigate();
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ['batches', 'task', tid],
     queryFn: () => getBatches({ task_id: tid, limit: 100 }),
     refetchInterval: (q) =>
@@ -635,6 +639,8 @@ function BatchesTab({ tid }: { tid: string }) {
 
   return (
     <QaTable<Batch>
+      onRefresh={refetch}
+      refreshing={isFetching}
       rowKey="id"
       loading={isLoading}
       dataSource={batches}
@@ -725,13 +731,15 @@ function BatchesTab({ tid }: { tid: string }) {
 
 /** 任务由哪些功能组合而成 —— 「一个任务就是一堆功能的组合」在界面上要看得见。 */
 function FeaturesTab({ tid }: { tid: string }) {
-  const { data: features = [], isLoading } = useQuery({
+  const { data: features = [], isLoading, refetch, isFetching } = useQuery({
     queryKey: ['task-features', tid],
     queryFn: () => getTaskFeatures(tid),
   });
 
   return (
     <QaTable<TaskFeature>
+      onRefresh={refetch}
+      refreshing={isFetching}
       rowKey="id"
       loading={isLoading}
       dataSource={features}

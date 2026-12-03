@@ -443,7 +443,7 @@ export default function ProjectDetail() {
   const didInitExpand = useRef(false);
 
   const { data: project } = useQuery({ queryKey: ['project', pid], queryFn: () => getProject(pid) });
-  const { data: features = [], isLoading } = useQuery({
+  const { data: features = [], isLoading, refetch, isFetching } = useQuery({
     // 拉全量再客户端过滤：服务端按 stage 过滤会把父节点摘掉，子节点失去层级
     queryKey: ['features', pid, 'all'],
     queryFn: () => getFeatures(pid),
@@ -666,6 +666,8 @@ export default function ProjectDetail() {
         </Space>
 
         <QaTable<FeatureNode>
+          onRefresh={refetch}
+          refreshing={isFetching}
           rowKey="id"
           loading={isLoading}
           dataSource={visibleTree}

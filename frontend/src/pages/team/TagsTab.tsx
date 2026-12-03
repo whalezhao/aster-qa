@@ -19,7 +19,7 @@ export default function TagsTab({ tid }: { tid: string }) {
   const [editing, setEditing] = useState<TagType | null>(null);
   const [form] = Form.useForm<TagFormValues>();
 
-  const { data: tags = [], isLoading } = useQuery({ queryKey: ['tags', tid], queryFn: () => getTagsByTeam(tid) });
+  const { data: tags = [], isLoading, refetch, isFetching } = useQuery({ queryKey: ['tags', tid], queryFn: () => getTagsByTeam(tid) });
   const { data: iterations = [] } = useQuery({
     queryKey: ['iterations', tid],
     queryFn: () => getIterationsByTeam(tid),
@@ -64,6 +64,8 @@ export default function TagsTab({ tid }: { tid: string }) {
         {t('新建标签')}
       </Button>
       <QaTable<TagType>
+        onRefresh={refetch}
+        refreshing={isFetching}
         rowKey="id"
         loading={isLoading}
         dataSource={tags}

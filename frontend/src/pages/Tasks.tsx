@@ -189,7 +189,7 @@ export default function Tasks() {
       teamEnvironments.map((env) => [env.code, { value: env.code, label: env.name }]),
     ).values(),
   );
-  const { data: tasks = [], isLoading } = useQuery({
+  const { data: tasks = [], isLoading, refetch, isFetching } = useQuery({
     queryKey: ['tasks', teamId, params],
     queryFn: () => getTasks(teamId as string, params),
     enabled: Boolean(teamId),
@@ -566,6 +566,8 @@ export default function Tasks() {
       </Space>
 
       <QaTable<Task>
+        onRefresh={refetch}
+        refreshing={isFetching}
         rowKey="id"
         loading={isLoading}
         dataSource={tasks}

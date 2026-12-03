@@ -77,7 +77,7 @@ export default function Features() {
   const activeSystemId = systemId ?? projects[0]?.id;
   const activeSystem = projects.find((project) => project.id === activeSystemId);
 
-  const { data: features = [], isLoading } = useQuery({
+  const { data: features = [], isLoading, refetch, isFetching } = useQuery({
     queryKey: ['features', activeSystemId],
     queryFn: () => getFeatures(activeSystemId as string),
     enabled: Boolean(activeSystemId),
@@ -206,6 +206,8 @@ export default function Features() {
         />
       </Space>
       <QaTable<FeatureNode>
+        onRefresh={refetch}
+        refreshing={isFetching}
         rowKey="id"
         loading={isLoading}
         dataSource={filtered}

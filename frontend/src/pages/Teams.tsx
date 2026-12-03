@@ -17,7 +17,7 @@ export default function Teams() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Team | null>(null);
 
-  const { data: teams = [], isLoading } = useQuery({ queryKey: ['teams'], queryFn: getTeams });
+  const { data: teams = [], isLoading, refetch, isFetching } = useQuery({ queryKey: ['teams'], queryFn: getTeams });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['teams'] });
 
@@ -65,6 +65,8 @@ export default function Teams() {
       }}
     >
       <QaTable<Team>
+        onRefresh={refetch}
+        refreshing={isFetching}
         rowKey="id"
         loading={isLoading}
         dataSource={teams}

@@ -25,7 +25,7 @@ export default function MembersTab({ tid }: { tid: string }) {
   const [form] = Form.useForm<{ user_id: string; role: Role }>();
   const canMaintain = Boolean(me?.teams.some((team) => team.role !== 'member'));
 
-  const { data: members = [], isLoading } = useQuery({
+  const { data: members = [], isLoading, refetch, isFetching } = useQuery({
     queryKey: ['members', tid],
     queryFn: () => getMembers(tid),
   });
@@ -81,6 +81,8 @@ export default function MembersTab({ tid }: { tid: string }) {
         {t('添加成员')}
       </Button>
       <QaTable<TeamMember>
+        onRefresh={refetch}
+        refreshing={isFetching}
         rowKey="user_id"
         loading={isLoading}
         dataSource={members}

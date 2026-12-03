@@ -18,7 +18,7 @@ export default function ProjectsTab({ tid }: { tid: string }) {
   const [editing, setEditing] = useState<Project | null>(null);
   const [form] = Form.useForm<ProjectFormValues>();
 
-  const { data: projects = [], isLoading } = useQuery({
+  const { data: projects = [], isLoading, refetch, isFetching } = useQuery({
     queryKey: ['projects', tid],
     queryFn: () => getProjects(tid),
   });
@@ -60,6 +60,8 @@ export default function ProjectsTab({ tid }: { tid: string }) {
         {t('新建系统')}
       </Button>
       <QaTable<Project>
+        onRefresh={refetch}
+        refreshing={isFetching}
         rowKey="id"
         loading={isLoading}
         dataSource={projects}

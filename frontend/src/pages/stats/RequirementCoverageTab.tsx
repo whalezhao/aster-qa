@@ -1,6 +1,7 @@
 import { Alert, Card, Col, Empty, Progress, Row, Space, Statistic, Table, Tag, Typography } from 'antd';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import TableRefreshButton from '../../components/TableRefreshButton';
 import { getRequirementCoverage, type CoverageParams } from '../../api/coverage';
 import { fmtDateTime, fmtPercent } from '../../lib/format';
 import { t } from '../../i18n';
@@ -16,7 +17,7 @@ const STATUS: Record<CoverageItem['status'], { label: string; color: string }> =
 };
 
 export default function RequirementCoverageTab({ params }: { params: CoverageParams }) {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ['stats-coverage', params],
     queryFn: () => getRequirementCoverage(params),
     enabled: Boolean(params.team_id || params.project_id),
@@ -72,6 +73,9 @@ export default function RequirementCoverageTab({ params }: { params: CoveragePar
         />
       )}
 
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <TableRefreshButton onClick={refetch} loading={isFetching} />
+      </div>
       <Table
         size="small"
         rowKey="requirement_id"

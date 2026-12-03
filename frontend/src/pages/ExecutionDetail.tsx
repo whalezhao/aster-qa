@@ -31,7 +31,7 @@ export default function ExecutionDetail() {
   useActiveTeam();
   const { user: me } = useAuth();
 
-  const { data: batch, isLoading } = useQuery({
+  const { data: batch, isLoading, refetch, isFetching } = useQuery({
     queryKey: ['batch', bid],
     queryFn: () => getBatch(bid),
     refetchInterval: (q) => (q.state.data && ACTIVE.includes(q.state.data.status) ? 3000 : false),
@@ -355,6 +355,8 @@ export default function ExecutionDetail() {
           <Empty description={t('这次执行没有产生功能维度的结果')} />
         ) : (
           <QaTable<BatchFeature>
+            onRefresh={refetch}
+            refreshing={isFetching}
             rowKey="feature_id"
             dataSource={batch.features}
             pagination={PAGE}
@@ -410,6 +412,8 @@ export default function ExecutionDetail() {
           <Empty description={t('没有运行明细')} />
         ) : (
           <QaTable<BatchRun>
+            onRefresh={refetch}
+            refreshing={isFetching}
             rowKey="id"
             dataSource={batch.run_items}
             pagination={PAGE}

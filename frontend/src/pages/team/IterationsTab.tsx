@@ -20,7 +20,7 @@ export default function IterationsTab({ tid }: { tid: string }) {
   const [editing, setEditing] = useState<Iteration | null>(null);
   const [form] = Form.useForm<IterationFormValues>();
 
-  const { data: iterations = [], isLoading } = useQuery({
+  const { data: iterations = [], isLoading, refetch, isFetching } = useQuery({
     queryKey: ['iterations', tid],
     queryFn: () => getIterationsByTeam(tid),
   });
@@ -71,6 +71,8 @@ export default function IterationsTab({ tid }: { tid: string }) {
         {t('新建迭代')}
       </Button>
       <QaTable<Iteration>
+        onRefresh={refetch}
+        refreshing={isFetching}
         rowKey="id"
         loading={isLoading}
         dataSource={iterations}

@@ -15,6 +15,7 @@ import {
 } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import TableRefreshButton from '../../components/TableRefreshButton';
 import { createApiToken, getApiTokens, revokeApiToken } from '../../api/apiTokens';
 import { apiError } from '../../api/client';
 import { fmtDateTime } from '../../lib/format';
@@ -28,7 +29,7 @@ export default function ApiTokensTab({ tid }: { tid: string }) {
   const [open, setOpen] = useState(false);
   const [created, setCreated] = useState<ApiTokenCreated | null>(null);
 
-  const { data: tokens = [], isLoading } = useQuery({
+  const { data: tokens = [], isLoading, refetch, isFetching } = useQuery({
     queryKey: ['api-tokens', tid],
     queryFn: () => getApiTokens(tid),
     enabled: Boolean(tid),
@@ -83,6 +84,7 @@ export default function ApiTokensTab({ tid }: { tid: string }) {
         >
           {t('新建 Token')}
         </Button>
+        <TableRefreshButton onClick={refetch} loading={isFetching} />
       </Space>
       <Table
         size="small"

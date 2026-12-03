@@ -42,7 +42,7 @@ export default function FeatureDetail() {
   const [form] = Form.useForm<CaseFormValues>();
 
   const { data: feature } = useQuery({ queryKey: ['feature', fid], queryFn: () => getFeature(fid) });
-  const { data: cases = [], isLoading } = useQuery({ queryKey: ['cases', fid], queryFn: () => getCases(fid) });
+  const { data: cases = [], isLoading, refetch, isFetching } = useQuery({ queryKey: ['cases', fid], queryFn: () => getCases(fid) });
   const { data: projectFeatures = [] } = useQuery({
     queryKey: ['features', feature?.project_id, 'all'],
     queryFn: () => getFeatures(feature!.project_id),
@@ -160,6 +160,8 @@ export default function FeatureDetail() {
         }
       >
         <QaTable<TestCase>
+          onRefresh={refetch}
+          refreshing={isFetching}
           rowKey="id"
           loading={isLoading}
           dataSource={cases}

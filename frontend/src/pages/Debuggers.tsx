@@ -12,6 +12,7 @@ import {
 } from 'antd';
 import { PageContainer } from '@ant-design/pro-components';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import TableRefreshButton from '../components/TableRefreshButton';
 import {
   getPlaygroundPool,
   releasePlaygroundSlot,
@@ -42,7 +43,7 @@ const END_REASONS: Record<string, string> = {
 /** 调试器容器池的槽位状态，每 5 秒刷新。 */
 export default function Debuggers() {
   const queryClient = useQueryClient();
-  const { data, isLoading, isError, error } = useQuery({
+  const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
     queryKey: ['playground-pool'],
     queryFn: getPlaygroundPool,
     refetchInterval: 5000,
@@ -98,7 +99,12 @@ export default function Debuggers() {
         </Col>
       </Row>
 
-      <Card style={{ marginTop: 16 }} loading={isLoading} title={t('槽位列表')}>
+      <Card
+        style={{ marginTop: 16 }}
+        loading={isLoading}
+        title={t('槽位列表')}
+        extra={<TableRefreshButton onClick={refetch} loading={isFetching} />}
+      >
         <Table
           size="small"
           rowKey={(row) => `${row.container}-${row.slot}`}
@@ -192,7 +198,11 @@ export default function Debuggers() {
         />
       </Card>
 
-      <Card style={{ marginTop: 16 }} title={t('最近会话')}>
+      <Card
+        style={{ marginTop: 16 }}
+        title={t('最近会话')}
+        extra={<TableRefreshButton onClick={refetch} loading={isFetching} />}
+      >
         <Table
           size="small"
           rowKey="id"

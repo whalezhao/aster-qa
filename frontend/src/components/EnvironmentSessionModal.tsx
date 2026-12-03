@@ -12,6 +12,7 @@ import {
   Typography,
 } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import TableRefreshButton from './TableRefreshButton';
 import { getProjectCases } from '../api/cases';
 import { getFeatures } from '../api/features';
 import {
@@ -107,7 +108,7 @@ export default function EnvironmentSessionModal({
   const [retryOnExpiry, setRetryOnExpiry] = useState(true);
 
   const projectId = env?.project_id ?? '';
-  const { data: config } = useQuery({
+  const { data: config, refetch, isFetching } = useQuery({
     queryKey: ['environment-session', env?.id],
     queryFn: () => getEnvironmentSessionConfig(env!.id),
     enabled: Boolean(env),
@@ -230,6 +231,9 @@ export default function EnvironmentSessionModal({
           {t('登录用例应是单 case YAML；它不会参与普通用例的通过率统计。')}
         </Typography.Text>
 
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <TableRefreshButton onClick={refetch} loading={isFetching} />
+        </div>
         <Table
           size="small"
           rowKey="environment_id"
