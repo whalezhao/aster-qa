@@ -23,6 +23,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.14',
+    date: '2026-12-03',
+    items: [
+      {
+        category: 'improvement',
+        title: 'AI 用例界面的目录默认展开',
+        description:
+          '进入 AI 用例生成/修改界面时，「目录」默认打开，不用每次再点一次；宽度的拖动记忆保持不变。',
+      },
+    ],
+  },
+  {
     version: '0.6.13',
     date: '2026-12-03',
     items: [

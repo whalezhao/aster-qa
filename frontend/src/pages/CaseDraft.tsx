@@ -117,7 +117,7 @@ export default function CaseDraft() {
   const [stepOpts, setStepOpts] = useState<Record<string, StepOption>>({});
   const chatSplit = useResizablePercent('qa-split-case-chat', 36, 24, 60, true);
   const outlineSplit = useResizablePercent('qa-split-case-outline', 18, 12, 32);
-  const [outlineOpen, setOutlineOpen] = useState(false);
+  const [outlineOpen, setOutlineOpen] = useState(true);
   const [outlineResizing, setOutlineResizing] = useState(false);
   const [appendMode, setAppendMode] = useState(false);
   const [viewMode, setViewMode] = useState<'yaml' | 'table'>('yaml');
