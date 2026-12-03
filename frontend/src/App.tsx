@@ -25,6 +25,7 @@ const RunDetail = lazy(() => import('./pages/RunDetail'));
 const Stats = lazy(() => import('./pages/Stats'));
 const Workers = lazy(() => import('./pages/Workers'));
 const Debuggers = lazy(() => import('./pages/Debuggers'));
+const ModelBenchmark = lazy(() => import('./pages/ModelBenchmark'));
 const Users = lazy(() => import('./pages/Users'));
 const ReleaseNotes = lazy(() => import('./pages/ReleaseNotes'));
 
@@ -81,6 +82,7 @@ export default function App() {
         <Route path="/stats" element={<Stats />} />
         <Route path="/workers" element={<Workers />} />
         <Route path="/debuggers" element={<Debuggers />} />
+        <Route path="/benchmark" element={<ModelBenchmark />} />
         <Route path="/release-notes" element={<ReleaseNotes />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

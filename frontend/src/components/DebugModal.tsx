@@ -646,7 +646,7 @@ export default function DebugModal({
               <iframe
             ref={iframeRef}
             key={frameKey}
-            title="Midscene Playground"
+            title="调试画面"
             src={frameSrc}
             onLoad={() => {
               if (prompts.length > 0) sendPrompts();

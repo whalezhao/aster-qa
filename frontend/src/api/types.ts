@@ -833,6 +833,7 @@ export interface ProjectFile {
   created_by_name: string | null;
   created_at: string;
   updated_at: string;
+  can_delete: boolean;
 }
 
 export interface ProjectFilePage {

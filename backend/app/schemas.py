@@ -176,6 +176,8 @@ class ProjectFileOut(BaseModel):
     created_by_name: str | None = None
     created_at: datetime
     updated_at: datetime
+    # 当前用户能否删除（上传人 / 项目管理员 / 团队拥有者 / 平台管理员）
+    can_delete: bool = False
 
 
 class ProjectFilePageOut(BaseModel):

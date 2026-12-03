@@ -2,10 +2,12 @@
 
 import uuid
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from app import ai_case
+from app.api.files import _can_delete_file
 from app.project_files import (
     referenced_file_keys,
     resolve_storage_path,
@@ -15,6 +17,25 @@ from app.project_files import (
 from app.runner import staging
 from app.yamlcheck import structure_regression
 from app.yamlcheck import validate as validate_yaml
+
+
+def test_file_delete_permissions():
+    owner_id = uuid.uuid4()
+    other = SimpleNamespace(id=uuid.uuid4(), is_superuser=False)
+    admin = SimpleNamespace(id=uuid.uuid4(), is_superuser=True)
+    # 上传人本人
+    assert _can_delete_file(
+        created_by=other.id,
+        user=SimpleNamespace(id=other.id, is_superuser=False),
+        role=None,
+    )
+    # 团队 owner / admin
+    assert _can_delete_file(created_by=owner_id, user=other, role="owner")
+    assert _can_delete_file(created_by=owner_id, user=other, role="admin")
+    # 平台管理员
+    assert _can_delete_file(created_by=owner_id, user=admin, role=None)
+    # 普通成员删别人的文件：不允许
+    assert not _can_delete_file(created_by=owner_id, user=other, role="member")
 
 
 def test_file_key_validation():
@@ -128,6 +149,8 @@ def test_generated_config_registers_file_nodes():
     )
     assert "createFileNodes" in config
     assert "getAgentFromContext" in config
+    # headless 默认 --hide-scrollbars 会把截图里的滚动条抹掉
+    assert "hide-scrollbars" in config
 
 
 def test_steps_of_exposes_upload_download_fields():

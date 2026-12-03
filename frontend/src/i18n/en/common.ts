@@ -15,6 +15,7 @@ export const common: Record<string, string> = {
   测试团队: 'Test teams',
   人员: 'Users',
   执行器: 'Runners',
+  模型评测报告: 'Model benchmark',
   选择测试团队: 'Select test team',
   切换主题: 'Toggle theme',
   切换语言: 'Switch language',

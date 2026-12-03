@@ -81,6 +81,7 @@ const MENU_PREFIXES = [
   '/stats',
   '/workers',
   '/debuggers',
+  '/benchmark',
   '/release-notes',
 ];
 
@@ -194,6 +195,14 @@ export default function AppShell() {
             icon={isDark ? <SunOutlined /> : <MoonOutlined />}
             onClick={toggle}
           />,
+          <Button
+            key="benchmark"
+            type="text"
+            icon={<BarChartOutlined />}
+            onClick={() => navigate('/benchmark')}
+          >
+            {t('模型评测报告')}
+          </Button>,
           <ReleaseNotesButton key="release-notes" />,
         ]}
         avatarProps={{

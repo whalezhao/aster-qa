@@ -64,6 +64,8 @@ process.on('SIGINT', shutdown);
 try {
   browser = await chromium.launch({
     headless: process.env.HEADLESS !== 'false',
+    // Playwright headless 默认 --hide-scrollbars，调试截图会和人工看到的不一致
+    ignoreDefaultArgs: ['--hide-scrollbars'],
     args: ['--no-sandbox', '--disable-dev-shm-usage'],
     proxy: proxyConfig(proxy),
   });

@@ -17,7 +17,7 @@ from sqlalchemy import func, select
 
 from ..config import get_settings
 from ..deps import CurrentUser, DbSession
-from ..models import ProjectFile
+from ..models import ProjectFile, TeamMember
 from ..project_files import (
     ensure_allowed_suffix,
     project_assets_dir,
@@ -45,9 +45,33 @@ async def _require_file(
     return row
 
 
-async def _out(db, row: ProjectFile) -> ProjectFileOut:
+def _can_delete_file(*, created_by, user, role: str | None) -> bool:
+    """上传人、团队管理员/拥有者、平台管理员可以删除测试文件。"""
+    return (
+        created_by == user.id
+        or bool(getattr(user, "is_superuser", False))
+        or role in ("owner", "admin")
+    )
+
+
+async def _team_role(db, team_id, user) -> str | None:
+    return (
+        await db.execute(
+            select(TeamMember.role).where(
+                TeamMember.team_id == team_id,
+                TeamMember.user_id == user.id,
+            )
+        )
+    ).scalar_one_or_none()
+
+
+async def _out(db, row: ProjectFile, user, role: str | None) -> ProjectFileOut:
     await attach_user_names(db, [row])
-    return ProjectFileOut.model_validate(row)
+    out = ProjectFileOut.model_validate(row)
+    out.can_delete = _can_delete_file(
+        created_by=row.created_by, user=user, role=role
+    )
+    return out
 
 
 @router.get(
@@ -60,7 +84,8 @@ async def list_environment_files(
     limit: int = Query(default=10, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ) -> ProjectFilePageOut:
-    _env, _project = await _require_env(db, environment_id, user)
+    _env, project = await _require_env(db, environment_id, user)
+    role = await _team_role(db, project.team_id, user)
     total = (
         await db.execute(
             select(func.count(ProjectFile.id)).where(
@@ -80,10 +105,14 @@ async def list_environment_files(
         ).scalars()
     )
     await attach_user_names(db, rows)
-    return ProjectFilePageOut(
-        items=[ProjectFileOut.model_validate(row) for row in rows],
-        total=total,
-    )
+    items: list[ProjectFileOut] = []
+    for row in rows:
+        out = ProjectFileOut.model_validate(row)
+        out.can_delete = _can_delete_file(
+            created_by=row.created_by, user=user, role=role
+        )
+        items.append(out)
+    return ProjectFilePageOut(items=items, total=total)
 
 
 @router.post(
@@ -213,7 +242,7 @@ async def upload_environment_file(
         except OSError:
             pass
 
-    return await _out(db, row)
+    return await _out(db, row, user, await _team_role(db, project.team_id, user))
 
 
 @router.get("/api/environments/{environment_id}/files/{file_id}")
@@ -250,8 +279,14 @@ async def delete_environment_file(
     user: CurrentUser,
     db: DbSession,
 ) -> None:
-    _env, project = await _require_env(db, environment_id, user, "admin")
+    _env, project = await _require_env(db, environment_id, user)
     row = await _require_file(db, environment_id, file_id)
+    role = await _team_role(db, project.team_id, user)
+    if not _can_delete_file(created_by=row.created_by, user=user, role=role):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "只能删除自己上传的测试文件，或需要项目管理员权限",
+        )
     settings = get_settings()
     path: Path | None = None
     try:

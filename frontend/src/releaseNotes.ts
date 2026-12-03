@@ -23,6 +23,30 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.13',
+    date: '2026-12-03',
+    items: [
+      {
+        category: 'feature',
+        title: '新增模型评测报告',
+        description:
+          '顶栏新增「模型评测报告」入口：展示视觉定位基准评测的模型性能概览（原报告散点图，含坐标轴断点与模型标签）、模型性能明细（准确率、性能、经济性、平衡分、Tokens、实测耗时）、200 条用例 × 35 个模型的结果矩阵和用例详情。厂商 / 模型筛选同时作用于图表、明细表和矩阵。数据是公开评测的静态快照。',
+      },
+      {
+        category: 'improvement',
+        title: '测试文件删除权限调整',
+        description:
+          '环境里的测试文件不再只有 admin 能删：上传人本人、项目管理员/项目拥有者、平台管理员都可以删除；其他成员只保留下载。',
+      },
+      {
+        category: 'fix',
+        title: '执行截图恢复显示滚动条',
+        description:
+          'Playwright 在 headless 下默认带 --hide-scrollbars，导致表格明明可以横向/纵向滚动，执行截图里却看不到滚动条。执行器和调试器启动浏览器时显式去掉该参数，截图与人工打开浏览器看到的一致。',
+      },
+    ],
+  },
+  {
     version: '0.6.12',
     date: '2026-12-03',
     items: [

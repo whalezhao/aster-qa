@@ -97,6 +97,9 @@ const setup = defineProjectSetup<ProjectContext>({
     const browser = await chromium.launch({
       headless: env.HEADLESS !== 'false',
       proxy,
+      // Playwright 在 headless 下默认加 --hide-scrollbars，报告截图里表格/页面的
+      // 滚动条会全部消失，和人工在浏览器里看到的不一致。显式去掉这个默认参数。
+      ignoreDefaultArgs: ['--hide-scrollbars'],
       args: noSandbox ? ['--no-sandbox', '--disable-dev-shm-usage'] : [],
     });
     // 跨 run 的登录会话：正常 run 注入 storageState 缓存；登录初始化 run

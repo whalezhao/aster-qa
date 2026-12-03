@@ -195,15 +195,17 @@ export default function EnvironmentFilesModal({
                   >
                     {t('下载')}
                   </Button>
-                  <Popconfirm
-                    title={t('删除这个文件？')}
-                    description={t('引用它的用例会执行失败，需要重新上传。')}
-                    onConfirm={() => remove.mutate(row.id)}
-                  >
-                    <Button size="small" danger loading={remove.isPending}>
-                      {t('删除')}
-                    </Button>
-                  </Popconfirm>
+                  {row.can_delete && (
+                    <Popconfirm
+                      title={t('删除这个文件？')}
+                      description={t('引用它的用例会执行失败，需要重新上传。')}
+                      onConfirm={() => remove.mutate(row.id)}
+                    >
+                      <Button size="small" danger loading={remove.isPending}>
+                        {t('删除')}
+                      </Button>
+                    </Popconfirm>
+                  )}
                 </Space>
               ),
             },
