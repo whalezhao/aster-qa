@@ -52,7 +52,7 @@ interface Props extends DebugTarget {
 }
 
 interface PromptProgress {
-  status: 'start' | 'ok' | 'fail' | 'skip';
+  status: 'start' | 'ok' | 'fail' | 'skip' | 'stopped';
   error?: string;
 }
 
@@ -87,6 +87,14 @@ export default function DebugModal({
     Record<number, PromptProgress>
   >({});
   const [prefixError, setPrefixError] = useState<string | null>(null);
+  const [prefixStopped, setPrefixStopped] = useState(false);
+  const [resumeFrom, setResumeFrom] = useState<number | null>(null);
+  const [stopping, setStopping] = useState(false);
+  const replayRunning = Object.values(promptProgress).some(
+    (item) => item.status === 'start',
+  );
+  const replayRunningRef = useRef(replayRunning);
+  replayRunningRef.current = replayRunning;
   const stepRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const runningIndex = Object.entries(promptProgress).find(
     ([, item]) => item.status === 'start',
@@ -238,6 +246,9 @@ export default function DebugModal({
       completionSent.current = false;
       setPromptProgress({});
       setPrefixError(null);
+      setPrefixStopped(false);
+      setResumeFrom(null);
+      setStopping(false);
       setError(null);
       if (result.existing) {
         notification.warning({
@@ -322,6 +333,22 @@ export default function DebugModal({
     };
   }, [session]);
 
+  function stopReplay() {
+    iframeRef.current?.contentWindow?.postMessage({ type: 'qa-stop' }, '*');
+    setStopping(true);
+  }
+
+  function resumeReplay() {
+    if (resumeFrom === null || replayRunningRef.current) return;
+    iframeRef.current?.contentWindow?.postMessage(
+      { type: 'qa-resume', from: resumeFrom },
+      '*',
+    );
+    // 先收起按钮，避免连点发出两次重放；停止时会重新给出 resumeFrom
+    setResumeFrom(null);
+    setPrefixStopped(false);
+  }
+
   function sendPrompts() {
     if (promptsSent.current || prompts.length === 0) return;
     const frame = iframeRef.current?.contentWindow;
@@ -333,7 +360,14 @@ export default function DebugModal({
   useEffect(() => {
     function onMessage(event: MessageEvent) {
       const data = event.data as
-        | { type?: string; index?: number; status?: string; error?: string }
+        | {
+            type?: string;
+            index?: number;
+            status?: string;
+            error?: string;
+            stopped?: boolean;
+            resumeFrom?: number;
+          }
         | undefined;
       if (!data || typeof data !== 'object') return;
       if (data.type === 'qa-playground-ready') {
@@ -341,6 +375,11 @@ export default function DebugModal({
         return;
       }
       if (data.type === 'qa-prefix-progress' && typeof data.index === 'number') {
+        if (data.status === 'start') {
+          setPrefixStopped(false);
+          setStopping(false);
+        }
+        if (data.status === 'stopped') setStopping(false);
         setPromptProgress((prev) => ({
           ...prev,
           [data.index as number]: {
@@ -351,6 +390,17 @@ export default function DebugModal({
         return;
       }
       if (data.type === 'qa-prefix-done') {
+        setStopping(false);
+        if (data.stopped) {
+          // 用户主动停止：不要把会话标成已完成（会提前进入回收计时）
+          setPrefixStopped(true);
+          setResumeFrom(
+            typeof data.resumeFrom === 'number' ? data.resumeFrom : 0,
+          );
+          setPrefixError(null);
+          return;
+        }
+        setResumeFrom(null);
         if (data.error) setPrefixError(data.error);
         const current = sessionRef.current;
         if (current && !completionSent.current) {
@@ -532,12 +582,29 @@ export default function DebugModal({
             type={prefixError ? 'warning' : 'info'}
             showIcon
             message={
-              prefixError ? t('执行步骤失败') : t('步骤会由调试台依次执行')
+              prefixError
+                ? t('执行步骤失败')
+                : prefixStopped
+                  ? t('已停止重放')
+                  : t('步骤会由调试台依次执行')
+            }
+            action={
+              replayRunning ? (
+                <Button size="small" danger loading={stopping} onClick={stopReplay}>
+                  {t('停止')}
+                </Button>
+              ) : resumeFrom !== null ? (
+                <Button size="small" type="primary" onClick={resumeReplay}>
+                  {t('继续')}
+                </Button>
+              ) : undefined
             }
             description={
               <Space direction="vertical" size={2}>
                 <Typography.Text style={{ fontSize: 12 }}>
-                  {t('从第一步到目标步骤会按顺序执行，可能消耗模型调用。')}
+                  {prefixStopped
+                    ? t('后续步骤不会再执行；可以在浏览器里手动继续，或重试单步。')
+                    : t('从第一步到目标步骤会按顺序执行，可能消耗模型调用。')}
                 </Typography.Text>
                 <div style={{ paddingRight: 4, marginTop: 4 }}>
                   <List
@@ -550,13 +617,16 @@ export default function DebugModal({
                         ? t('完成')
                         : state?.status === 'fail'
                           ? t('失败')
-                          : state?.status === 'skip'
-                            ? t('跳过')
-                            : state?.status === 'start'
-                              ? t('执行中')
-                              : t('等待执行');
+                          : state?.status === 'stopped'
+                            ? t('已停止')
+                            : state?.status === 'skip'
+                              ? t('跳过')
+                              : state?.status === 'start'
+                                ? t('执行中')
+                                : t('等待执行');
                     const canRetry =
-                      state?.status === 'fail' &&
+                      (state?.status === 'fail' ||
+                        state?.status === 'stopped') &&
                       item.type !== 'skip' &&
                       item.type !== 'unsupported';
                     const statusIcon =
@@ -564,7 +634,7 @@ export default function DebugModal({
                         <CheckCircleFilled style={{ color: token.colorSuccess, fontSize: 12 }} />
                       ) : state?.status === 'fail' ? (
                         <CloseCircleFilled style={{ color: token.colorError, fontSize: 12 }} />
-                      ) : state?.status === 'skip' ? (
+                      ) : state?.status === 'skip' || state?.status === 'stopped' ? (
                         <MinusCircleFilled style={{ color: token.colorTextTertiary, fontSize: 12 }} />
                       ) : state?.status === 'start' ? (
                         <LoadingOutlined style={{ color: token.colorPrimary, fontSize: 12 }} />

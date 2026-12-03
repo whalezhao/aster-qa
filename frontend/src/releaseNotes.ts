@@ -23,6 +23,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.15',
+    date: '2026-12-03',
+    items: [
+      {
+        category: 'feature',
+        title: '调试重放支持停止和继续',
+        description:
+          '调试弹窗重放步骤时新增「停止」：立即中断当前正在执行的 AI 指令，后续步骤不再执行。停止后可以点「继续」从被打断的步骤重新跑完剩余步骤，也可以单独重试某一步；停止不会提前把调试会话标记为完成。',
+      },
+    ],
+  },
+  {
     version: '0.6.14',
     date: '2026-12-03',
     items: [

@@ -33,30 +33,54 @@ const INJECTED_SCRIPT = `${INJECT_MARKER}<script>(function(){
   }
   post({ type: 'qa-playground-ready' });
   var started = false;
+  var stopped = false;
+  var activeRequestId = null;
+  function newRequestId(){
+    return 'qa-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  }
+  // 停止当前重放：中断正在跑的那一条 /execute，后续步骤不再执行。
+  // 底层 Playground 的取消接口会把 agent 重建，浏览器页面本身保留。
+  async function stopReplay(){
+    stopped = true;
+    var requestId = activeRequestId;
+    if (!requestId) return;
+    try {
+      await fetch('/cancel/' + encodeURIComponent(requestId), { method: 'POST' });
+    } catch (e) {
+      // 请求刚好结束或已取消，忽略
+    }
+  }
   function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
   // 前序步骤由调试台自己的 agent 依次执行：和手动调试走同一个 /execute，
   // 状态留在同一个浏览器里，用户看得见也能随时关闭会话中断。
   async function call(item){
-    var body = { type: item.type, prompt: item.prompt };
+    // 自己生成 requestId 并随 /execute 传下去，停止时才能精确定位这条请求
+    var requestId = newRequestId();
+    activeRequestId = requestId;
+    var body = { type: item.type, prompt: item.prompt, requestId: requestId };
     if (item.params && typeof item.params === 'object') body.params = item.params;
-    for (var attempt = 0; attempt < 40; attempt++) {
-      var res = await fetch('/execute', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      var data = null;
-      try { data = await res.json(); } catch (e) {}
-      var err = (data && data.error) || '';
-      // agent 还没随 UI 初始化好时返回 409，等一下再发
-      if (res.status === 409 && /No active session/i.test(err)) {
-        await sleep(500);
-        continue;
+    try {
+      for (var attempt = 0; attempt < 40; attempt++) {
+        var res = await fetch('/execute', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        var data = null;
+        try { data = await res.json(); } catch (e) {}
+        var err = (data && data.error) || '';
+        // agent 还没随 UI 初始化好时返回 409，等一下再发
+        if (res.status === 409 && /No active session/i.test(err)) {
+          await sleep(500);
+          continue;
+        }
+        if (!res.ok || err) throw new Error(err || ('执行失败：HTTP ' + res.status));
+        return data;
       }
-      if (!res.ok || err) throw new Error(err || ('执行失败：HTTP ' + res.status));
-      return data;
+      throw new Error('调试台还没有就绪，无法执行前序步骤');
+    } finally {
+      if (activeRequestId === requestId) activeRequestId = null;
     }
-    throw new Error('调试台还没有就绪，无法执行前序步骤');
   }
   // 返回 'ok' / 'skip'；真正的失败用抛异常表示
   async function execItem(item){
@@ -70,9 +94,13 @@ const INJECTED_SCRIPT = `${INJECT_MARKER}<script>(function(){
     await call(item);
     return 'ok';
   }
-  async function run(prompts){
+  async function run(prompts, startIndex){
     var total = prompts.length;
-    for (var i = 0; i < total; i++) {
+    for (var i = Number(startIndex) || 0; i < total; i++) {
+      if (stopped) {
+        post({ type: 'qa-prefix-done', stopped: true, resumeFrom: i });
+        return;
+      }
       var item = prompts[i] || {};
       post({ type: 'qa-prefix-progress', index: i, total: total, node: item.node, status: 'start' });
       try {
@@ -87,12 +115,17 @@ const INJECTED_SCRIPT = `${INJECT_MARKER}<script>(function(){
         });
       } catch (error) {
         var message = String((error && error.message) || error);
+        if (stopped) {
+          post({ type: 'qa-prefix-progress', index: i, total: total, node: item.node, status: 'stopped', error: '已停止重放' });
+          post({ type: 'qa-prefix-done', stopped: true, resumeFrom: i });
+          return;
+        }
         post({ type: 'qa-prefix-progress', index: i, total: total, node: item.node, status: 'fail', error: message });
         post({ type: 'qa-prefix-done', error: message });
         return;
       }
     }
-    post({ type: 'qa-prefix-done' });
+    post({ type: 'qa-prefix-done', stopped: stopped });
   }
   async function runOne(item, index, total){
     post({ type: 'qa-prefix-progress', index: index, total: total, node: item.node, status: 'start' });
@@ -108,6 +141,11 @@ const INJECTED_SCRIPT = `${INJECT_MARKER}<script>(function(){
       });
     } catch (error) {
       var message = String((error && error.message) || error);
+      if (stopped) {
+        post({ type: 'qa-prefix-progress', index: index, total: total, node: item.node, status: 'stopped', error: '已停止重放' });
+        post({ type: 'qa-prefix-done', stopped: true, resumeFrom: index });
+        return;
+      }
       post({ type: 'qa-prefix-progress', index: index, total: total, node: item.node, status: 'fail', error: message });
     }
   }
@@ -123,6 +161,15 @@ const INJECTED_SCRIPT = `${INJECT_MARKER}<script>(function(){
     }
     if (data.type === 'qa-exec' && data.item) {
       runOne(data.item, Number(data.index) || 0, currentPrompts.length || 1);
+      return;
+    }
+    if (data.type === 'qa-stop') {
+      stopReplay();
+      return;
+    }
+    if (data.type === 'qa-resume') {
+      stopped = false;
+      run(currentPrompts, Math.max(0, Number(data.from) || 0));
     }
   });
   var origFetch = window.fetch;

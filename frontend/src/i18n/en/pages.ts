@@ -733,6 +733,12 @@ export const pages: Record<string, string> = {
   厂商: 'Vendor',
   全部模型: 'All models',
   '已选 {n} / {total} 个模型': '{n} / {total} models selected',
+  停止: 'Stop',
+  继续: 'Resume',
+  已停止: 'Stopped',
+  已停止重放: 'Replay stopped',
+  '后续步骤不会再执行；可以在浏览器里手动继续，或重试单步。':
+    'Remaining steps will not run; continue manually in the browser, or retry a single step.',
   性能与准确率: 'Latency vs. accuracy',
   '性能（秒/用例，越左越快）': 'Latency (s/case, faster left)',
   '准确率（%）': 'Accuracy (%)',
