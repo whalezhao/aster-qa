@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, App, Button, List, Modal, Space, Spin, Typography } from 'antd';
+import {
+  CheckCircleFilled,
+  ClockCircleOutlined,
+  CloseCircleFilled,
+  LoadingOutlined,
+  MinusCircleFilled,
+} from '@ant-design/icons';
+import { Alert, App, Button, List, Modal, Space, Spin, Typography, theme } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getModelConfig, getProjects } from '../api/projects';
 import { getProjectEnvironments } from '../api/environments';
@@ -71,6 +78,7 @@ export default function DebugModal({
 }: Props) {
   const queryClient = useQueryClient();
   const { notification } = App.useApp();
+  const { token } = theme.useToken();
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<PlaygroundSessionRef | null>(null);
   const sessionRef = useRef<PlaygroundSessionRef | null>(null);
@@ -79,6 +87,18 @@ export default function DebugModal({
     Record<number, PromptProgress>
   >({});
   const [prefixError, setPrefixError] = useState<string | null>(null);
+  const stepRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const runningIndex = Object.entries(promptProgress).find(
+    ([, item]) => item.status === 'start',
+  )?.[0];
+  // 当前执行到哪一步，就把列表滚动到哪一步（包括重试单步）
+  useEffect(() => {
+    if (runningIndex === undefined) return;
+    stepRefs.current[Number(runningIndex)]?.scrollIntoView({
+      block: 'nearest',
+      behavior: 'smooth',
+    });
+  }, [runningIndex]);
   const [frameKey, setFrameKey] = useState(0);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const promptsSent = useRef(false);
@@ -539,9 +559,28 @@ export default function DebugModal({
                       state?.status === 'fail' &&
                       item.type !== 'skip' &&
                       item.type !== 'unsupported';
+                    const statusIcon =
+                      state?.status === 'ok' ? (
+                        <CheckCircleFilled style={{ color: token.colorSuccess, fontSize: 12 }} />
+                      ) : state?.status === 'fail' ? (
+                        <CloseCircleFilled style={{ color: token.colorError, fontSize: 12 }} />
+                      ) : state?.status === 'skip' ? (
+                        <MinusCircleFilled style={{ color: token.colorTextTertiary, fontSize: 12 }} />
+                      ) : state?.status === 'start' ? (
+                        <LoadingOutlined style={{ color: token.colorPrimary, fontSize: 12 }} />
+                      ) : (
+                        <ClockCircleOutlined style={{ color: token.colorTextQuaternary, fontSize: 12 }} />
+                      );
                     return (
                       <List.Item style={{ padding: '1px 0' }}>
-                        <Space size={6}>
+                        <div
+                          ref={(node) => {
+                            stepRefs.current[index] = node;
+                          }}
+                          style={{ width: '100%' }}
+                        >
+                        <Space size={6} align="center">
+                          {statusIcon}
                           <Typography.Text
                             type={
                               state?.status === 'fail'
@@ -571,6 +610,7 @@ export default function DebugModal({
                             </Button>
                           )}
                         </Space>
+                        </div>
                       </List.Item>
                     );
                   }}

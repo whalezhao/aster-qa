@@ -23,6 +23,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.11',
+    date: '2026-12-03',
+    items: [
+      {
+        category: 'improvement',
+        title: '调试步骤状态更直观',
+        description:
+          '每一步前面增加状态图标（等待/执行中/完成/失败/跳过），执行到哪一步列表就自动滚动到哪一步，步骤很多时也能一直看到当前进度。',
+      },
+    ],
+  },
+  {
     version: '0.6.10',
     date: '2026-12-03',
     items: [
