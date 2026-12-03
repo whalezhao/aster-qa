@@ -2724,14 +2724,21 @@ html[data-theme='dark'] .qa-step-links path.is-active {
   height: 100%;
   overflow: hidden;
 }
+/* 步骤多时必须让描述区成为可滚动区域：内容区有确定高度，
+   描述区 flex 撑满剩余空间，否则 Alert 会直接裁掉后面的步骤 */
 .qa-debug-replay .ant-alert-content {
+  height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  min-height: 0;
+}
+.qa-debug-replay .ant-alert-message {
+  flex: none;
 }
 .qa-debug-replay .ant-alert-description {
+  flex: 1 1 auto;
   min-height: 0;
-  overflow: auto;
+  overflow-y: auto;
   padding-right: 4px;
 }
 .qa-debug-splitter {

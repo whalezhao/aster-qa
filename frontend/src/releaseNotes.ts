@@ -23,6 +23,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.10',
+    date: '2026-12-03',
+    items: [
+      {
+        category: 'fix',
+        title: '调试步骤列表恢复滚动',
+        description:
+          '上下分栏后步骤列表改成在限定高度内滚动，步骤很多时也能正常查看后面的步骤，不会再被裁掉。',
+      },
+    ],
+  },
+  {
     version: '0.6.9',
     date: '2026-12-03',
     items: [
