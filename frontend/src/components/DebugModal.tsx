@@ -83,6 +83,83 @@ export default function DebugModal({
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const promptsSent = useRef(false);
   const completionSent = useRef(false);
+
+  // 步骤列表 / 浏览器上下分栏，拖拽柄调整高度占比
+  const SPLIT_KEY = 'qa_debug_split';
+  const [splitPercent, setSplitPercent] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem(SPLIT_KEY));
+      return Number.isFinite(saved) && saved >= 12 && saved <= 70 ? saved : 30;
+    } catch {
+      return 30;
+    }
+  });
+  const splitPercentRef = useRef(splitPercent);
+  splitPercentRef.current = splitPercent;
+  const splitRef = useRef<HTMLDivElement | null>(null);
+  const splitDragging = useRef(false);
+
+  function saveSplit() {
+    try {
+      localStorage.setItem(SPLIT_KEY, String(splitPercentRef.current));
+    } catch {
+      // 本地存储不可用时忽略
+    }
+  }
+
+  function updateSplit(clientY: number) {
+    const rect = splitRef.current?.getBoundingClientRect();
+    if (!rect || rect.height <= 0) return;
+    const raw = ((clientY - rect.top) / rect.height) * 100;
+    const next = Math.max(12, Math.min(70, raw));
+    splitPercentRef.current = next;
+    setSplitPercent(next);
+  }
+
+  function onSplitPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    event.preventDefault();
+    splitDragging.current = true;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    document.body.style.cursor = 'row-resize';
+    document.body.style.userSelect = 'none';
+  }
+
+  function onSplitPointerMove(event: React.PointerEvent<HTMLDivElement>) {
+    if (splitDragging.current) updateSplit(event.clientY);
+  }
+
+  function onSplitPointerUp(event: React.PointerEvent<HTMLDivElement>) {
+    if (!splitDragging.current) return;
+    splitDragging.current = false;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+    saveSplit();
+  }
+
+  function onSplitPointerCancel() {
+    if (!splitDragging.current) return;
+    splitDragging.current = false;
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+    saveSplit();
+  }
+
+  function onSplitKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    const step = event.shiftKey ? 5 : 2;
+    const delta = event.key === 'ArrowDown' ? step : -step;
+    const next = Math.max(
+      12,
+      Math.min(70, splitPercentRef.current + delta),
+    );
+    splitPercentRef.current = next;
+    setSplitPercent(next);
+    saveSplit();
+  }
   // StrictMode/快速重试时，过期的创建结果要自己关掉，别留下没人管的会话
   const generationRef = useRef(0);
   const mountedRef = useRef(false);
@@ -411,8 +488,27 @@ export default function DebugModal({
           />
         )}
 
-        {ready && prompts.length > 0 && (
-          <Alert
+        {ready && (
+          <div
+            ref={splitRef}
+            style={{
+              flex: 1,
+              minHeight: 0,
+              display: 'flex',
+              flexDirection: 'column',
+            }}
+          >
+            {prompts.length > 0 && (
+              <>
+                <div
+                  className="qa-debug-replay"
+                  style={{
+                    height: `${splitPercent}%`,
+                    minHeight: 96,
+                    flex: 'none',
+                  }}
+                >
+                  <Alert
             type={prefixError ? 'warning' : 'info'}
             showIcon
             message={
@@ -423,14 +519,7 @@ export default function DebugModal({
                 <Typography.Text style={{ fontSize: 12 }}>
                   {t('从第一步到目标步骤会按顺序执行，可能消耗模型调用。')}
                 </Typography.Text>
-                <div
-                  style={{
-                    maxHeight: '26vh',
-                    overflowY: 'auto',
-                    paddingRight: 4,
-                    marginTop: 4,
-                  }}
-                >
+                <div style={{ paddingRight: 4, marginTop: 4 }}>
                   <List
                     size="small"
                     dataSource={prompts}
@@ -494,11 +583,27 @@ export default function DebugModal({
                 )}
               </Space>
             }
-          />
-        )}
+                  />
+                </div>
+                <div
+                  className="qa-debug-splitter"
+                  role="separator"
+                  aria-orientation="horizontal"
+                  tabIndex={0}
+                  aria-valuemin={12}
+                  aria-valuemax={70}
+                  aria-valuenow={Math.round(splitPercent)}
+                  onPointerDown={onSplitPointerDown}
+                  onPointerMove={onSplitPointerMove}
+                  onPointerUp={onSplitPointerUp}
+                  onPointerCancel={onSplitPointerCancel}
+                  onKeyDown={onSplitKeyDown}
+                />
+              </>
+            )}
 
-        {ready && (
-          <iframe
+            <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
+              <iframe
             ref={iframeRef}
             key={frameKey}
             title="Midscene Playground"
@@ -506,15 +611,18 @@ export default function DebugModal({
             onLoad={() => {
               if (prompts.length > 0) sendPrompts();
             }}
-            style={{
-              flex: 1,
-              width: '100%',
-              minHeight: 0,
-              border: '1px solid rgba(128, 140, 180, 0.2)',
-              borderRadius: 12,
-              background: '#fff',
-            }}
-          />
+              style={{
+                flex: 1,
+                width: '100%',
+                height: '100%',
+                minHeight: 0,
+                border: '1px solid rgba(128, 140, 180, 0.2)',
+                borderRadius: 12,
+                background: '#fff',
+              }}
+            />
+            </div>
+          </div>
         )}
       </div>
     </Modal>

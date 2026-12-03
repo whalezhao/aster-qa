@@ -2715,3 +2715,41 @@ html[data-theme='dark'] .qa-step-links path.is-active {
   color: #a3aabb;
   user-select: none;
 }
+
+/* 调试弹窗：步骤列表与浏览器之间的上下分栏 */
+.qa-debug-replay {
+  min-height: 0;
+}
+.qa-debug-replay .ant-alert {
+  height: 100%;
+  overflow: hidden;
+}
+.qa-debug-replay .ant-alert-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.qa-debug-replay .ant-alert-description {
+  min-height: 0;
+  overflow: auto;
+  padding-right: 4px;
+}
+.qa-debug-splitter {
+  height: 10px;
+  flex: none;
+  cursor: row-resize;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.qa-debug-splitter::after {
+  content: '';
+  width: 48px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(120, 130, 170, 0.35);
+}
+.qa-debug-splitter:hover::after,
+.qa-debug-splitter:focus-visible::after {
+  background: rgba(80, 100, 180, 0.55);
+}

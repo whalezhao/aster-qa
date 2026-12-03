@@ -23,6 +23,24 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.9',
+    date: '2026-12-03',
+    items: [
+      {
+        category: 'improvement',
+        title: '调试弹窗支持上下拖拽分栏',
+        description:
+          '步骤列表和浏览器区域之间新增拖拽柄，可以按需要调整上下高度占比，比例会记住；步骤很多时可以放大列表，排查页面时可以放大浏览器。',
+      },
+      {
+        category: 'improvement',
+        title: '调试环境记住上次选择',
+        description:
+          '再次打开调试时会沿用上一次为该项目选择的环境，不再每次落回可能不可达的默认环境；弹窗里也会显示实际打开的页面地址，方便确认环境与入口。',
+      },
+    ],
+  },
+  {
     version: '0.6.8',
     date: '2026-12-03',
     items: [
