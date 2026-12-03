@@ -216,9 +216,20 @@ export default function CaseDraft() {
   });
   useEffect(() => {
     if (debugEnvName !== null || debugEnvs.length === 0) return;
-    const preferred = debugEnvs.find((env) => env.is_default) ?? debugEnvs[0];
+    let stored: string | null = null;
+    try {
+      stored = feature?.project_id
+        ? localStorage.getItem(`qa_debug_env:${feature.project_id}`)
+        : null;
+    } catch {
+      stored = null;
+    }
+    const preferred =
+      debugEnvs.find((env) => env.name === stored) ??
+      debugEnvs.find((env) => env.is_default) ??
+      debugEnvs[0];
     setDebugEnvName(preferred.name);
-  }, [debugEnvs, debugEnvName]);
+  }, [debugEnvs, debugEnvName, feature?.project_id]);
 
   // 右侧 YAML 的实时校验，和手动编辑页用的是同一个接口
   const { data: validation } = useQuery({
@@ -708,7 +719,19 @@ export default function CaseDraft() {
                       size="small"
                       style={{ width: 140 }}
                       value={debugEnvName ?? undefined}
-                      onChange={setDebugEnvName}
+                      onChange={(value) => {
+                        setDebugEnvName(value);
+                        try {
+                          if (feature?.project_id) {
+                            localStorage.setItem(
+                              `qa_debug_env:${feature.project_id}`,
+                              value,
+                            );
+                          }
+                        } catch {
+                          // 本地存储不可用时忽略，不影响调试
+                        }
+                      }}
                       placeholder={t('默认环境')}
                       options={debugEnvs.map((env) => ({
                         value: env.name,

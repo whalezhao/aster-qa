@@ -27,6 +27,7 @@ export const pages: Record<string, string> = {
     'Debug manually in a real environment; available to project members',
   调试: 'Debug',
   调试环境: 'Debug environment',
+  页面: 'Page',
   团队: 'Team',
   '第 {n} 步': 'Step {n}',
   '页面地址（留空用环境默认地址）': 'Page URL (empty = environment default)',

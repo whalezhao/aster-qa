@@ -334,6 +334,9 @@ export default function DebugModal({
             {caseTitle || '-'}」 · {t('用例')}「{caseName || '-'}」 ·{' '}
             {t('第 {n} 步', { n: stepNo })}
           </Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            {t('页面')}：{pageUrl || '-'}
+          </Typography.Text>
           <Typography.Text style={{ fontSize: 12 }}>{prompt}</Typography.Text>
         </Space>
 
