@@ -7,7 +7,8 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **AI-driven test case and regression management.** One workflow from requirements and
-features to test cases, execution, reports, and AI diagnosis.
+features to test cases, step debugging, orchestration, execution, reports, and AI
+diagnosis.
 
 > Project homepage: https://whalezhao.github.io/aster-qa/
 
@@ -22,66 +23,121 @@ also the idea behind the logo.
 
 ## Features
 
+### Case authoring and editing
 - **Projects / features / iterations / tags**: the hierarchy for test assets. Features
   carry requirement IDs from Zentao or Jira.
 - **AI case authoring and iteration**: natural-language conversations produce executable
   YAML (streaming). The AI decides which steps should use the cache.
+- **Three-pane case editor**: outline, step bubbles and YAML are independent, resizable
+  panes. Bubbles and YAML blocks share height, scroll together and highlight in sync; the
+  outline is open by default.
+- **Precise targeting and reference images**: XPath targeting is supported. `aiAct` /
+  `aiAssert` prompts can reference uploaded test files as images (`prompt.images` /
+  `asset:KEY`), and runs and debugging load the real files automatically.
+- **Versioning and validation**: live YAML validation; save notes; create, save, AI repair
+  and rollback all keep snapshots with diff and rollback.
+- **Feature list menu**: a standalone menu that groups features by system with filtering,
+  search by name/requirement ID, create/edit/delete and parent-feature selection.
+- **AI case repair**: proposes revised YAML plus a diff from real failure evidence; the
+  user confirms before saving a new version.
+
+### Step debugging
+- **Debug from any step**: open the debug dialog from a step bubble. It replays the
+  operations up to that step against a real browser, then leaves the page open for manual
+  work. Uploaded files, environment variables and the environment network egress are all
+  applied.
+- **Stop / resume / retry**: stop the current AI instruction during replay; remaining
+  steps do not run. After stopping you can resume from the interrupted step or retry a
+  single step. Closing the dialog only hides it; the session stays available.
+- **Multi-user debug pool**: the debugger is a pool of containers × slots. Several people
+  can debug at once; every session has its own browser and access token, with a default
+  limit of two sessions per user. Finished replays stay for 10 minutes for manual work,
+  then idle/max-duration reclaim closes them.
+- **Debugger status page**: shows idle/busy slots, owner, duration and recent sessions;
+  members can release their own sessions, project admins/owners their project's sessions,
+  and platform admins any session.
+- **Progress and layout**: per-step status icons with auto-scroll to the running step; a
+  draggable vertical splitter; the last debug environment is remembered.
+
+### Execution and runners
 - **Tasks and batch execution**: a task is a snapshot of a set of features. Cross-project
   tasks are split into multiple runs. Large single-project tasks are sharded by “cases per
   run”. Multi-worker horizontal scaling and a global concurrency cap are supported.
 - **Preflight checks**: model connectivity, environment, quota, target URL and worker
-  availability in one place. Model failures block the run with a concrete reason.
+  availability in one place. The runner really opens the target page before execution
+  starts, instead of only probing the port.
+- **Runner observability**: the runners page shows active tasks, online status and slots;
+  a stuck execution can be force-stopped.
+- **Stability**: lost runners are reconciled automatically (no permanent “running”
+  records); rolling runner upgrades never kill in-flight cases; a just-finished execution
+  refreshes its report automatically.
 - **Executions**: drill down from batch to run, case, and report. Each case result is
-  bound to the case version that actually ran, so the execution record opens that YAML
-  instead of the latest version. Reports are case-centric: each step has a keyframe
-  timeline with replay plus parameters, output, logs, and reasoning.
+  bound to the case version that actually ran. Reports are case-centric: each step has a
+  keyframe timeline with replay plus parameters, output, logs and reasoning.
 - **Rerun failed cases only**: rebuild a batch from the failed cases of a batch or run,
   reusing the original environment and keeping parent/child lineage.
-- **CI/CD and quality gates**: team API tokens trigger runs and read batch status; gates
-  enforce a minimum pass rate and P0-failure policy for CI.
-- **Scheduled regression**: one cron schedule per task with timezone support; overlapping
-  runs are skipped and failures can notify.
+- **Screenshots match the real browser**: execution and debugging screenshots keep page
+  and table scrollbars, matching what a person sees in a browser.
+
+### Orchestration and data
+- **Cross-feature case orchestration**: project-scoped reusable flows that pick cases
+  across features and define prerequisites. Orchestrated nodes run in dependency order,
+  independent branches run in parallel, and dependents are blocked when a prerequisite
+  fails. Cases outside the flow keep the existing sharded concurrency.
+- **Flow graph and versions**: graph and table views, draggable nodes, connections and
+  auto-layout; every save/rollback creates a version, and existing tasks are not affected
+  by later edits.
+- **Values, branches and loops**: a record-variable node passes values between nodes;
+  simple conditions and fixed-count loops are supported.
+- **Test file library**: per-environment uploads for fixtures (images, PDF, Excel, etc.).
+  Cases reference them through `upload`; the same key can point to different files in
+  different environments. `download` waits for a browser download, can assert its
+  filename/size and keeps the artifact on the run. Uploaders, project admins/owners and
+  platform admins can delete files.
+- **Database assertions**: per-environment MySQL / OceanBase (MySQL mode) / PostgreSQL
+  read-only connections; `dbAssert` compares a page value with a database column using
+  exact or tolerant matching.
+- **Environment login-session reuse**: choose a login case (and optional check case) from
+  an environment. Runs reuse its Playwright `storageState`; an expired session is
+  re-established and failed cases can be retried once.
+
+### Environments and networking
 - **Environments and variables**: multiple environments per project; plain variables use
   `${KEY}`, secrets are injected only into the process environment (`${{KEY}}`) and
   encrypted at rest.
-- **Test file library**: per-environment uploads for fixtures (images, PDF, Excel, etc.).
-  The same key can point to different files in different environments. Cases reference it
-  through the `upload` node; the `download` node waits for a browser download, can assert
-  its filename/size, and keeps the downloaded file on the run.
-- **Database assertions**: per-environment MySQL / OceanBase (MySQL mode) / PostgreSQL
-  read-only connections; the `dbAssert` node compares a page value with a database column
-  using exact or tolerant matching.
-- **Case dependency orchestration**: project-scoped reusable flows that pick cases across
-  features and define prerequisites. Orchestrated nodes run in dependency order, independent
-  branches run in parallel, and dependents are blocked when a prerequisite fails. Cases
-  outside the flow keep the existing sharded concurrency.
-- **Environment login-session reuse**: choose a login case (and an optional check case)
-  from an environment. Runs reuse that environment’s Playwright `storageState`; when the
-  session expires, the login case is re-run and failed cases can be retried once.
-- **Notification channels**: generic HMAC webhooks plus WeCom, Feishu, DingTalk and Slack
-  bots.
-- **Compliance-ready reports**: when one execution spans multiple projects, the run
-  reports are merged into one formal report (report number, scope, summary, failures).
-  Supports printing / PDF export and per-execution electronic signoff — one execution
-  record per signature. The signature becomes invalid when the report content changes.
-- **AI execution assessment**: reads the actual failed steps and failure reasons, then
-  reports a root cause, ownership (case / product / environment), and concrete advice.
-  All-green batches skip the model and use a trophy card.
-- **AI case repair**: proposes revised YAML plus a diff from real failure evidence; the
-  user confirms before it is saved as a new version.
-- **Case version history**: snapshots on create, save, AI repair and rollback, with diff
-  and rollback. Rollback creates a new version instead of deleting history.
+- **Random test data**: environment variables can be fixed values, random strings or
+  random numbers with configurable length.
+- **Network egress**: an environment can choose a VPN/proxy egress used by both execution
+  and probing; browser proxy selection is handled by the platform based on the target URL.
+- **Environment health**: the environment list shows whether the runner can open the
+  page; renaming is safe and probes are tolerant of network jitter and slow loads.
+
+### Reports, statistics and collaboration
+- **Compliance-ready reports**: when one execution spans multiple projects, run reports
+  are merged into one formal report (report number, scope, summary, failures). Supports
+  printing / PDF export and per-execution electronic signoff; the signature becomes
+  invalid when the report content changes.
+- **AI assessment and team review**: reads the actual failed steps and failure reasons,
+  then reports a root cause, ownership (case / product / environment) and concrete advice.
+  All-green batches skip the model. Team review summarizes a period of executions and
+  suggests improvements.
+- **Statistics**: pass rate, Wilson lower bound, first-pass rate, flaky ranking, token
+  usage, requirement coverage matrix and trends.
+- **Model benchmark report**: a top-bar entry that presents the visual-grounding
+  benchmark: performance scatter, per-model breakdown, a 200 × 35 case matrix and case
+  details, with vendor/model filters applied consistently.
+- **Project-level model configuration and token quota**: each project selects its own
+  model, endpoint and key; a monthly quota can block execution and AI calls.
 - **Manual signoff**: creates a content-fingerprint signature for the task’s case set and
   marks it stale when the cases change.
-- **Webhooks**: `task.signed`, `batch.completed`, `batch.assessed`,
-  `quality_gate.failed`, `schedule.failed`, and `model.unhealthy`, with HMAC signing and
-  exponential-backoff retries.
-- **Statistics**: pass rate, Wilson lower bound, first-pass rate, flaky ranking, token
-  usage, and a requirement coverage matrix.
-- **Team review**: AI summarizes executions over a period and suggests improvements.
-- **Project-level model configuration and token quota**: there is no global model. Each
-  project selects its own model, and a monthly quota can block execution and AI calls.
-- **Light/dark themes, an AI assistant, and speech output.**
+- **Tasks, permissions and collaboration**: pick features/cases precisely when creating a
+  task; filter tasks and executions by creator/executor; task creators can manage their
+  own tasks; switching teams refreshes list and detail data.
+- **CI/CD, schedules and notifications**: team API tokens trigger runs and read batch
+  status; quality gates enforce a minimum pass rate / P0-failure policy; cron schedules
+  per task; HMAC webhooks plus WeCom, Feishu, DingTalk and Slack bots.
+- **Experience**: every data table has a local refresh that keeps pagination and filters;
+  light/dark themes, an AI assistant and speech output.
 
 ## Screenshots
 
@@ -267,7 +323,7 @@ Run a pinned release:
 
 ```bash
 cp .env.example .env
-# set DOCKERHUB_NAMESPACE=whalezhao and ASTER_QA_VERSION=0.4.0
+# set DOCKERHUB_NAMESPACE=whalezhao and ASTER_QA_VERSION=0.6.15
 docker compose pull
 docker compose up -d
 ```

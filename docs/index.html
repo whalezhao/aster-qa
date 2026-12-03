@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aster QA · AI 驱动的测试用例与回归管理平台</title>
-<meta name="description" content="Aster QA：AI 生成 midscene YAML 用例，多项目/分片并行执行，用例级关键帧报告，支持电子签章的合规执行报告。FastAPI + React + Playwright。">
+<meta name="description" content="Aster QA：AI 生成并迭代可执行用例，支持单步调试与多人调试容器池、跨功能编排、多项目/分片并行执行，以及带关键帧和电子签章的合规报告。FastAPI + React + Playwright。">
 <meta name="theme-color" content="#0b0f1a">
 <meta property="og:title" content="Aster QA · AI 驱动的测试用例与回归管理平台">
 <meta property="og:description" content="从需求到用例、执行、报告、AI 诊断和合规签章，一条链路走完。">
@@ -250,7 +250,7 @@
   .checklist b { color: var(--text); font-weight: 600; }
 
   /* steps */
-  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; counter-reset: step; }
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; counter-reset: step; }
   .step { padding: 22px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
   .step .num { font-family: var(--mono); font-size: 11px; color: var(--blue); letter-spacing: 1px; }
   .step h3 { margin: 14px 0 8px; font-size: 15px; }
@@ -295,6 +295,7 @@
   @media (max-width: 900px) {
     .hero-grid, .report-grid, .quick { grid-template-columns: 1fr; }
     .features { grid-template-columns: repeat(2, 1fr); }
+    .steps { grid-template-columns: repeat(2, 1fr); }
     .float-badge { right: 12px; bottom: 16px; }
     .hero { padding-top: 48px; }
     .nav-links { display: flex; margin-left: auto; }
@@ -318,10 +319,11 @@
     <a class="brand" href="#top">
       <img src="logo.svg" alt="Aster QA">
       <span>Aster QA</span>
-      <small>v0.4.0</small>
+      <small>v0.6.15</small>
     </a>
     <div class="nav-links">
       <a href="#features">功能</a>
+      <a href="#debug">调试</a>
       <a href="#report">报告</a>
       <a href="#how">工作流</a>
       <a href="#quickstart">快速开始</a>
@@ -337,18 +339,19 @@
         <div class="eyebrow"><i></i> AI-NATIVE QA PLATFORM · MIT</div>
         <h1>让 AI 写用例，<br><span class="grad">让报告能签章。</span></h1>
         <p class="lede">
-          Aster QA 把需求、用例、执行、报告和合规签章放进同一条链路：
-          AI 生成可执行的 midscene YAML，多项目 / 分片并行跑，执行结果按用例回放关键帧，
-          最后生成一份带编号、指纹和电子签章的执行报告。
+          Aster QA 把需求、用例、调试、执行、报告和合规签章放进同一条链路：
+          AI 生成并迭代可执行用例，单步调试和多人调试容器池边跑边改，跨功能编排后多项目并行执行，
+          最后生成一份带关键帧、编号、指纹和电子签章的执行报告。
         </p>
         <div class="actions">
           <a class="btn btn-primary" href="https://github.com/whalezhao/aster-qa" target="_blank" rel="noreferrer">在 GitHub 查看 →</a>
           <a class="btn btn-ghost" href="#quickstart">Docker 快速开始</a>
         </div>
         <div class="hero-facts">
-          <div class="fact"><strong>AI</strong><span>生成 / 迭代用例</span></div>
+          <div class="fact"><strong>AI</strong><span>生成 / 调试 / 修复</span></div>
+          <div class="fact"><strong>多人</strong><span>同时调试</span></div>
           <div class="fact"><strong>N×</strong><span>多 worker 并行执行</span></div>
-          <div class="fact"><strong>100%</strong><span>报告可追溯</span></div>
+          <div class="fact"><strong>100%</strong><span>报告可追溯可签章</span></div>
         </div>
       </div>
       <div class="shot">
@@ -381,6 +384,18 @@
         <span class="tag">ai_case · streaming</span>
       </article>
       <article class="card">
+        <div class="ico">▤</div>
+        <h3>三栏用例编辑台</h3>
+        <p>目录、步骤气泡、YAML 三栏独立调宽；气泡与代码行块等高、滚动联动、选中同步高亮，支持 XPath 和参考图。</p>
+        <span class="tag">outline · steps · yaml</span>
+      </article>
+      <article class="card">
+        <div class="ico">◐</div>
+        <h3>单步调试与多人调试池</h3>
+        <p>从任意步骤开始调试，自动重放前置操作后停在浏览器里接手；支持停止、继续、单步重试，多人同时调试互不干扰。</p>
+        <span class="tag">replay · stop / resume</span>
+      </article>
+      <article class="card">
         <div class="ico">⌘</div>
         <h3>项目级模型，不设全局兜底</h3>
         <p>每个项目明确指定模型、接入地址和 Key；按月 token 限额，没配好模型就不允许执行。</p>
@@ -393,10 +408,22 @@
         <span class="tag">worker · sharding</span>
       </article>
       <article class="card">
+        <div class="ico">◈</div>
+        <h3>执行器可观测</h3>
+        <p>执行前真实打开被测系统检查；执行器页面看得到正在跑的任务；卡住可强制结束，掉线和滚动升级都能安全收尾。</p>
+        <span class="tag">preflight · force stop</span>
+      </article>
+      <article class="card">
         <div class="ico">◉</div>
         <h3>用例级报告与关键帧</h3>
-        <p>报告以用例为第一层，步骤带关键帧时间线、回放、截图和原始参数；不再是一份看不懂的 execution dump。</p>
+        <p>报告以用例为第一层，步骤带关键帧时间线、回放、截图和原始参数；执行结果绑定当时的用例版本。</p>
         <span class="tag">report.json · keyframes</span>
+      </article>
+      <article class="card">
+        <div class="ico">⛓</div>
+        <h3>跨功能编排与数据校验</h3>
+        <p>跨功能用例依赖编排、图编辑器与版本历史；节点间传值、条件分支、循环，支持测试文件库和数据库比对。</p>
+        <span class="tag">flow · dbAssert · files</span>
       </article>
       <article class="card">
         <div class="ico">✓</div>
@@ -410,6 +437,41 @@
         <p>AI 读取失败步骤和真实产物给出根因与责任归属；统计页提供通过率、Wilson 下界、flaky 榜单和趋势。</p>
         <span class="tag">assessment · stats</span>
       </article>
+      <article class="card">
+        <div class="ico">⌁</div>
+        <h3>环境与网络出口</h3>
+        <p>多环境、加密密钥、随机测试数据；按环境选择 VPN / 代理出口，执行和探活都用同一个出口，环境状态一目了然。</p>
+        <span class="tag">env · proxy · probe</span>
+      </article>
+      <article class="card">
+        <div class="ico">◫</div>
+        <h3>模型评测报告</h3>
+        <p>内置视觉定位基准评测：性能散点、模型性能明细、200 × 35 用例矩阵和用例详情，厂商 / 模型筛选联动。</p>
+        <span class="tag">benchmark · model choice</span>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="debug">
+  <div class="wrap report-grid">
+    <div>
+      <div class="kicker">Debug</div>
+      <h2>从任意一步停下来，<br>改完再继续。</h2>
+      <p class="lede" style="margin-bottom:0">
+        调试不是“再跑一遍”：它把到目标步骤为止的真实操作重放出来，然后把浏览器交还给你。
+      </p>
+      <ul class="checklist">
+        <li><span><b>任意步骤起调</b>：自动重放前置步骤，上传文件、环境变量和网络出口一并带上。</span></li>
+        <li><span><b>停止 / 继续 / 重试</b>：中断当前 AI 指令，从被打断的步骤继续，或只重试某一步。</span></li>
+        <li><span><b>多人调试池</b>：容器 × 槽位，每人独立浏览器和访问令牌，跑完保留 10 分钟再回收。</span></li>
+        <li><span><b>状态可见</b>：每一步有状态图标并自动跟随；调试器页面能看到槽位、使用人和时长。</span></li>
+      </ul>
+    </div>
+    <div class="shot">
+      <div class="shot-bar"><i></i><i></i><i></i><span>step debug · replay with stop / resume</span></div>
+      <img src="screenshots/case-draft.png" alt="Aster QA AI 用例编辑台：目录、步骤气泡和 YAML 联动，可从任意步骤进入调试">
+      <div class="float-badge"><b>多人调试池</b> · 独立浏览器</div>
     </div>
   </div>
 </section>
@@ -443,7 +505,7 @@
   <div class="wrap">
     <div class="section-head">
       <div class="kicker">Workflow</div>
-      <h2>三步，从测试意图到可归档结果。</h2>
+      <h2>四步，从测试意图到可归档结果。</h2>
     </div>
     <div class="steps">
       <div class="step">
@@ -458,6 +520,11 @@
       </div>
       <div class="step">
         <div class="num">STEP 03</div>
+        <h3>调试与编排</h3>
+        <p>从任意步骤打开调试，停下来改、继续或重试；需要顺序执行的用例用跨功能编排组织起来。</p>
+      </div>
+      <div class="step">
+        <div class="num">STEP 04</div>
         <h3>执行、诊断、签章</h3>
         <p>点击执行，多项目 / 分片并行；在用例级报告里回放关键帧，失败由 AI 诊断，最后对本次执行记录签章归档。</p>
       </div>
