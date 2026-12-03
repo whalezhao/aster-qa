@@ -23,6 +23,30 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.12',
+    date: '2026-12-03',
+    items: [
+      {
+        category: 'feature',
+        title: '步骤可以选参考图',
+        description:
+          'AI 用例的步骤选项里新增「参考图」：从当前调试环境的测试文件里多选，自动写成 prompt.images（asset:KEY），正式执行时带入真实文件；调试重放会取其中的文本部分。',
+      },
+      {
+        category: 'improvement',
+        title: '所有数据表格支持局部刷新',
+        description:
+          '列表页、详情页、团队子页、执行器/调试器、环境文件/数据源/会话等表格右上角新增刷新按钮，只重取当前表格数据，保留分页和筛选，不会刷新整页。',
+      },
+      {
+        category: 'improvement',
+        title: '调试界面清理',
+        description:
+          '去掉 Playground 顶部只剩隐藏图标的空白品牌栏，调试弹窗内容更紧凑。',
+      },
+    ],
+  },
+  {
     version: '0.6.11',
     date: '2026-12-03',
     items: [
