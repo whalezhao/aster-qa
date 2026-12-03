@@ -25,7 +25,6 @@ export const STEP_KIND_LABELS: Record<string, string> = {
   aiNumber: '取数字',
   aiString: '取文本',
   aiAsk: '提问',
-  evaluateJavaScript: '脚本',
   javascript: '脚本',
   sleep: '等待',
   wait: '等待',

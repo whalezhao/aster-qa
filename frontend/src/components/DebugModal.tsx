@@ -316,6 +316,7 @@ export default function DebugModal({
           gap: 10,
           height: '72vh',
           minHeight: 420,
+          overflow: 'hidden',
         }}
       >
         <Space direction="vertical" size={2}>
@@ -419,9 +420,17 @@ export default function DebugModal({
                 <Typography.Text style={{ fontSize: 12 }}>
                   {t('从第一步到目标步骤会按顺序执行，可能消耗模型调用。')}
                 </Typography.Text>
-                <List
-                  size="small"
-                  dataSource={prompts}
+                <div
+                  style={{
+                    maxHeight: '26vh',
+                    overflowY: 'auto',
+                    paddingRight: 4,
+                    marginTop: 4,
+                  }}
+                >
+                  <List
+                    size="small"
+                    dataSource={prompts}
                   renderItem={(item, index) => {
                     const state = promptProgress[index];
                     const stateText =
@@ -473,7 +482,8 @@ export default function DebugModal({
                       </List.Item>
                     );
                   }}
-                />
+                  />
+                </div>
                 {prefixError && (
                   <Typography.Text type="warning" style={{ fontSize: 12 }}>
                     {prefixError}
@@ -496,7 +506,7 @@ export default function DebugModal({
             style={{
               flex: 1,
               width: '100%',
-              minHeight: 320,
+              minHeight: 0,
               border: '1px solid rgba(128, 140, 180, 0.2)',
               borderRadius: 12,
               background: '#fff',

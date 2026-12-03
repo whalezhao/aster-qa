@@ -10,8 +10,8 @@ from typing import Any
 
 import yaml
 
-KNOWN_TOP = {"cases", "beforeAll", "beforeEach", "afterEach", "tags", "variables"}
-LIST_TOP = {"beforeAll", "beforeEach", "afterEach", "tags"}
+KNOWN_TOP = {"cases", "beforeAll", "beforeEach", "afterEach"}
+LIST_TOP = {"beforeAll", "beforeEach", "afterEach"}
 
 _DBASSERT_KEYS = {
     "datasource",

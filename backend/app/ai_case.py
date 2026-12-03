@@ -130,12 +130,39 @@ cases:
 
 其他框架节点（有需要时可用，参数按节点 schema 写）：
 - `observe: { act: <动作>, assert: <断言>, settleMs: <毫秒> }` —— 把动作、断言和前后截图作为一个观察窗口记录下来。
-- `recordToReport: { content: <结论文字> }` —— 往执行报告里写一段结论。
+- `recordToReport: <结论标题>`（或 `{ title: <标题>, options: {...} }`）—— 往执行报告里写一段结论。
 - `setAIContext: { target: aiAct|aiAssert|default, context: <规则> }` —— 设置后续 AI 调用的上下文。
-- `evaluateJavaScript: <脚本>` / `javascript` —— 在页面内执行只读脚本。
-- `setViewportSize: { width, height }`、`setCookies: [...]`、`clearCookies: {}` —— 视口与 Cookie 控制。
+- `javascript: <只读脚本>` —— 在页面内执行脚本。没有 `evaluateJavaScript` 这个节点，不要使用它。
+- `setViewportSize: { width, height }`、`clearCookies: {}`（或 `{ name, domain, path }`）—— 视口与 Cookie 控制。
+- `setCookies: { cookiesEnv: <环境变量名>, profile: <名称>, storageStatePath: <路径>, url: <页面地址> }` —— 从环境变量里的 JSON、命名的 Cookie Profile 或 storageState 文件加载 Cookie；四选一，**不要写原始 cookie 数组**。
 - `sleep: { ms }` / `wait: { duration, unit }` —— 固定等待；能用 `aiWaitFor` 就不要用。
+- `gotoUrl: <地址>` —— 打开页面，通常写在 beforeEach；地址可以用 `${BASE_URL}`。
+- `aiLocate: <自然语言>` —— 只定位元素，不执行动作；结果只进报告。
+- `aiBoolean` / `aiNumber` / `aiString` / `aiAsk: <自然语言>` —— 从页面提取类型化结果，只进报告，不能当变量；需要变量时用 `capture`。
+- `action: { name: <动作名>, params: {...} }` —— 底层设备动作；只有框架节点表达不了时才用。
+- `runGherkinScenario: <Gherkin 场景>`（或 `{ scenario: ..., options: {...} }`）—— 用 Given/When/Then 描述一个多步场景，交给执行器跑。
 - `aiQuery: <自然语言>` 的返回值不会自动落成变量；需要变量时用 `capture`。
+
+## 生命周期
+
+- `beforeAll` / `beforeEach` / `afterAll` / `afterEach` 都可使用：分别在所有用例前、每条用例前、所有用例后、每条用例后执行；
+- 页面入口统一写在 `beforeEach` 的 `gotoUrl: ${BASE_URL}`，不要写死地址；
+- 前置数据准备放 `beforeAll`，清理放 `afterEach` / `afterAll`。
+
+## 参考图
+
+`aiAct` / `aiAssert` / `aiWaitFor` / `aiQuery` 的 prompt 可以写成对象，用项目里上传的测试文件作为参考图：
+
+```yaml
+- aiAct:
+    prompt:
+      prompt: 按参考图完成填写
+      images:
+        - name: 参考图
+          url: asset:REF_IMAGE
+```
+
+`asset:KEY` 的 KEY 必须是「当前可用的测试文件」里的文件 key；执行时平台会把它替换成本次运行的文件路径。
 
 ## 缓存（每个 aiAct 都必须显式判断）
 
@@ -444,7 +471,7 @@ def _test_row(step: dict, *, phase: str | None = None) -> dict | None:
         action, expected = f"打开页面 {text}".strip(), "页面加载完成"
     elif node == "sleep":
         action, expected = f"等待 {text} ms".strip(), None
-    elif node == "evaluateJavaScript":
+    elif node == "javascript":
         action, expected = "执行脚本", None
     elif node == "aiAssert":
         action, expected = "校验当前页面", text or None
@@ -461,7 +488,7 @@ def _test_row(step: dict, *, phase: str | None = None) -> dict | None:
             notes.append(f"超时 {timeout} ms")
     if message:
         notes.append(f"失败提示：{message}")
-    if node == "evaluateJavaScript" and text:
+    if node == "javascript" and text:
         notes.insert(0, text[:200])
 
     return {
