@@ -3114,3 +3114,22 @@ html[data-theme='dark'] .qa-login-card {
 .ant-pro-layout .ant-pro-sider .ant-menu-item-group:first-child .ant-menu-item-group-title {
   padding-top: 6px;
 }
+
+/* 侧栏顶部：品牌 + 团队选择，参考 shadcn 的 workspace switcher */
+.qa-sider-header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 12px 12px;
+}
+.qa-sider-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 6px;
+  font-size: 16px;
+  font-weight: 650;
+}
+.qa-sider-header .ant-select .ant-select-selector {
+  padding-inline: 6px !important;
+}

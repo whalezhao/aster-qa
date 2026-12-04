@@ -172,7 +172,7 @@ export default function AppShell() {
       <ProLayout
         title={TITLE}
         logo={<AgentPresence size={48} />}
-        layout="mix"
+        layout="side"
         siderMenuType="group"
         navTheme="light"
         siderWidth={226}
@@ -191,18 +191,24 @@ export default function AppShell() {
             {dom}
           </Link>
         )}
-        // mix 布局的 logo 在顶栏，侧栏再来一份就重复了
-        menuHeaderRender={false}
+        // 侧栏顶部：logo + 团队选择（参考 shadcn 的 workspace switcher）
+        menuHeaderRender={(logoDom, titleDom) => (
+          <div className="qa-sider-header">
+            <div className="qa-sider-brand">
+              {logoDom}
+              {titleDom}
+            </div>
+            <Select
+              variant="borderless"
+              style={{ width: '100%' }}
+              value={activeTeam ?? undefined}
+              placeholder={t('选择测试团队')}
+              onChange={onSwitchTeam}
+              options={teams.map((item) => ({ value: item.id, label: item.name }))}
+            />
+          </div>
+        )}
         actionsRender={() => [
-          <Select
-            key="team"
-            variant="borderless"
-            style={{ minWidth: 150 }}
-            value={activeTeam ?? undefined}
-            placeholder={t('选择测试团队')}
-            onChange={onSwitchTeam}
-            options={teams.map((item) => ({ value: item.id, label: item.name }))}
-          />,
           <LocaleSwitch key="locale" />,
           <Button
             key="theme"
