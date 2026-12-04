@@ -165,26 +165,26 @@ export default function Login() {
         <div
           className="qa-login-card"
           style={{
-            width: 520,
+            width: 380,
             maxWidth: '100%',
             flex: 'none',
-            borderRadius: 22,
-            padding: wide ? '28px 40px' : '24px 32px',
+            borderRadius: 16,
+            padding: wide ? '32px 28px' : '24px 24px',
           }}
         >
           {!wide && (
-            <div style={{ marginBottom: 14 }}>
-              <BrandLockup size={32} compact />
+            <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'center' }}>
+              <BrandLockup size={28} compact />
             </div>
           )}
-          <Typography.Title level={2} style={{ margin: 0, fontSize: 28, letterSpacing: -0.4, textAlign: 'center' }}>
+          <Typography.Title level={2} style={{ margin: '0 0 20px', fontSize: 24, fontWeight: 500, letterSpacing: -0.3, textAlign: 'center' }}>
             {t('登录')}
           </Typography.Title>
           <Form
             layout="vertical"
             onFinish={onFinish}
             requiredMark={false}
-            size="large"
+            size="middle"
             style={{ rowGap: 0 }}
           >
             <Form.Item
@@ -215,14 +215,14 @@ export default function Login() {
               htmlType="submit"
               block
               loading={loading}
-              style={{ marginTop: 12, boxShadow: 'none', height: 40, fontSize: 15 }}
+              style={{ marginTop: 4, boxShadow: 'none', height: 36, fontSize: 14 }}
             >
               {t('登录')}
             </Button>
           </Form>
           <Typography.Paragraph
             type="secondary"
-            style={{ margin: '20px 0 0', fontSize: 12, lineHeight: 1.6, textAlign: 'center', whiteSpace: 'nowrap' }}
+            style={{ margin: '16px 0 0', fontSize: 12, lineHeight: 1.5, textAlign: 'center' }}
           >
             {t('账号由测试团队管理员在「人员」里维护，忘记密码也找管理员重置。')}
           </Typography.Paragraph>

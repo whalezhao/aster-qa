@@ -3088,22 +3088,18 @@ html[data-theme='dark'] .qa-login-card {
   }
 }
 
-/* 登录表单：压缩 antd Form.Item 默认的标签与控件间距 */
+/* 登录表单：GitHub 风格——标签紧贴输入框，行间紧凑 */
 .qa-login-card .ant-form-item {
   margin-bottom: 12px !important;
 }
-.qa-login-card .ant-form-item-label > label {
-  height: 22px;
-}
-
-/* 登录表单标签：比前面的极简版高一点，留一点呼吸感 */
 .qa-login-card .ant-form-item-label {
-  padding-bottom: 6px !important;
+  padding-bottom: 2px !important;
 }
 .qa-login-card .ant-form-item-label > label {
-  height: 30px !important;
-  line-height: 30px !important;
+  height: 20px !important;
+  line-height: 20px !important;
+  font-size: 13px;
 }
 .qa-login-card .ant-form-item-control-input {
-  min-height: 36px !important;
+  min-height: 32px !important;
 }
