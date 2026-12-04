@@ -3096,13 +3096,13 @@ html[data-theme='dark'] .qa-login-card {
   height: 22px;
 }
 
-/* 登录表单标签：去掉 large size 带来的额外高度，只留一行文字 */
+/* 登录表单标签：比前面的极简版高一点，留一点呼吸感 */
 .qa-login-card .ant-form-item-label {
-  padding-bottom: 4px !important;
+  padding-bottom: 6px !important;
 }
 .qa-login-card .ant-form-item-label > label {
-  height: 20px !important;
-  line-height: 20px !important;
+  height: 26px !important;
+  line-height: 26px !important;
 }
 .qa-login-card .ant-form-item-control-input {
   min-height: 36px !important;

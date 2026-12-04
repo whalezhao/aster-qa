@@ -200,13 +200,6 @@ export default function Login() {
           <Typography.Title level={2} style={{ margin: 0, fontSize: 28, letterSpacing: -0.4 }}>
             {t('登录')}
           </Typography.Title>
-          <Typography.Paragraph
-            type="secondary"
-            style={{ margin: '6px 0 16px', fontSize: 13, lineHeight: 1.6 }}
-          >
-            {t('账号由测试团队管理员在「人员」里维护，忘记密码也找管理员重置。')}
-          </Typography.Paragraph>
-
           <Form
             layout="vertical"
             onFinish={onFinish}
@@ -247,6 +240,12 @@ export default function Login() {
               {t('登录')}
             </Button>
           </Form>
+          <Typography.Paragraph
+            type="secondary"
+            style={{ margin: '20px 0 0', fontSize: 12, lineHeight: 1.6, textAlign: 'center' }}
+          >
+            {t('账号由测试团队管理员在「人员」里维护，忘记密码也找管理员重置。')}
+          </Typography.Paragraph>
         </div>
       </div>
     </div>
