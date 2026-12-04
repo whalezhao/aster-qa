@@ -3021,7 +3021,7 @@ html[data-theme='dark'] .qa-login::before {
 
 /* 登录卡片：半透明底 + 背景模糊 + 细高光边，随极光透出颜色 */
 .qa-login-card {
-  background: rgba(255, 255, 255, 0.72) !important;
+  background: rgba(255, 255, 255, 0.58) !important;
   border: 1px solid rgba(255, 255, 255, 0.65) !important;
   box-shadow:
     0 12px 40px rgba(30, 40, 80, 0.12),
@@ -3030,7 +3030,7 @@ html[data-theme='dark'] .qa-login::before {
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
 }
 html[data-theme='dark'] .qa-login-card {
-  background: rgba(28, 28, 34, 0.68) !important;
+  background: rgba(28, 28, 34, 0.55) !important;
   border-color: rgba(255, 255, 255, 0.12) !important;
   box-shadow:
     0 12px 40px rgba(0, 0, 0, 0.45),

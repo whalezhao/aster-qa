@@ -185,29 +185,35 @@ export default function Login() {
         <div
           className="qa-login-card"
           style={{
-            width: 400,
+            width: 440,
             maxWidth: '100%',
             flex: 'none',
             borderRadius: 22,
-            padding: wide ? 36 : 26,
+            padding: wide ? '44px 48px' : '32px 36px',
           }}
         >
           {!wide && (
-            <div style={{ marginBottom: 28 }}>
+            <div style={{ marginBottom: 36 }}>
               <BrandLockup size={32} compact />
             </div>
           )}
-          <Typography.Title level={2} style={{ margin: 0, fontSize: 26, letterSpacing: -0.4 }}>
+          <Typography.Title level={2} style={{ margin: 0, fontSize: 28, letterSpacing: -0.4 }}>
             {t('登录')}
           </Typography.Title>
           <Typography.Paragraph
             type="secondary"
-            style={{ margin: '8px 0 28px', fontSize: 13, lineHeight: 1.6 }}
+            style={{ margin: '12px 0 36px', fontSize: 13, lineHeight: 1.7 }}
           >
             {t('账号由测试团队管理员在「人员」里维护，忘记密码也找管理员重置。')}
           </Typography.Paragraph>
 
-          <Form layout="vertical" onFinish={onFinish} requiredMark={false} size="large">
+          <Form
+            layout="vertical"
+            onFinish={onFinish}
+            requiredMark={false}
+            size="large"
+            style={{ rowGap: 8 }}
+          >
             <Form.Item
               name="username"
               label={t('用户名')}
@@ -236,7 +242,7 @@ export default function Login() {
               htmlType="submit"
               block
               loading={loading}
-              style={{ marginTop: 8, boxShadow: 'none' }}
+              style={{ marginTop: 24, boxShadow: 'none', height: 44, fontSize: 15 }}
             >
               {t('登录')}
             </Button>
