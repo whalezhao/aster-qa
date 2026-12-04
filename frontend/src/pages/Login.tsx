@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { App, Button, Form, Grid, Input, theme, Typography } from 'antd';
-import { LockOutlined, MoonOutlined, SunOutlined, UserOutlined } from '@ant-design/icons';
+import { MoonOutlined, SunOutlined } from '@ant-design/icons';
 import { apiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { useTheme } from '../theme/ThemeContext';
@@ -165,26 +165,27 @@ export default function Login() {
         <div
           className="qa-login-card"
           style={{
-            width: 380,
+            width: 400,
             maxWidth: '100%',
             flex: 'none',
             borderRadius: 16,
-            padding: wide ? '32px 28px' : '24px 24px',
+            padding: wide ? '40px 36px' : '28px 24px',
           }}
         >
-          {!wide && (
-            <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'center' }}>
-              <BrandLockup size={28} compact />
-            </div>
-          )}
-          <Typography.Title level={2} style={{ margin: '0 0 20px', fontSize: 24, fontWeight: 500, letterSpacing: -0.3, textAlign: 'center' }}>
-            {t('登录')}
+          <Typography.Title level={2} style={{ margin: 0, fontSize: 30, fontWeight: 600, letterSpacing: -0.5 }}>
+            {t('欢迎回来')}
           </Typography.Title>
+          <Typography.Paragraph
+            type="secondary"
+            style={{ margin: '6px 0 28px', fontSize: 14, lineHeight: 1.5 }}
+          >
+            {t('登录你的账号')}
+          </Typography.Paragraph>
           <Form
             layout="vertical"
             onFinish={onFinish}
             requiredMark={false}
-            size="middle"
+            size="large"
             style={{ rowGap: 0 }}
           >
             <Form.Item
@@ -193,7 +194,6 @@ export default function Login() {
               rules={[{ required: true, message: t('请输入用户名') }]}
             >
               <Input
-                prefix={<UserOutlined />}
                 placeholder={t('用户名')}
                 autoComplete="username"
                 autoFocus
@@ -205,7 +205,6 @@ export default function Login() {
               rules={[{ required: true, message: t('请输入密码') }]}
             >
               <Input.Password
-                prefix={<LockOutlined />}
                 placeholder={t('密码')}
                 autoComplete="current-password"
               />
@@ -215,14 +214,14 @@ export default function Login() {
               htmlType="submit"
               block
               loading={loading}
-              style={{ marginTop: 4, boxShadow: 'none', height: 36, fontSize: 14 }}
+              style={{ marginTop: 8, boxShadow: 'none', height: 44, fontSize: 15, borderRadius: 10 }}
             >
               {t('登录')}
             </Button>
           </Form>
           <Typography.Paragraph
             type="secondary"
-            style={{ margin: '16px 0 0', fontSize: 12, lineHeight: 1.5, textAlign: 'center' }}
+            style={{ margin: '24px 0 0', fontSize: 12, lineHeight: 1.6, textAlign: 'center' }}
           >
             {t('账号由测试团队管理员在「人员」里维护，忘记密码也找管理员重置。')}
           </Typography.Paragraph>
