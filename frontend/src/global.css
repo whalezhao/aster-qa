@@ -3094,3 +3094,10 @@ html[data-theme='dark'] .qa-login-card {
 .qa-login-card .ant-input {
   border-radius: 10px !important;
 }
+
+/* 侧栏选中项：整颗胶囊高亮，内部文字/图标不要再单独加背景 */
+.ant-pro-layout .ant-pro-sider .ant-menu-item-selected > span,
+.ant-pro-layout .ant-pro-sider .ant-menu-item-selected .ant-menu-title-content,
+.ant-pro-layout .ant-pro-sider .ant-menu-item-selected a {
+  background: transparent !important;
+}
