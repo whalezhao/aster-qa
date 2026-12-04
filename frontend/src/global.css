@@ -3049,3 +3049,11 @@ html[data-theme='dark'] .qa-login-card {
     animation: none;
   }
 }
+
+/* 登录表单：压缩 antd Form.Item 默认的标签与控件间距 */
+.qa-login-card .ant-form-item {
+  margin-bottom: 12px !important;
+}
+.qa-login-card .ant-form-item-label > label {
+  height: 22px;
+}
