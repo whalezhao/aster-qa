@@ -2892,3 +2892,22 @@ html[data-theme='dark'] {
 .qa-ai-card {
   background: linear-gradient(135deg, var(--qa-surface-muted) 0%, var(--qa-surface) 55%) !important;
 }
+
+/* 下拉/选择器选中态：shadcn 的浅灰底 + 正常文字，不用近黑主色做背景 */
+.ant-dropdown-menu-item-selected,
+.ant-dropdown-menu-submenu-title-selected,
+.ant-select-item-option-selected:not(.ant-select-item-option-disabled),
+.ant-menu-item-selected > span,
+.ant-select-dropdown .ant-select-item-option-selected {
+  background: var(--qa-accent-soft) !important;
+  color: var(--qa-accent) !important;
+  font-weight: 500 !important;
+}
+.ant-dropdown-menu-item-selected .anticon,
+.ant-select-item-option-selected .ant-select-item-option-state-icon {
+  color: var(--qa-accent) !important;
+}
+.ant-dropdown-menu-item:hover:not(.ant-dropdown-menu-item-disabled),
+.ant-select-item-option-active:not(.ant-select-item-option-disabled) {
+  background: var(--qa-accent-soft) !important;
+}
