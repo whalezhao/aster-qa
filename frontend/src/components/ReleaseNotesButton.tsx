@@ -11,7 +11,7 @@ import {
 } from '../storage';
 import { t } from '../i18n';
 
-export default function ReleaseNotesButton() {
+export default function ReleaseNotesButton({ asMenuItem = false }: { asMenuItem?: boolean }) {
   const [open, setOpen] = useState(false);
   const [seen, setSeen] = useState<string | null>(() => getSeenReleaseVersion());
 
@@ -35,6 +35,11 @@ export default function ReleaseNotesButton() {
 
   return (
     <>
+      {asMenuItem ? (
+        <Badge dot={unread} offset={[-2, 4]}>
+          <span onClick={openNotes} style={{ cursor: 'pointer' }}>{t('版本公告')}</span>
+        </Badge>
+      ) : (
       <Badge dot={unread} offset={[-2, 4]}>
         <Button
           type="text"
@@ -43,6 +48,7 @@ export default function ReleaseNotesButton() {
           onClick={openNotes}
         />
       </Badge>
+      )}
       <Drawer
         title={t('版本公告')}
         placement="right"

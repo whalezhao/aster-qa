@@ -195,27 +195,22 @@ export default function AppShell() {
             icon={isDark ? <SunOutlined /> : <MoonOutlined />}
             onClick={toggle}
           />,
-          <Button
-            key="benchmark"
-            type="text"
-            icon={<BarChartOutlined />}
-            onClick={() => navigate('/benchmark')}
-          >
-            {t('模型评测报告')}
-          </Button>,
-          <ReleaseNotesButton key="release-notes" />,
         ]}
         avatarProps={{
           render: () => (
             <Dropdown
               menu={{
                 items: [
+                  { key: 'benchmark', label: t('模型评测报告') },
+                  { key: 'release-notes', label: <ReleaseNotesButton asMenuItem /> },
+                  { type: 'divider' },
                   { key: 'pwd', label: t('修改密码') },
                   { type: 'divider' },
                   { key: 'logout', label: t('退出登录') },
                 ],
                 onClick: ({ key }) => {
                   if (key === 'pwd') setPwdOpen(true);
+                  else if (key === 'benchmark') navigate('/benchmark');
                   else if (key === 'logout') void logout();
                 },
               }}
