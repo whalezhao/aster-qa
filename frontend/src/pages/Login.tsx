@@ -35,7 +35,8 @@ function BrandLockup({
           borderRadius: compact ? 12 : 18,
           display: 'grid',
           placeItems: 'center',
-          background: token.colorPrimaryBg,
+          // token.colorPrimaryBg 跟随主色；新主题主色近黑，这里保留原来的浅色底
+          background: token.colorFillTertiary,
         }}
       >
         <AiMascot size={size} state="idle" />
