@@ -32,7 +32,35 @@ function ThemedRoot() {
       locale={antdLocale}
       theme={{
         algorithm: isDark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
-        token: { colorPrimary: '#1677ff', borderRadius: 10 },
+        token: {
+          colorPrimary: isDark ? '#fafafa' : '#18181b',
+          colorInfo: isDark ? '#fafafa' : '#18181b',
+          colorTextLightSolid: isDark ? '#18181b' : '#ffffff',
+          colorSuccess: '#16a34a',
+          colorWarning: '#d97706',
+          colorError: '#dc2626',
+          colorText: isDark ? '#e4e4e7' : '#18181b',
+          colorTextSecondary: isDark ? '#a1a1aa' : '#52525b',
+          colorTextTertiary: isDark ? '#71717a' : '#71717a',
+          colorBgLayout: isDark ? '#09090b' : '#fafafa',
+          colorBgContainer: isDark ? '#18181b' : '#ffffff',
+          colorBgElevated: isDark ? '#27272a' : '#ffffff',
+          colorBorder: isDark ? '#3f3f46' : '#e4e4e7',
+          colorBorderSecondary: isDark ? '#27272a' : '#f4f4f5',
+          colorFill: isDark ? '#27272a' : '#f4f4f5',
+          colorFillAlter: isDark ? '#1f1f22' : '#fafafa',
+          borderRadius: 8,
+          borderRadiusLG: 10,
+          borderRadiusSM: 6,
+          fontSize: 14,
+          controlHeight: 36,
+          boxShadow: '0 1px 2px 0 rgba(0,0,0,.05)',
+          boxShadowSecondary: '0 4px 12px 0 rgba(0,0,0,.08)',
+        },
+        components: {
+          Button: { primaryShadow: 'none', defaultShadow: 'none', dangerShadow: 'none' },
+          Card: { boxShadowTertiary: '0 1px 2px 0 rgba(0,0,0,.05)' },
+        },
       }}
     >
       <ProConfigProvider intl={proIntl}>

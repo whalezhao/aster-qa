@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react';
-import { Button, Space, Tag, Typography } from 'antd';
+import { Button, Space, Tag, Typography, theme } from 'antd';
 import { DeleteOutlined, LinkOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { t } from '../i18n';
 import { dagLayers } from '../lib/dag';
@@ -50,6 +50,7 @@ export default function FlowGraphEditor({
   onChange: (nodes: FlowNodeView[], edges: CaseFlowEdge[]) => void;
   disabled?: boolean;
 }) {
+  const { token } = theme.useToken();
   const [drag, setDrag] = useState<DragState | null>(null);
   const [connectFrom, setConnectFrom] = useState<string | null>(null);
   const markerId = useId().replace(/:/g, '');
@@ -244,9 +245,9 @@ export default function FlowGraphEditor({
                 borderRadius: 8,
                 border:
                   connectFrom === node.case_id
-                    ? '1px solid #1677ff'
-                    : '1px solid #d9d9d9',
-                background: '#fff',
+                    ? `1px solid ${token.colorPrimary}`
+                    : `1px solid ${token.colorBorder}`,
+                background: token.colorBgContainer,
                 boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
                 cursor: disabled ? 'default' : 'grab',
               }}
