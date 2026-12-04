@@ -2966,3 +2966,16 @@ html[data-theme='dark'] {
     animation: none !important;
   }
 }
+
+/* 聚焦时去掉浏览器/antd 的粗描边，只保留细环（上面已有的 box-shadow 规则） */
+.ant-input-affix-wrapper:focus,
+.ant-input-affix-wrapper-focused,
+.ant-input:focus,
+.ant-select-focused .ant-select-selector,
+.ant-picker-focused,
+.ant-textarea-affix-wrapper-focused,
+.ant-input-number-focused,
+.ant-btn:focus,
+.ant-btn:focus-visible {
+  outline: none !important;
+}
