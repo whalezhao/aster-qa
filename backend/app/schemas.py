@@ -1186,6 +1186,14 @@ class EnvironmentOut(BaseModel):
     health_message: str | None = None
 
 
+class EnvironmentProbeOut(BaseModel):
+    ok: bool
+    message: str
+    checked_at: datetime | None = None
+    http_status: int | None = None
+    title: str | None = None
+
+
 class EnvironmentIn(In):
     name: str = Field(min_length=1, max_length=64)
     base_url: str | None = Field(default=None, max_length=512)
