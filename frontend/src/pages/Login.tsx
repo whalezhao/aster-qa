@@ -6,7 +6,6 @@ import { apiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { useTheme } from '../theme/ThemeContext';
 import AiMascot from '../components/AiMascot';
-import Logo from '../components/Logo';
 import LocaleSwitch from '../i18n/LocaleSwitch';
 import { t } from '../i18n';
 
@@ -91,25 +90,6 @@ export default function Login() {
         background: token.colorBgLayout,
       }}
     >
-      {/* logo 放大成背景纹理：中心压在左下角，屏幕上只留星芒的右上四分之一 */}
-      <div
-        aria-hidden
-        style={{
-          position: 'absolute',
-          width: '200vmax',
-          height: '200vmax',
-          left: 0,
-          bottom: 0,
-          transform: 'translate(-50%, 50%)',
-          opacity: isDark ? 0.12 : 0.14,
-          pointerEvents: 'none',
-        }}
-      >
-        <div className="qa-login-texture-inner">
-          <Logo size={48} style={{ width: '100%', height: '100%', display: 'block' }} />
-        </div>
-      </div>
-
       <div style={{ position: 'absolute', top: 24, right: 24, display: 'flex', gap: 8 }}>
         <LocaleSwitch circle />
         <Button
