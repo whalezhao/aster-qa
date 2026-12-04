@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Button, Dropdown, Form, Input, Modal, Select, Space, theme } from 'antd';
@@ -44,6 +44,10 @@ const NAV_EN: Record<string, string> = {
   人员: 'Users',
   执行器: 'Runners',
   调试器: 'Debuggers',
+  测试资产: 'Test assets',
+  测试执行: 'Test execution',
+  数据洞察: 'Insights',
+  团队管理: 'Organization',
 };
 
 // 入口顺序按使用频率：干活（系统/任务/执行）在前，组织和配置（测试团队/人员）在后
@@ -139,17 +143,28 @@ export default function AppShell() {
 
   const activePath = MENU_PREFIXES.find((p) => location.pathname.startsWith(p)) ?? '/';
   const canSeeWorkers = user?.teams.some((t) => t.role !== 'member') ?? false;
-  const routes = [
-    ...menuRoutes.slice(0, 5),
-    ...(canSeeWorkers
-      ? [{ path: '/workers', name: '执行器', icon: <ClusterOutlined /> }]
-      : []),
+  const runnerItems = [
+    menuRoutes[3], // 测试任务
+    menuRoutes[4], // 执行记录
+    ...(canSeeWorkers ? [{ path: '/workers', name: '执行器', icon: <ClusterOutlined /> }] : []),
     // 调试器对所有成员开放，释放操作只允许处理自己的会话
     { path: '/debuggers', name: '调试器', icon: <DesktopOutlined /> },
-    ...menuRoutes.slice(5),
-  ].map((item) => ({
+  ];
+  // shadcn 风格：用不可点击的分组标题把菜单按用途分区（配合 siderMenuType="group"）
+  type NavRoute = { path: string; name: string; icon?: ReactNode; routes?: NavRoute[] };
+  const rawRoutes: NavRoute[] = [
+    menuRoutes[0],
+    { path: '/grp-assets', name: '测试资产', routes: [menuRoutes[1], menuRoutes[2]] },
+    { path: '/grp-run', name: '测试执行', routes: runnerItems },
+    { path: '/grp-insight', name: '数据洞察', routes: [menuRoutes[5]] },
+    { path: '/grp-org', name: '团队管理', routes: [menuRoutes[6], menuRoutes[7]] },
+  ];
+  const localize = (name: string) =>
+    getLocale() === 'en' ? (NAV_EN[name] ?? t(name)) : name;
+  const routes = rawRoutes.map((item) => ({
     ...item,
-    name: getLocale() === 'en' ? (NAV_EN[item.name] ?? t(item.name)) : item.name,
+    name: localize(item.name),
+    routes: item.routes?.map((sub: NavRoute) => ({ ...sub, name: localize(sub.name) })),
   }));
 
   return (
@@ -158,6 +173,7 @@ export default function AppShell() {
         title={TITLE}
         logo={<AgentPresence size={48} />}
         layout="mix"
+        siderMenuType="group"
         navTheme="light"
         siderWidth={226}
         fixSiderbar

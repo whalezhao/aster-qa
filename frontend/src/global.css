@@ -3101,3 +3101,16 @@ html[data-theme='dark'] .qa-login-card {
 .ant-pro-layout .ant-pro-sider .ant-menu-item-selected a {
   background: transparent !important;
 }
+
+/* 侧栏分组标题：shadcn 风格的小号灰字，不抢子项注意力 */
+.ant-pro-layout .ant-pro-sider .ant-menu-item-group-title {
+  padding: 14px 22px 6px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--qa-text-tertiary, rgba(120, 128, 145, 0.9));
+  text-transform: none;
+}
+.ant-pro-layout .ant-pro-sider .ant-menu-item-group:first-child .ant-menu-item-group-title {
+  padding-top: 6px;
+}
