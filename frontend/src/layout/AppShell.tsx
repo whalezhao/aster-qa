@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { App, Button, Dropdown, Form, Input, Modal, Select, Space, theme } from 'antd';
+import { App, Button, Dropdown, Form, Input, Modal, Space, theme } from 'antd';
 import { ProLayout } from '@ant-design/pro-components';
 import {
   AppstoreOutlined,
@@ -9,6 +9,7 @@ import {
   ClusterOutlined,
   DashboardOutlined,
   DesktopOutlined,
+  DownOutlined,
   FileSearchOutlined,
   MoonOutlined,
   PlayCircleOutlined,
@@ -26,6 +27,7 @@ import { TeamProvider } from '../team/TeamContext';
 import { useTheme } from '../theme/ThemeContext';
 import UserAvatar from '../components/UserAvatar';
 import AgentPresence from '../components/AgentPresence';
+import Logo from '../components/Logo';
 import ReleaseNotesButton from '../components/ReleaseNotesButton';
 import LocaleSwitch from '../i18n/LocaleSwitch';
 import { getLocale, t } from '../i18n';
@@ -191,21 +193,30 @@ export default function AppShell() {
             {dom}
           </Link>
         )}
-        // 侧栏顶部：logo + 团队选择（参考 shadcn 的 workspace switcher）
-        menuHeaderRender={(logoDom, titleDom) => (
+        // 侧栏顶部：团队切换（参考 shadcn 的 workspace switcher）
+        menuHeaderRender={() => (
           <div className="qa-sider-header">
-            <div className="qa-sider-brand">
-              {logoDom}
-              {titleDom}
-            </div>
-            <Select
-              variant="borderless"
-              style={{ width: '100%' }}
-              value={activeTeam ?? undefined}
-              placeholder={t('选择测试团队')}
-              onChange={onSwitchTeam}
-              options={teams.map((item) => ({ value: item.id, label: item.name }))}
-            />
+            <Dropdown
+              trigger={['click']}
+              menu={{
+                selectedKeys: activeTeam ? [activeTeam] : [],
+                items: teams.map((item) => ({
+                  key: item.id,
+                  label: item.name,
+                })),
+                onClick: ({ key }) => onSwitchTeam(key),
+              }}
+            >
+              <button type="button" className="qa-team-switcher">
+                <span className="qa-team-switcher-mark">
+                  <Logo size={20} />
+                </span>
+                <span className="qa-team-switcher-name">
+                  {teams.find((item) => item.id === activeTeam)?.name ?? t('选择测试团队')}
+                </span>
+                <DownOutlined className="qa-team-switcher-caret" />
+              </button>
+            </Dropdown>
           </div>
         )}
         actionsRender={() => [

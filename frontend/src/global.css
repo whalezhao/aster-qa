@@ -3115,21 +3115,47 @@ html[data-theme='dark'] .qa-login-card {
   padding-top: 6px;
 }
 
-/* 侧栏顶部：品牌 + 团队选择，参考 shadcn 的 workspace switcher */
+/* 侧栏顶部：团队切换（参考 shadcn 的 workspace switcher） */
 .qa-sider-header {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 14px 12px 12px;
+  padding: 12px 10px 8px;
 }
-.qa-sider-brand {
+.qa-team-switcher {
   display: flex;
+  width: 100%;
   align-items: center;
   gap: 10px;
-  padding: 0 6px;
-  font-size: 16px;
-  font-weight: 650;
+  padding: 7px 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ant-color-text, #18181b);
+  text-align: left;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
-.qa-sider-header .ant-select .ant-select-selector {
-  padding-inline: 6px !important;
+.qa-team-switcher:hover {
+  background: var(--qa-accent-soft);
+  border-color: var(--qa-accent-border);
+}
+.qa-team-switcher-mark {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--qa-accent-soft);
+}
+.qa-team-switcher-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qa-team-switcher-caret {
+  flex: none;
+  font-size: 10px;
+  color: var(--ant-color-text-tertiary, #71717a);
 }
