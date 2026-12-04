@@ -185,7 +185,7 @@ export default function Login() {
         <div
           className="qa-login-card"
           style={{
-            width: 440,
+            width: 520,
             maxWidth: '100%',
             flex: 'none',
             borderRadius: 22,
@@ -197,7 +197,7 @@ export default function Login() {
               <BrandLockup size={32} compact />
             </div>
           )}
-          <Typography.Title level={2} style={{ margin: 0, fontSize: 28, letterSpacing: -0.4 }}>
+          <Typography.Title level={2} style={{ margin: 0, fontSize: 28, letterSpacing: -0.4, textAlign: 'center' }}>
             {t('登录')}
           </Typography.Title>
           <Form
@@ -242,7 +242,7 @@ export default function Login() {
           </Form>
           <Typography.Paragraph
             type="secondary"
-            style={{ margin: '20px 0 0', fontSize: 12, lineHeight: 1.6, textAlign: 'center' }}
+            style={{ margin: '20px 0 0', fontSize: 12, lineHeight: 1.6, textAlign: 'center', whiteSpace: 'nowrap' }}
           >
             {t('账号由测试团队管理员在「人员」里维护，忘记密码也找管理员重置。')}
           </Typography.Paragraph>

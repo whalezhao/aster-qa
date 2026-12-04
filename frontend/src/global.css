@@ -3101,8 +3101,8 @@ html[data-theme='dark'] .qa-login-card {
   padding-bottom: 6px !important;
 }
 .qa-login-card .ant-form-item-label > label {
-  height: 26px !important;
-  line-height: 26px !important;
+  height: 30px !important;
+  line-height: 30px !important;
 }
 .qa-login-card .ant-form-item-control-input {
   min-height: 36px !important;
