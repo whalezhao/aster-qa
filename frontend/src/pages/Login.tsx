@@ -183,13 +183,13 @@ export default function Login() {
         )}
 
         <div
+          className="qa-login-card"
           style={{
             width: 400,
             maxWidth: '100%',
             flex: 'none',
             borderRadius: 22,
             padding: wide ? 36 : 26,
-            background: token.colorBgElevated,
           }}
         >
           {!wide && (
