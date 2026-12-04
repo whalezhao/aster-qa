@@ -38,6 +38,8 @@ export const team: Record<string, string> = {
   新建测试团队: 'New test team',
   编辑测试团队: 'Edit test team',
   测试团队已更新: 'Test team updated',
+  团队图标: 'Team icon',
+  '不用图标（显示首字母）': 'Use initials instead of an icon',
   测试团队已创建: 'Test team created',
   测试团队已删除: 'Test team deleted',
   '确定删除该测试团队？': 'Delete this test team?',

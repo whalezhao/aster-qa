@@ -3116,39 +3116,32 @@ html[data-theme='dark'] .qa-login-card {
 }
 
 /* 侧栏顶部：团队切换（参考 shadcn 的 workspace switcher） */
+/* ProLayout 默认给 logo 区 16px 上下留白，这里压扁，省出的高度留给菜单 */
+.ant-pro-layout .ant-pro-sider-logo {
+  height: auto;
+  padding-block: 6px;
+}
 .qa-sider-header {
-  padding: 12px 10px 8px;
+  padding: 4px 10px;
 }
 .qa-team-switcher {
   display: flex;
   width: 100%;
   align-items: center;
-  gap: 10px;
-  padding: 7px 8px;
+  gap: 8px;
+  padding: 4px 6px;
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: 10px;
+  border: 0;
+  border-radius: 8px;
   cursor: pointer;
   font-size: 14px;
   font-weight: 600;
   color: var(--ant-color-text, #18181b);
   text-align: left;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease;
 }
 .qa-team-switcher:hover {
   background: var(--qa-accent-soft);
-  border-color: var(--qa-accent-border);
-}
-.qa-team-switcher-mark {
-  display: grid;
-  width: 30px;
-  height: 30px;
-  flex: none;
-  place-items: center;
-  overflow: hidden;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 600;
 }
 .qa-team-switcher-name {
   flex: 1;
@@ -3156,12 +3149,13 @@ html[data-theme='dark'] .qa-login-card {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 线性上下箭头，去掉 caret 实心三角 */
 .qa-team-switcher-caret {
   display: inline-flex;
   flex: none;
   flex-direction: column;
-  font-size: 8px;
-  line-height: 0.9;
+  font-size: 9px;
+  line-height: 1;
   color: var(--ant-color-text-tertiary, #71717a);
 }
 /* 折叠时只显示团队 logo */

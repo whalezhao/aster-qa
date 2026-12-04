@@ -10,7 +10,20 @@ import { PAGE, byText } from '../lib/table';
 import { t } from '../i18n';
 import type { Team } from '../api/types';
 import QaTable from '../components/QaTable';
-import { AVATAR_PRESETS, AvatarFigure } from '../components/UserAvatar';
+import TeamMark, { TEAM_ICONS } from '../components/TeamMark';
+
+const iconButtonStyle = {
+  width: 42,
+  height: 42,
+  border: '2px solid transparent',
+  borderRadius: 10,
+  background: 'transparent',
+  cursor: 'pointer',
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: 0,
+} as const;
 
 export default function Teams() {
   const { message } = App.useApp();
@@ -79,7 +92,12 @@ export default function Teams() {
             title: t('名称'),
             dataIndex: 'name',
             sorter: byText<Team>((r) => r.name),
-            render: (_, record) => <Link to={`/teams/${record.id}`}>{record.name}</Link>,
+            render: (_, record) => (
+              <Space>
+                <TeamMark logo={record.logo} name={record.name} size={24} />
+                <Link to={`/teams/${record.id}`}>{record.name}</Link>
+              </Space>
+            ),
           },
           {
             title: t('描述'),
@@ -129,43 +147,32 @@ export default function Teams() {
           return true;
         }}
       >
-        <Form.Item label={t('团队 Logo')}>
+        <Form.Item label={t('团队图标')}>
           <Space wrap>
             <button
               type="button"
               onClick={() => setLogo(null)}
-              title={t('不用 Logo（显示首字母）')}
+              title={t('不用图标（显示首字母）')}
               style={{
-                width: 42,
-                height: 42,
-                borderRadius: 10,
-                cursor: 'pointer',
-                background: 'transparent',
+                ...iconButtonStyle,
                 border: `2px solid ${logo === null ? token.colorPrimary : token.colorBorderSecondary}`,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
                 fontWeight: 600,
               }}
             >
               {(editing?.name ?? '?').slice(0, 1).toUpperCase()}
             </button>
-            {AVATAR_PRESETS.map((preset) => (
+            {TEAM_ICONS.map((icon) => (
               <button
-                key={preset.key}
+                key={icon.key}
                 type="button"
-                onClick={() => setLogo(preset.key)}
-                title={preset.key}
+                onClick={() => setLogo(icon.key)}
+                title={icon.key}
                 style={{
-                  padding: 0,
-                  border: `2px solid ${logo === preset.key ? token.colorPrimary : 'transparent'}`,
-                  borderRadius: 10,
-                  cursor: 'pointer',
-                  background: 'transparent',
-                  lineHeight: 0,
+                  ...iconButtonStyle,
+                  border: `2px solid ${logo === icon.key ? token.colorPrimary : 'transparent'}`,
                 }}
               >
-                <AvatarFigure preset={preset} size={42} />
+                <TeamMark logo={icon.key} size={34} />
               </button>
             ))}
           </Space>
