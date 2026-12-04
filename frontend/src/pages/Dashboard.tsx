@@ -44,22 +44,22 @@ export default function Dashboard() {
   const passRate = overview?.final_pass_rate ?? null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: 20 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20, padding: 24, maxWidth: 1440, margin: '0 auto', width: '100%' }}>
       {/* 欢迎区：AI 形象 + 快捷入口 —— Ant Design X 的 Welcome/Prompts */}
       <ProCard
         className="qa-ai-card"
-        bodyStyle={{ padding: 28 }}
+        bodyStyle={{ padding: '32px 36px' }}
         style={{
           background: `linear-gradient(135deg, ${token.colorPrimaryBg} 0%, ${token.colorBgContainer} 55%)`,
         }}
       >
-        <div style={{ display: 'flex', gap: 28, alignItems: 'center', flexWrap: 'wrap' }}>
-          <AiMascot size={96} state={running > 0 ? 'thinking' : 'happy'} />
+        <div style={{ display: 'flex', gap: 36, alignItems: 'center', flexWrap: 'wrap' }}>
+          <AiMascot size={104} state={running > 0 ? 'thinking' : 'happy'} />
           <div style={{ flex: 1, minWidth: 300 }}>
             <Welcome
               variant="borderless"
               title={
-                <span style={{ fontSize: 26, fontWeight: 600 }}>
+                <span style={{ fontSize: 28, fontWeight: 600 }}>
                   {t('欢迎回来，{name} 👋', { name: user?.display_name || user?.username || '' })}
                 </span>
               }
@@ -75,7 +75,7 @@ export default function Dashboard() {
                 </Space>
               }
             />
-            <div style={{ marginTop: 16 }}>
+            <div style={{ marginTop: 20 }}>
               <Prompts
                 wrap
                 title={t('从这里开始')}
@@ -111,7 +111,7 @@ export default function Dashboard() {
       </ProCard>
 
       {/* 指标卡片 */}
-      <Row gutter={[16, 16]}>
+      <Row gutter={[20, 20]}>
         <Col xs={24} sm={12} lg={6}>
           <ProCard>
             <Statistic
@@ -185,7 +185,7 @@ export default function Dashboard() {
         />
       )}
 
-      <Row gutter={[16, 16]}>
+      <Row gutter={[20, 20]}>
         <Col xs={24} lg={14}>
           <ProCard
             title={t('最近执行')}
