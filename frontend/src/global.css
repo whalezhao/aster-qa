@@ -2891,9 +2891,12 @@ html[data-theme='dark'] {
   background: linear-gradient(180deg, #71717a, #3f3f46);
 }
 
-/* 欢迎卡：主色背景太深时把渐变起点压到很淡的中性灰，避免整块灰蒙蒙 */
+/* 欢迎卡：恢复原来的浅蓝紫渐变，不再用中性灰 */
 .qa-ai-card {
-  background: linear-gradient(135deg, var(--qa-surface-muted) 0%, var(--qa-surface) 55%) !important;
+  background: linear-gradient(135deg, #eef2ff 0%, #ffffff 55%) !important;
+}
+html[data-theme='dark'] .qa-ai-card {
+  background: linear-gradient(135deg, #1e2238 0%, #18181b 55%) !important;
 }
 
 /* 下拉/选择器选中态：shadcn 的浅灰底 + 正常文字，不用近黑主色做背景 */
