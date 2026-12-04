@@ -3013,10 +3013,47 @@ html[data-theme='dark'] .qa-login::before {
   }
 }
 
-/* 极光之下保留淡淡的星芒纹理，层次更丰富 */
+/* 登录背景的星芒纹理静止：只留静态轮廓，不再像齿轮一样转动 */
 .qa-login-texture-inner {
   z-index: 0;
   opacity: 0.55;
+  animation: none !important;
+}
+.qa-login-texture-inner .qa-logo-burst,
+.qa-login-texture-inner .qa-logo-halo {
+  animation: none !important;
+}
+
+/* 流光：几道斜向光带在极光上缓慢掠过，纯 CSS，不改 DOM */
+.qa-login::after {
+  content: '';
+  position: absolute;
+  inset: -30%;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.6;
+  background: repeating-linear-gradient(
+    115deg,
+    transparent 0px,
+    transparent 140px,
+    rgba(255, 255, 255, 0.18) 180px,
+    rgba(255, 255, 255, 0.28) 200px,
+    rgba(255, 255, 255, 0.18) 220px,
+    transparent 260px,
+    transparent 400px
+  );
+  animation: qa-login-sheen 18s linear infinite;
+}
+html[data-theme='dark'] .qa-login::after {
+  opacity: 0.35;
+}
+@keyframes qa-login-sheen {
+  from {
+    transform: translate3d(-25%, 0, 0);
+  }
+  to {
+    transform: translate3d(25%, 0, 0);
+  }
 }
 
 /* 登录卡片：半透明底 + 背景模糊 + 细高光边，随极光透出颜色 */
@@ -3045,7 +3082,8 @@ html[data-theme='dark'] .qa-login-card {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .qa-login::before {
+  .qa-login::before,
+  .qa-login::after {
     animation: none;
   }
 }
@@ -3056,4 +3094,16 @@ html[data-theme='dark'] .qa-login-card {
 }
 .qa-login-card .ant-form-item-label > label {
   height: 22px;
+}
+
+/* 登录表单标签：去掉 large size 带来的额外高度，只留一行文字 */
+.qa-login-card .ant-form-item-label {
+  padding-bottom: 4px !important;
+}
+.qa-login-card .ant-form-item-label > label {
+  height: 20px !important;
+  line-height: 20px !important;
+}
+.qa-login-card .ant-form-item-control-input {
+  min-height: 36px !important;
 }
