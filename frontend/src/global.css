@@ -2911,3 +2911,58 @@ html[data-theme='dark'] {
 .ant-select-item-option-active:not(.ant-select-item-option-disabled) {
   background: var(--qa-accent-soft) !important;
 }
+
+/* ---------------------------------------------------------------- 测试执行态动效 */
+/* 只作用在运行中的批次/进度条，静态页面完全安静，不做装饰性动画。 */
+
+/* 进度条：一道更亮的扫描光带从左向右循环，暗示「正在跑」而不是单纯百分比 */
+.ant-progress-status-active .ant-progress-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 100%
+  );
+  width: 40%;
+  animation: qa-progress-scan 1.6s linear infinite;
+}
+.ant-progress-bg {
+  position: relative;
+  overflow: hidden;
+}
+@keyframes qa-progress-scan {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(350%);
+  }
+}
+
+/* processing 状态的 Tag / 小圆点：呼吸式微光，测试平台里一眼能看出「活」的状态 */
+.ant-tag-processing,
+.ant-badge-status-processing .ant-badge-status-dot {
+  animation: qa-status-breathe 2s ease-in-out infinite;
+}
+@keyframes qa-status-breathe {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgba(24, 24, 27, 0.18);
+  }
+  50% {
+    opacity: 0.72;
+    box-shadow: 0 0 0 4px rgba(24, 24, 27, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ant-progress-status-active .ant-progress-bg::after,
+  .ant-tag-processing,
+  .ant-badge-status-processing .ant-badge-status-dot {
+    animation: none !important;
+  }
+}
