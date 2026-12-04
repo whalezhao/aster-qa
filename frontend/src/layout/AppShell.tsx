@@ -9,7 +9,8 @@ import {
   ClusterOutlined,
   DashboardOutlined,
   DesktopOutlined,
-  DownOutlined,
+  CaretDownOutlined,
+  CaretUpOutlined,
   FileSearchOutlined,
   MoonOutlined,
   PlayCircleOutlined,
@@ -25,9 +26,8 @@ import { useAuth } from '../auth/AuthContext';
 import { getActiveTeamId, setActiveTeamId } from '../storage';
 import { TeamProvider } from '../team/TeamContext';
 import { useTheme } from '../theme/ThemeContext';
-import UserAvatar from '../components/UserAvatar';
 import AgentPresence from '../components/AgentPresence';
-import Logo from '../components/Logo';
+import UserAvatar, { avatarPreset, AvatarFigure } from '../components/UserAvatar';
 import ReleaseNotesButton from '../components/ReleaseNotesButton';
 import LocaleSwitch from '../i18n/LocaleSwitch';
 import { getLocale, t } from '../i18n';
@@ -207,14 +207,27 @@ export default function AppShell() {
                 onClick: ({ key }) => onSwitchTeam(key),
               }}
             >
-              <button type="button" className="qa-team-switcher">
-                <span className="qa-team-switcher-mark">
-                  <Logo size={20} />
-                </span>
-                <span className="qa-team-switcher-name">
-                  {teams.find((item) => item.id === activeTeam)?.name ?? t('选择测试团队')}
-                </span>
-                <DownOutlined className="qa-team-switcher-caret" />
+              <button type="button" className="qa-team-switcher" aria-label={t('切换测试团队')}>
+                {(() => {
+                  const current = teams.find((item) => item.id === activeTeam);
+                  const preset = avatarPreset(current?.logo);
+                  return (
+                    <>
+                      <span className="qa-team-switcher-mark">
+                        {preset ? (
+                          <AvatarFigure preset={preset} size={24} />
+                        ) : (
+                          (current?.name ?? '?').slice(0, 1).toUpperCase()
+                        )}
+                      </span>
+                      <span className="qa-team-switcher-name">{current?.name ?? t('选择测试团队')}</span>
+                      <span className="qa-team-switcher-caret" aria-hidden>
+                        <CaretUpOutlined />
+                        <CaretDownOutlined />
+                      </span>
+                    </>
+                  );
+                })()}
               </button>
             </Dropdown>
           </div>

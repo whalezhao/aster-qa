@@ -23,7 +23,7 @@ async def list_teams(user: CurrentUser, db: DbSession) -> list[Team]:
 async def create_team(body: TeamCreate, user: CurrentUser, db: DbSession) -> Team:
     if (await db.execute(select(Team.id).where(Team.name == body.name))).first() is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "测试团队名已存在")
-    team = Team(name=body.name, description=body.description)
+    team = Team(name=body.name, description=body.description, logo=body.logo)
     db.add(team)
     await db.flush()
     # 建团队的人自动成为 owner，否则新团队无人可管理

@@ -3145,8 +3145,10 @@ html[data-theme='dark'] .qa-login-card {
   height: 30px;
   flex: none;
   place-items: center;
+  overflow: hidden;
   border-radius: 8px;
-  background: var(--qa-accent-soft);
+  font-size: 14px;
+  font-weight: 600;
 }
 .qa-team-switcher-name {
   flex: 1;
@@ -3155,7 +3157,19 @@ html[data-theme='dark'] .qa-login-card {
   white-space: nowrap;
 }
 .qa-team-switcher-caret {
+  display: inline-flex;
   flex: none;
-  font-size: 10px;
+  flex-direction: column;
+  font-size: 8px;
+  line-height: 0.9;
   color: var(--ant-color-text-tertiary, #71717a);
+}
+/* 折叠时只显示团队 logo */
+.ant-pro-sider-collapsed .qa-team-switcher-name,
+.ant-pro-sider-collapsed .qa-team-switcher-caret {
+  display: none;
+}
+.ant-pro-sider-collapsed .qa-team-switcher {
+  justify-content: center;
+  padding-inline: 0;
 }

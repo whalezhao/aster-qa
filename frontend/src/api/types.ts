@@ -36,6 +36,7 @@ export interface Team {
   id: string;
   name: string;
   description: string | null;
+  logo: string | null;
 }
 
 export interface TeamMember {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { App, Button, Popconfirm, Space, Typography } from 'antd';
+import { App, Button, Form, Popconfirm, Space, Typography, theme } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { ModalForm, PageContainer, ProFormText, ProFormTextArea } from '@ant-design/pro-components';
 import { createTeam, deleteTeam, getTeams, updateTeam, type TeamInput } from '../api/teams';
@@ -10,12 +10,15 @@ import { PAGE, byText } from '../lib/table';
 import { t } from '../i18n';
 import type { Team } from '../api/types';
 import QaTable from '../components/QaTable';
+import { AVATAR_PRESETS, AvatarFigure } from '../components/UserAvatar';
 
 export default function Teams() {
   const { message } = App.useApp();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Team | null>(null);
+  const [logo, setLogo] = useState<string | null>(null);
+  const { token } = theme.useToken();
 
   const { data: teams = [], isLoading, refetch, isFetching } = useQuery({ queryKey: ['teams'], queryFn: getTeams });
 
@@ -111,16 +114,62 @@ export default function Teams() {
       <ModalForm<TeamInput>
         title={editing ? t('编辑测试团队') : t('新建测试团队')}
         open={open}
-        onOpenChange={setOpen}
         modalProps={{ destroyOnHidden: true }}
         initialValues={
-          editing ? { name: editing.name, description: editing.description ?? undefined } : undefined
+          editing
+            ? { name: editing.name, description: editing.description ?? undefined }
+            : undefined
         }
+        onOpenChange={(v) => {
+          setOpen(v);
+          if (v) setLogo(editing?.logo ?? null);
+        }}
         onFinish={async (values) => {
-          await saveMutation.mutateAsync(values);
+          await saveMutation.mutateAsync({ ...values, logo });
           return true;
         }}
       >
+        <Form.Item label={t('团队 Logo')}>
+          <Space wrap>
+            <button
+              type="button"
+              onClick={() => setLogo(null)}
+              title={t('不用 Logo（显示首字母）')}
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: 10,
+                cursor: 'pointer',
+                background: 'transparent',
+                border: `2px solid ${logo === null ? token.colorPrimary : token.colorBorderSecondary}`,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: 600,
+              }}
+            >
+              {(editing?.name ?? '?').slice(0, 1).toUpperCase()}
+            </button>
+            {AVATAR_PRESETS.map((preset) => (
+              <button
+                key={preset.key}
+                type="button"
+                onClick={() => setLogo(preset.key)}
+                title={preset.key}
+                style={{
+                  padding: 0,
+                  border: `2px solid ${logo === preset.key ? token.colorPrimary : 'transparent'}`,
+                  borderRadius: 10,
+                  cursor: 'pointer',
+                  background: 'transparent',
+                  lineHeight: 0,
+                }}
+              >
+                <AvatarFigure preset={preset} size={42} />
+              </button>
+            ))}
+          </Space>
+        </Form.Item>
         <ProFormText
           name="name"
           label={t('名称')}
