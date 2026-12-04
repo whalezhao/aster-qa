@@ -189,11 +189,11 @@ export default function Login() {
             maxWidth: '100%',
             flex: 'none',
             borderRadius: 22,
-            padding: wide ? '44px 48px' : '32px 36px',
+            padding: wide ? '36px 40px' : '28px 32px',
           }}
         >
           {!wide && (
-            <div style={{ marginBottom: 36 }}>
+            <div style={{ marginBottom: 20 }}>
               <BrandLockup size={32} compact />
             </div>
           )}
@@ -202,7 +202,7 @@ export default function Login() {
           </Typography.Title>
           <Typography.Paragraph
             type="secondary"
-            style={{ margin: '12px 0 36px', fontSize: 13, lineHeight: 1.7 }}
+            style={{ margin: '6px 0 22px', fontSize: 13, lineHeight: 1.7 }}
           >
             {t('账号由测试团队管理员在「人员」里维护，忘记密码也找管理员重置。')}
           </Typography.Paragraph>
@@ -212,7 +212,7 @@ export default function Login() {
             onFinish={onFinish}
             requiredMark={false}
             size="large"
-            style={{ rowGap: 8 }}
+            style={{ rowGap: 0 }}
           >
             <Form.Item
               name="username"
@@ -242,7 +242,7 @@ export default function Login() {
               htmlType="submit"
               block
               loading={loading}
-              style={{ marginTop: 24, boxShadow: 'none', height: 44, fontSize: 15 }}
+              style={{ marginTop: 16, boxShadow: 'none', height: 44, fontSize: 15 }}
             >
               {t('登录')}
             </Button>
