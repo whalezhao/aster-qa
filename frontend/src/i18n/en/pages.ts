@@ -733,6 +733,7 @@ export const pages: Record<string, string> = {
   厂商: 'Vendor',
   全部模型: 'All models',
   '已选 {n} / {total} 个模型': '{n} / {total} models selected',
+  立即测试: 'Test now',
   停止: 'Stop',
   继续: 'Resume',
   已停止: 'Stopped',

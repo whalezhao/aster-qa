@@ -23,6 +23,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.16',
+    date: '2026-12-04',
+    items: [
+      {
+        category: 'feature',
+        title: '环境 Base URL 支持立即测试',
+        description:
+          '环境与变量列表的 Base URL 后面新增「立即测试」：手动让执行器真实打开被测地址，几秒内直接显示能否打开、HTTP 状态或失败原因，并同步刷新环境畅通状态灯。没有在线执行器时会立即提示，不会白等。',
+      },
+    ],
+  },
+  {
     version: '0.6.15',
     date: '2026-12-03',
     items: [

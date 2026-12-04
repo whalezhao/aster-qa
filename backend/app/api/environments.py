@@ -1,12 +1,15 @@
 """系统环境与变量。"""
 
+import asyncio
+import time
 import uuid
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, HTTPException, status
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 
 from ..browser_proxy import list_proxy_options as _proxy_options
-from ..browser_proxy import parse_options
+from ..browser_proxy import parse_options, resolve_browser_proxy
 from ..config import get_settings
 from ..crypto import encrypt_secret
 from ..deps import CurrentUser, DbSession, require_project_access, require_team_role
@@ -22,12 +25,14 @@ from ..models import (
     ProjectEnvironmentVariable,
     ProjectFile,
     TestTask,
+    WorkerHeartbeat,
 )
 from ..project_files import resolve_storage_path
 from ..runner import session as session_mod
 from ..schemas import (
     EnvironmentIn,
     EnvironmentOut,
+    EnvironmentProbeOut,
     EnvironmentUpdate,
     EnvironmentVariableOut,
     EnvironmentVariablesIn,
@@ -265,6 +270,67 @@ async def update_environment(
     await db.commit()
     await db.refresh(env)
     return await _env_out(db, env)
+
+
+# 与预检一致：执行器起浏览器 + 等待 worker 领任务，页面慢时留足预算
+_PROBE_WAIT_SECONDS = 35.0
+
+
+@router.post(
+    "/api/environments/{environment_id}/probe", response_model=EnvironmentProbeOut
+)
+async def probe_environment(
+    environment_id: uuid.UUID, user: CurrentUser, db: DbSession
+) -> EnvironmentProbeOut:
+    """手动触发一次环境探测，等执行器回报结果。"""
+    env, project = await _require_env(db, environment_id, user)
+    url = (env.base_url or project.base_url or "").strip()
+    if not url:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "这个环境没有配置被测地址")
+    # 探测只能由 worker 里的浏览器执行；没有执行器时别让用户白等 35 秒
+    online = (
+        await db.execute(
+            select(func.count())
+            .select_from(WorkerHeartbeat)
+            .where(
+                WorkerHeartbeat.heartbeat_at
+                > datetime.now(UTC) - timedelta(seconds=90)
+            )
+        )
+    ).scalar_one()
+    if online == 0:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "没有在线执行器，无法执行探测；请先启动 worker",
+        )
+    row = EnvironmentProbe(
+        environment_id=env.id,
+        url=url,
+        proxy_url=resolve_browser_proxy(url, env.proxy_url),
+    )
+    db.add(row)
+    await db.commit()
+
+    deadline = time.monotonic() + _PROBE_WAIT_SECONDS
+    while time.monotonic() < deadline:
+        await asyncio.sleep(0.4)
+        # 结果由 worker 写库；刷新才能看到别的 session 提交的值
+        await db.refresh(row)
+        if row.finished_at is not None:
+            break
+
+    if row.finished_at is None:
+        return EnvironmentProbeOut(
+            ok=False,
+            message=f"执行器 {int(_PROBE_WAIT_SECONDS)} 秒内没有回报探测结果（可能没有空闲执行器）",
+        )
+    return EnvironmentProbeOut(
+        ok=bool(row.ok),
+        message=row.message or ("执行器可以打开该地址" if row.ok else "执行器打不开该地址"),
+        checked_at=row.finished_at,
+        http_status=row.http_status,
+        title=row.title,
+    )
 
 
 @router.delete(
