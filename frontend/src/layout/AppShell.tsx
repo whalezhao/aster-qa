@@ -6,6 +6,7 @@ import { ProLayout } from '@ant-design/pro-components';
 import {
   AppstoreOutlined,
   BarChartOutlined,
+  CheckOutlined,
   ClusterOutlined,
   DashboardOutlined,
   DesktopOutlined,
@@ -199,9 +200,21 @@ export default function AppShell() {
           <div className="qa-sider-header">
             <Dropdown
               trigger={['click']}
+              rootClassName="qa-team-menu"
               menu={{
                 selectedKeys: activeTeam ? [activeTeam] : [],
-                items: teams.map((item) => ({ key: item.id, label: item.name })),
+                // 选中项刻意不给底色，所以自己画勾选标记告诉用户当前在哪
+                items: teams.map((item) => ({
+                  key: item.id,
+                  label: (
+                    <Space size={8}>
+                      <span style={{ width: 12, display: 'inline-block' }}>
+                        {item.id === activeTeam && <CheckOutlined />}
+                      </span>
+                      {item.name}
+                    </Space>
+                  ),
+                })),
                 onClick: ({ key }) => onSwitchTeam(key),
               }}
             >

@@ -3138,10 +3138,20 @@ html[data-theme='dark'] .qa-login-card {
   font-weight: 600;
   color: var(--ant-color-text, #18181b);
   text-align: left;
-  transition: background 0.15s ease;
 }
-.qa-team-switcher:hover {
-  background: var(--qa-accent-soft);
+/* 团队切换不给底色：hover / 展开的反馈放在箭头上（文字已是近黑，再加深看不出来） */
+.qa-team-switcher:hover,
+.qa-team-switcher.ant-dropdown-open,
+.qa-team-switcher:active {
+  background: transparent;
+}
+.qa-team-switcher:hover .qa-team-switcher-caret,
+.qa-team-switcher.ant-dropdown-open .qa-team-switcher-caret {
+  color: var(--ant-color-text, #18181b);
+}
+.qa-team-switcher:focus-visible {
+  outline: 2px solid var(--qa-accent-border);
+  outline-offset: 2px;
 }
 .qa-team-switcher-name {
   flex: 1;
@@ -3158,6 +3168,12 @@ html[data-theme='dark'] .qa-login-card {
   line-height: 1;
   color: var(--ant-color-text-tertiary, #71717a);
 }
+/* 团队下拉里当前团队只打勾，不要灰底块（要压过上面的全局 !important） */
+.qa-team-menu .ant-dropdown-menu-item-selected,
+.qa-team-menu .ant-dropdown-menu-item:hover {
+  background: transparent !important;
+}
+
 /* 折叠时只显示团队 logo */
 .ant-pro-sider-collapsed .qa-team-switcher-name,
 .ant-pro-sider-collapsed .qa-team-switcher-caret {
