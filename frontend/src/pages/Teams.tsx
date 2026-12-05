@@ -81,7 +81,7 @@ export default function Teams() {
         refreshing={isFetching}
         actions={
           <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-            {t('新建测试团队')}
+            {t('新建')}
           </Button>
         }
       />

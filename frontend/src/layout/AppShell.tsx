@@ -299,6 +299,11 @@ export default function AppShell() {
             colorBgHeader: token.colorBgContainer,
             colorHeaderTitle: token.colorText,
           },
+          // 页面内边距默认 40px 偏大，收到 24px（页头与内容区共用这个值）
+          pageContainer: {
+            paddingInlinePageContainerContent: 24,
+            paddingBlockPageContainerContent: 24,
+          },
         }}
       >
         {/* 当前测试团队只在这里提供，页面不再各存一份 */}

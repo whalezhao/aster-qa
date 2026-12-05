@@ -2855,6 +2855,14 @@ html[data-theme='dark'] {
   font-weight: 600;
 }
 
+/* 表格整体作为一张卡片：外框 + 圆角，表头/行分隔线都收在框内
+   （参考 shadcn data-table 的 <div class="rounded-md border"> 容器） */
+.ant-pro-table .ant-pro-card {
+  border: 1px solid var(--qa-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
 /* 输入聚焦环：shadcn 那种细环 */
 .ant-input:focus,
 .ant-input-focused,
@@ -3259,4 +3267,41 @@ html[data-theme='dark'] .qa-login-card {
   display: flex;
   justify-content: flex-end;
   margin-top: 12px;
+}
+
+/* ---------------------------------------------------------------- 页头副标题与分页 */
+
+/* 副标题换行到标题下方（原来和标题同行，长文案被截断） */
+.ant-pro-page-container-warp-page-header .ant-page-header-heading-left {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-bottom: 0;
+}
+.ant-pro-page-container-warp-page-header .ant-page-header-heading-sub-title {
+  margin-inline-start: 0;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  height: auto;
+  max-width: none;
+}
+.ant-pro-page-container-warp-page-header .ant-page-header-heading-title {
+  margin-bottom: 0;
+}
+
+/* 分页原来紧贴卡片右下角（卡片 body 无内边距），补上边距；
+   右侧 8px 和表头最后一列的 padding-inline-end 对齐 */
+.ant-pro-table .ant-table-wrapper .ant-table-pagination.ant-pagination {
+  margin-block: 16px;
+  margin-inline: 0 8px;
+}
+/* 「10 条/页」下拉和页码对齐：页码是 27px，antd 的 select 默认按 32px 渲染，
+   在 mini 分页里高出一截，这里收到同高 */
+.ant-pro-table .ant-table-pagination .ant-pagination-options .ant-select-single {
+  height: 27px;
+}
+.ant-pro-table .ant-table-pagination .ant-pagination-options .ant-select-single .ant-select-selector {
+  height: 27px;
+  align-items: center;
 }
