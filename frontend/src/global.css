@@ -3193,16 +3193,7 @@ html[data-theme='dark'] .qa-login-card {
   gap: 16px;
 }
 
-/* 导航图标：antd outlined 是填充路径（无 stroke），叠一层同色描边才够深够粗，
-   向 shadcn(lucide) 的线宽看齐 */
-.ant-pro-layout .ant-pro-sider .ant-menu-item .anticon svg path {
-  stroke: currentColor;
-  stroke-width: 40;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-  paint-order: stroke fill;
-}
-/* 图标比旁边的文字更深，读起来是「粗线图标 + 次要色文字」 */
+/* 图标比旁边的文字更深，读起来是「深色图标 + 次要色文字」 */
 .ant-pro-layout .ant-pro-sider .ant-menu-item:not(.ant-menu-item-selected) .anticon {
   color: var(--ant-color-text, #18181b);
 }
