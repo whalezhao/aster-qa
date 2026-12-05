@@ -231,7 +231,7 @@ export default function AppShell() {
                   const current = teams.find((item) => item.id === activeTeam);
                   return (
                     <>
-                      <TeamMark logo={current?.logo} name={current?.name} width={32} />
+                      <TeamMark logo={current?.logo} name={current?.name} />
                       <span className="qa-team-switcher-name">{current?.name ?? t('选择测试团队')}</span>
                       <span className="qa-team-switcher-caret" aria-hidden>
                         <UpOutlined />

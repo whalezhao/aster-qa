@@ -43,23 +43,21 @@ export function teamIcon(key?: string | null): TeamIcon | undefined {
   return TEAM_ICONS.find((item) => item.key === key);
 }
 
-/** 侧栏和列表里统一用这个：有图标画图标，没选就退回首字母。width 可单独加宽。 */
+/** 侧栏和列表里统一用这个：有图标画图标，没选就退回首字母。 */
 export default function TeamMark({
   logo,
   name,
   size = 26,
-  width,
 }: {
   logo?: string | null;
   name?: string | null;
   size?: number;
-  width?: number;
 }) {
   const { token } = theme.useToken();
   const icon = teamIcon(logo);
   // inline-grid：侧栏里当 flex item 用（flex: none），表格里能跟着 td 的 text-align 居中
   const box = {
-    width: width ?? size,
+    width: size,
     height: size,
     flex: 'none',
     display: 'inline-grid',
