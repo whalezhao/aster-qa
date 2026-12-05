@@ -3174,6 +3174,48 @@ html[data-theme='dark'] .qa-login-card {
   background: transparent !important;
 }
 
+/* 团队下拉：宽度拉宽，行内名称靠左、勾选标记贴右 */
+.qa-team-menu .ant-dropdown-menu {
+  min-width: 220px;
+  padding: 6px;
+}
+.qa-team-menu .ant-dropdown-menu-item {
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+.qa-team-menu .ant-dropdown-menu-item .ant-dropdown-menu-title-content {
+  width: 100%;
+}
+.qa-team-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* 导航图标：antd outlined 是填充路径（无 stroke），叠一层同色描边才够深够粗，
+   向 shadcn(lucide) 的线宽看齐 */
+.ant-pro-layout .ant-pro-sider .ant-menu-item .anticon svg path {
+  stroke: currentColor;
+  stroke-width: 40;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  paint-order: stroke fill;
+}
+/* 图标比旁边的文字更深，读起来是「粗线图标 + 次要色文字」 */
+.ant-pro-layout .ant-pro-sider .ant-menu-item:not(.ant-menu-item-selected) .anticon {
+  color: var(--ant-color-text, #18181b);
+}
+
+/* 折叠态：antd 给项留了左右 4px 边距（width: calc(100% - 8px)），图标因此偏离
+   侧栏中线；这里压平边距并撑满，让图标正对中线 */
+.ant-pro-sider-collapsed .ant-pro-sider-menu .ant-menu-item {
+  width: 100%;
+  margin-inline: 0;
+  padding-inline: 0;
+  justify-content: center;
+}
+
 /* 折叠时只显示团队 logo */
 .ant-pro-sider-collapsed .qa-team-switcher-name,
 .ant-pro-sider-collapsed .qa-team-switcher-caret {

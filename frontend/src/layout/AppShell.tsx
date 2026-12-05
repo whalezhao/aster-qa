@@ -203,16 +203,14 @@ export default function AppShell() {
               rootClassName="qa-team-menu"
               menu={{
                 selectedKeys: activeTeam ? [activeTeam] : [],
-                // 选中项刻意不给底色，所以自己画勾选标记告诉用户当前在哪
+                // 选中项刻意不给底色，勾选标记放最右侧（参考版本文档选择器）
                 items: teams.map((item) => ({
                   key: item.id,
                   label: (
-                    <Space size={8}>
-                      <span style={{ width: 12, display: 'inline-block' }}>
-                        {item.id === activeTeam && <CheckOutlined />}
-                      </span>
-                      {item.name}
-                    </Space>
+                    <span className="qa-team-menu-item">
+                      <span>{item.name}</span>
+                      {item.id === activeTeam && <CheckOutlined />}
+                    </span>
                   ),
                 })),
                 onClick: ({ key }) => onSwitchTeam(key),
