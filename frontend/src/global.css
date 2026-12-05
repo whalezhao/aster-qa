@@ -3122,14 +3122,17 @@ html[data-theme='dark'] .qa-login-card {
   padding-block: 6px;
 }
 .qa-sider-header {
-  padding: 4px 10px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 8px;
 }
 .qa-team-switcher {
   display: flex;
   width: 100%;
   align-items: center;
   gap: 8px;
-  padding: 4px 6px;
+  /* 左 6px 让图标左沿正对菜单图标（菜单图标 x=34），右 2px 让箭头更靠右 */
+  padding: 4px 2px 4px 6px;
   background: transparent;
   border: 0;
   border-radius: 8px;
@@ -3159,14 +3162,21 @@ html[data-theme='dark'] .qa-login-card {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 线性上下箭头，去掉 caret 实心三角 */
+/* 线性上下箭头。antd 图标是填充路径，叠同色描边才能又宽又有分量（shadcn 那种） */
 .qa-team-switcher-caret {
   display: inline-flex;
   flex: none;
   flex-direction: column;
-  font-size: 9px;
+  font-size: 13px;
   line-height: 1;
   color: var(--ant-color-text-tertiary, #71717a);
+}
+.qa-team-switcher-caret svg path {
+  stroke: currentColor;
+  stroke-width: 50;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  paint-order: stroke fill;
 }
 /* 团队下拉里当前团队只打勾，不要灰底块（要压过上面的全局 !important） */
 .qa-team-menu .ant-dropdown-menu-item-selected,
