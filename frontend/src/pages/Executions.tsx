@@ -191,54 +191,53 @@ export default function Executions() {
         onRefresh={refetch}
         refreshing={isFetching}
         filters={[
-          <Select
-            key="project"
-            allowClear
-            placeholder={t('全部系统')}
-            style={{ minWidth: 180 }}
-            value={projectId}
-            onChange={(value) => updateParams({ project_id: value })}
-            options={projects.map((p) => ({ value: p.id, label: p.name }))}
-          />,
-          <Segmented
-            key="stage"
-            value={stage}
-            onChange={(value) =>
-              updateParams({ stage: value === 'all' ? undefined : (value as string) })
-            }
-            options={[
-              { value: 'all', label: t('全部分期') },
-              { value: 'in_iteration', label: t('当前迭代') },
-              { value: 'released', label: t('正式') },
-            ]}
-          />,
-          <Select
-            key="created_by"
-            allowClear
-            showSearch
-            optionFilterProp="label"
-            placeholder={t('全部执行人')}
-            style={{ minWidth: 160 }}
-            value={createdBy}
-            onChange={(value) => updateParams({ created_by: value })}
-            options={members.map((member) => ({
-              value: member.user_id,
-              label: member.user.display_name || member.user.username,
-            }))}
-          />,
-          ...(me?.id
-            ? [
-                <Button
-                  key="mine"
-                  type={createdBy === me.id ? 'primary' : 'default'}
-                  onClick={() =>
-                    updateParams({ created_by: createdBy === me.id ? undefined : me.id })
-                  }
-                >
-                  {t('我的执行')}
-                </Button>,
-              ]
-            : []),
+          {
+            label: t('系统'),
+            node: (
+              <Select
+                allowClear
+                placeholder={t('全部系统')}
+                style={{ minWidth: 180 }}
+                value={projectId}
+                onChange={(value) => updateParams({ project_id: value })}
+                options={projects.map((p) => ({ value: p.id, label: p.name }))}
+              />
+            ),
+          },
+          {
+            label: t('分期'),
+            node: (
+              <Segmented
+                value={stage}
+                onChange={(value) =>
+                  updateParams({ stage: value === 'all' ? undefined : (value as string) })
+                }
+                options={[
+                  { value: 'all', label: t('全部分期') },
+                  { value: 'in_iteration', label: t('当前迭代') },
+                  { value: 'released', label: t('正式') },
+                ]}
+              />
+            ),
+          },
+          {
+            label: t('执行人'),
+            node: (
+              <Select
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                placeholder={t('全部执行人')}
+                style={{ minWidth: 160 }}
+                value={createdBy}
+                onChange={(value) => updateParams({ created_by: value })}
+                options={members.map((member) => ({
+                  value: member.user_id,
+                  label: member.user.display_name || member.user.username,
+                }))}
+              />
+            ),
+          },
         ]}
       />
 

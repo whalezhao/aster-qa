@@ -2858,6 +2858,13 @@ html[data-theme='dark'] {
   background: var(--qa-surface-muted) !important;
   font-weight: 600;
 }
+/* 表头一律不换行：列挤窄时「任务」这类两字标题会竖排成一字一行。
+   列宽不够时宁可让表格横向滚动（见 scroll.x），也不要拆字。 */
+.ant-table-thead > tr > th,
+.ant-table-thead > tr > th .ant-table-column-title,
+.ant-table-thead > tr > th .ant-table-column-sorters {
+  white-space: nowrap;
+}
 
 /* 表格整体作为一张卡片：外框 + 圆角，表头/行分隔线都收在框内
    （参考 shadcn data-table 的 <div class="rounded-md border"> 容器） */
@@ -3317,6 +3324,36 @@ html[data-theme='dark'] .qa-login-card {
   display: flex;
   justify-content: flex-end;
   margin-top: 12px;
+}
+/* 弹窗标题 + 右侧灰色说明，同一行且在窄屏能换行 */
+.qa-modal-title {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+/* 过滤面板里的字段：标签在上、控件在下，自动换行 */
+.qa-field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 20px;
+}
+.qa-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.qa-field > .ant-select,
+.qa-field > .ant-picker,
+.qa-field > .ant-segmented,
+.qa-field > .ant-input-affix-wrapper,
+.qa-field > .ant-input {
+  width: 100%;
+}
+.qa-field-label {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--qa-text-muted);
 }
 
 /* ---------------------------------------------------------------- 页头副标题与分页 */

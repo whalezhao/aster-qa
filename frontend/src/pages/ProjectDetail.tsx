@@ -642,36 +642,46 @@ export default function ProjectDetail() {
           onRefresh={refetch}
           refreshing={isFetching}
           filters={[
-            <Segmented
-              key="stage"
-              value={stage}
-              onChange={(v) => {
-                setStage(v as StageFilter);
-                setSelectedIds([]);
-              }}
-              options={[
-                { label: t('全部'), value: 'all' },
-                { label: t('当前迭代'), value: 'in_iteration' },
-                { label: t('正式'), value: 'released' },
-              ]}
-            />,
-            <Select
-              key="creator"
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              placeholder={t('全部创建人')}
-              style={{ minWidth: 160 }}
-              value={featureCreator}
-              onChange={(value) => {
-                setFeatureCreator(value);
-                setSelectedIds([]);
-              }}
-              options={members.map((member) => ({
-                value: member.user_id,
-                label: member.user.display_name || member.user.username,
-              }))}
-            />,
+            {
+              label: t('分期'),
+              node: (
+                <Segmented
+                  key="stage"
+                  value={stage}
+                  onChange={(v) => {
+                    setStage(v as StageFilter);
+                    setSelectedIds([]);
+                  }}
+                  options={[
+                    { label: t('全部'), value: 'all' },
+                    { label: t('当前迭代'), value: 'in_iteration' },
+                    { label: t('正式'), value: 'released' },
+                  ]}
+                />
+              ),
+            },
+            {
+              label: t('创建人'),
+              node: (
+                <Select
+                  key="creator"
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  placeholder={t('全部创建人')}
+                  style={{ minWidth: 160 }}
+                  value={featureCreator}
+                  onChange={(value) => {
+                    setFeatureCreator(value);
+                    setSelectedIds([]);
+                  }}
+                  options={members.map((member) => ({
+                    value: member.user_id,
+                    label: member.user.display_name || member.user.username,
+                  }))}
+                />
+              ),
+            },
           ]}
           actions={[
             <Button
@@ -704,9 +714,6 @@ export default function ProjectDetail() {
           loading={isLoading}
           dataSource={visibleTree}
           pagination={false}
-          // 固定列加起来就超过容器宽度了，不给 scroll 的话「名称」「迭代」
-          // 这两个没写宽度的列会被压到只剩几十像素（标题都显示不全）
-          scroll={{ x: 1250 }}
           expandable={{
             expandedRowKeys: expandedKeys,
             onExpandedRowsChange: (keys) => setExpandedKeys(keys as string[]),

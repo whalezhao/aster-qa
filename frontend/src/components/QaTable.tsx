@@ -48,6 +48,9 @@ export default function QaTable<T extends Record<string, any>>({
     <ProTable<T>
       search={false}
       options={false}
+      // 列总宽超过容器时横向滚动，而不是把每列压扁（压到几十像素时表头会竖排成单字）。
+      // 放在 {...props} 之前：调用方显式传的 scroll 优先。
+      scroll={{ x: 'max-content' }}
       {...props}
       toolbar={
         onRefresh

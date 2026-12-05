@@ -15,7 +15,7 @@ import {
 import type { UploadFile } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import TableRefreshButton from './TableRefreshButton';
+import ListToolbar from './ListToolbar';
 import {
   deleteEnvironmentFile,
   downloadEnvironmentFile,
@@ -122,20 +122,28 @@ export default function EnvironmentFilesModal({
     <>
       <Modal
         open={Boolean(env)}
-        title={t('测试文件 · {name}', { name: env?.name ?? '' })}
+        title={
+          <span className="qa-modal-title">
+            {t('测试文件 · {name}', { name: env?.name ?? '' })}
+            {/* 说明放在标题右边，不再占工具栏一行 */}
+            <Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
+              {t('文件只对当前环境生效；用例里用 upload 节点的 file 字段引用 key。')}
+            </Typography.Text>
+          </span>
+        }
         width={1000}
         onCancel={onClose}
         footer={<Button onClick={onClose}>{t('关闭')}</Button>}
       >
-        <Space style={{ marginBottom: 12 }} wrap>
-          <Button type="primary" icon={<PlusOutlined />} onClick={openUpload}>
-            {t('上传文件')}
-          </Button>
-          <TableRefreshButton onClick={refetch} loading={isFetching} />
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            {t('文件只对当前环境生效；用例里用 upload 节点的 file 字段引用 key。')}
-          </Typography.Text>
-        </Space>
+        <ListToolbar
+          actions={
+            <Button type="primary" icon={<PlusOutlined />} onClick={openUpload}>
+              {t('上传文件')}
+            </Button>
+          }
+          onRefresh={refetch}
+          refreshing={isFetching}
+        />
         <Table
           size="small"
           rowKey="id"

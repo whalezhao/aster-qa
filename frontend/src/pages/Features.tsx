@@ -193,17 +193,22 @@ export default function Features() {
           </Button>
         }
         filters={[
-          <Select
-            key="system"
-            style={{ width: 220 }}
-            placeholder={t('选择系统')}
-            value={activeSystemId}
-            onChange={setSystemId}
-            options={projects.map((project) => ({
-              value: project.id,
-              label: project.name,
-            }))}
-          />,
+          {
+            label: t('系统'),
+            node: (
+              <Select
+                key="system"
+                style={{ width: 220 }}
+                placeholder={t('选择系统')}
+                value={activeSystemId}
+                onChange={setSystemId}
+                options={projects.map((project) => ({
+                  value: project.id,
+                  label: project.name,
+                }))}
+              />
+            ),
+          },
         ]}
       />
       <QaTable<FeatureNode>
