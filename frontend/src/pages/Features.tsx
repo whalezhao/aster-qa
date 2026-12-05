@@ -169,17 +169,6 @@ export default function Features() {
       header={{
         title: t('功能'),
         subTitle: t('按系统维护功能；顶栏切换测试团队'),
-        extra: [
-          <Button
-            key="create"
-            type="primary"
-            icon={<PlusOutlined />}
-            disabled={!activeSystemId}
-            onClick={openCreate}
-          >
-            {t('新建功能')}
-          </Button>,
-        ],
       }}
     >
       <ListToolbar
@@ -190,13 +179,22 @@ export default function Features() {
         }}
         onRefresh={refetch}
         refreshing={isFetching}
-        actions={
-          <Link to={`/projects/${activeSystemId ?? ''}`}>
+        actions={[
+          <Link key="detail" to={`/projects/${activeSystemId ?? ''}`}>
             <Button icon={<FolderOpenOutlined />} disabled={!activeSystemId}>
               {t('系统详情')}
             </Button>
-          </Link>
-        }
+          </Link>,
+          <Button
+            key="create"
+            type="primary"
+            icon={<PlusOutlined />}
+            disabled={!activeSystemId}
+            onClick={openCreate}
+          >
+            {t('新建')}
+          </Button>,
+        ]}
         filters={[
           <Select
             key="system"

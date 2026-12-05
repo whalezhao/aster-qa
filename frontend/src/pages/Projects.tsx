@@ -54,7 +54,7 @@ export default function Projects() {
             title={t('新建系统')}
             trigger={
               <Button type="primary" icon={<PlusOutlined />}>
-                {t('新建系统')}
+                {t('新建')}
               </Button>
             }
             modalProps={{ destroyOnHidden: true }}

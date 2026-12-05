@@ -499,13 +499,15 @@ export default function Tasks() {
             {t('批量删除')}
             {selected.length > 0 ? t('（{n}）', { n: selected.length }) : ''}
           </Button>,
-          <Button key="create" type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-            {t('新建任务')}
-          </Button>,
         ],
       }}
     >
       <ListToolbar
+        actions={
+          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+            {t('新建')}
+          </Button>
+        }
         search={{
           value: nameInput,
           onChange: (value) => {

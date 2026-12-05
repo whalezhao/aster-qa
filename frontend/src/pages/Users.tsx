@@ -85,21 +85,6 @@ export default function Users() {
       header={{
         title: t('人员维护'),
         subTitle: t('人员是全局的：一个账号可以同时属于多个测试团队，在测试团队里加人就是从这份名单里挑'),
-        extra: canMaintain
-          ? [
-              <Button
-                key="create"
-                type="primary"
-                icon={<PlusOutlined />}
-                onClick={() => {
-                  setEditing(null);
-                  setOpen(true);
-                }}
-              >
-                {t('新建人员')}
-              </Button>,
-            ]
-          : undefined,
       }}
     >
       {!canMaintain && (
@@ -116,6 +101,20 @@ export default function Users() {
         search={{ value: q, onChange: setQ, placeholder: t('搜用户名 / 姓名 / 邮箱') }}
         onRefresh={refetch}
         refreshing={isFetching}
+        actions={
+          canMaintain ? (
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => {
+                setEditing(null);
+                setOpen(true);
+              }}
+            >
+              {t('新建')}
+            </Button>
+          ) : undefined
+        }
       />
 
       <QaTable<User>

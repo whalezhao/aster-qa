@@ -29,6 +29,7 @@ import {
 import { fmtTokens } from '../lib/format';
 import type { BulkReleaseResult, Feature, FeatureStage } from '../api/types';
 import QaTable from '../components/QaTable';
+import ListToolbar from '../components/ListToolbar';
 import EnvironmentsCard from '../components/EnvironmentsCard';
 import CaseFlowsCard from '../components/CaseFlowsCard';
 
@@ -604,70 +605,76 @@ export default function ProjectDetail() {
       </ProCard>
 
       <ProCard style={{ marginTop: 16 }} title={t('功能列表')}>
-        <Space style={{ marginBottom: 16 }} wrap>
-          <Segmented
-            value={stage}
-            onChange={(v) => {
-              setStage(v as StageFilter);
+        <ListToolbar
+          search={{
+            value: featureName,
+            onChange: (value) => {
+              setFeatureName(value);
               setSelectedIds([]);
-            }}
-            options={[
-              { label: t('全部'), value: 'all' },
-              { label: t('当前迭代'), value: 'in_iteration' },
-              { label: t('正式'), value: 'released' },
-            ]}
-          />
-          <Input.Search
-            allowClear
-            placeholder={t('按功能名称搜索')}
-            style={{ width: 220 }}
-            value={featureName}
-            onChange={(event) => {
-              setFeatureName(event.target.value);
-              setSelectedIds([]);
-            }}
-          />
-          <Select
-            allowClear
-            showSearch
-            optionFilterProp="label"
-            placeholder={t('全部创建人')}
-            style={{ minWidth: 160 }}
-            value={featureCreator}
-            onChange={(value) => {
-              setFeatureCreator(value);
-              setSelectedIds([]);
-            }}
-            options={members.map((member) => ({
-              value: member.user_id,
-              label: member.user.display_name || member.user.username,
-            }))}
-          />
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => {
-              setEditing(null);
-              form.resetFields();
-              setFormOpen(true);
-            }}
-          >
-            {t('新建功能')}
-          </Button>
-          <Button
-            disabled={selectedIds.length === 0}
-            onClick={() => {
-              setCascade(true);
-              setReleaseIds(selectedIds);
-            }}
-          >
-            {t('批量转正式（{n}）', { n: selectedIds.length })}
-          </Button>
-        </Space>
-
-        <QaTable<FeatureNode>
+            },
+            placeholder: t('按功能名称搜索'),
+          }}
           onRefresh={refetch}
           refreshing={isFetching}
+          filters={[
+            <Segmented
+              key="stage"
+              value={stage}
+              onChange={(v) => {
+                setStage(v as StageFilter);
+                setSelectedIds([]);
+              }}
+              options={[
+                { label: t('全部'), value: 'all' },
+                { label: t('当前迭代'), value: 'in_iteration' },
+                { label: t('正式'), value: 'released' },
+              ]}
+            />,
+            <Select
+              key="creator"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder={t('全部创建人')}
+              style={{ minWidth: 160 }}
+              value={featureCreator}
+              onChange={(value) => {
+                setFeatureCreator(value);
+                setSelectedIds([]);
+              }}
+              options={members.map((member) => ({
+                value: member.user_id,
+                label: member.user.display_name || member.user.username,
+              }))}
+            />,
+          ]}
+          actions={[
+            <Button
+              key="bulk-release"
+              disabled={selectedIds.length === 0}
+              onClick={() => {
+                setCascade(true);
+                setReleaseIds(selectedIds);
+              }}
+            >
+              {t('批量转正式（{n}）', { n: selectedIds.length })}
+            </Button>,
+            <Button
+              key="create"
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => {
+                setEditing(null);
+                form.resetFields();
+                setFormOpen(true);
+              }}
+            >
+              {t('新建')}
+            </Button>,
+          ]}
+        />
+
+        <QaTable<FeatureNode>
           rowKey="id"
           loading={isLoading}
           dataSource={visibleTree}
