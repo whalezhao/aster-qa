@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Button, Dropdown, Form, Input, Modal, Space, theme } from 'antd';
@@ -107,6 +107,8 @@ export default function AppShell() {
   const queryClient = useQueryClient();
 
   const { data: teams = [] } = useQuery({ queryKey: ['teams'], queryFn: getTeams });
+  const switcherRef = useRef<HTMLButtonElement>(null);
+  const [menuWidth, setMenuWidth] = useState(0);
   const [activeTeam, setActiveTeam] = useState<string | null>(getActiveTeamId());
   const [pwdOpen, setPwdOpen] = useState(false);
   const [form] = Form.useForm<{ old_password: string; new_password: string }>();
@@ -201,6 +203,9 @@ export default function AppShell() {
             <Dropdown
               trigger={['click']}
               rootClassName="qa-team-menu"
+              // 下拉和触发器同宽（量实际宽度，展开/折叠都不会超出菜单）
+              overlayStyle={{ minWidth: menuWidth || undefined }}
+              onOpenChange={(open) => open && setMenuWidth(switcherRef.current?.offsetWidth ?? 0)}
               menu={{
                 selectedKeys: activeTeam ? [activeTeam] : [],
                 // 选中项刻意不给底色，勾选标记放最右侧（参考版本文档选择器）
@@ -216,7 +221,12 @@ export default function AppShell() {
                 onClick: ({ key }) => onSwitchTeam(key),
               }}
             >
-              <button type="button" className="qa-team-switcher" aria-label={t('切换测试团队')}>
+              <button
+                ref={switcherRef}
+                type="button"
+                className="qa-team-switcher"
+                aria-label={t('切换测试团队')}
+              >
                 {(() => {
                   const current = teams.find((item) => item.id === activeTeam);
                   return (
