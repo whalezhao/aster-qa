@@ -89,15 +89,18 @@ export default function Teams() {
         pagination={PAGE}
         columns={[
           {
+            // 没设图标就显示团队名首字母，所以这列不需要空的兜底
+            title: t('图标'),
+            dataIndex: 'logo',
+            width: 72,
+            align: 'center',
+            render: (_, record) => <TeamMark logo={record.logo} name={record.name} size={26} />,
+          },
+          {
             title: t('名称'),
             dataIndex: 'name',
             sorter: byText<Team>((r) => r.name),
-            render: (_, record) => (
-              <Space>
-                <TeamMark logo={record.logo} name={record.name} size={24} />
-                <Link to={`/teams/${record.id}`}>{record.name}</Link>
-              </Space>
-            ),
+            render: (_, record) => <Link to={`/teams/${record.id}`}>{record.name}</Link>,
           },
           {
             title: t('描述'),

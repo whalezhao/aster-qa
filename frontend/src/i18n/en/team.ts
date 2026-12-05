@@ -1,6 +1,7 @@
 export const team: Record<string, string> = {
   // ---- 通用（测试团队 / 组织） ----
   名称: 'Name',
+  图标: 'Icon',
   描述: 'Description',
   操作: 'Actions',
   编辑: 'Edit',
