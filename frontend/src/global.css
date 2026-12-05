@@ -2776,6 +2776,7 @@ html[data-theme='light'] {
   --qa-surface: #ffffff;
   --qa-surface-muted: #fafafa;
   --qa-border: #e4e4e7;
+  --qa-text-muted: #52525b;
   --qa-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
   --qa-shadow-md: 0 4px 12px 0 rgba(0, 0, 0, 0.07);
 }
@@ -2787,6 +2788,7 @@ html[data-theme='dark'] {
   --qa-surface: #18181b;
   --qa-surface-muted: #1f1f22;
   --qa-border: #3f3f46;
+  --qa-text-muted: #a1a1aa;
   --qa-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
   --qa-shadow-md: 0 4px 12px 0 rgba(0, 0, 0, 0.5);
 }
@@ -2861,6 +2863,50 @@ html[data-theme='dark'] {
   border: 1px solid var(--qa-border);
   border-radius: 10px;
   overflow: hidden;
+}
+
+/* Alert：按 shadcn Alert 的比例重排（px-4 py-3 text-sm，图标 16px，标题 font-medium）。
+   底色/边框改成低饱和的淡淡一层，antd 默认那套整块高饱和色底 + 亮色描边太重。
+   语义色直接写死 hex：这个项目没开 antd 的 CSS 变量，拿不到 colorWarning 之类。 */
+.ant-alert {
+  padding: 12px 16px;
+  border-radius: 10px;
+  align-items: flex-start;
+}
+.ant-alert-warning {
+  background: color-mix(in srgb, #d97706 7%, var(--qa-surface));
+  border-color: color-mix(in srgb, #d97706 24%, var(--qa-surface));
+}
+.ant-alert-success {
+  background: color-mix(in srgb, #16a34a 7%, var(--qa-surface));
+  border-color: color-mix(in srgb, #16a34a 24%, var(--qa-surface));
+}
+.ant-alert-error {
+  background: color-mix(in srgb, #dc2626 7%, var(--qa-surface));
+  border-color: color-mix(in srgb, #dc2626 24%, var(--qa-surface));
+}
+.ant-alert-info {
+  background: color-mix(in srgb, #2563eb 7%, var(--qa-surface));
+  border-color: color-mix(in srgb, #2563eb 24%, var(--qa-surface));
+}
+.ant-alert-with-description {
+  padding: 12px 16px;
+}
+.ant-alert .ant-alert-icon {
+  font-size: 16px;
+  margin-inline-end: 10px;
+  /* antd 给了 line-height: 0，图标会和第一行文字差半个像素 */
+  line-height: 22px;
+}
+/* 选择器必须带上 -with-description：antd 那条是两级类，单级压不过 */
+.ant-alert-with-description .ant-alert-message {
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 2px;
+}
+.ant-alert-with-description .ant-alert-description,
+.ant-alert-description {
+  color: var(--qa-text-muted);
 }
 
 /* 输入聚焦环：shadcn 那种细环 */

@@ -587,7 +587,7 @@ export default function ProjectDetail() {
       header={{
         title: t('系统配置'),
         subTitle: project?.name,
-        extra: <Link to={`/teams/${project?.team_id ?? ''}`}>{t('返回测试团队')}</Link>,
+        // 有左侧栏和面包屑，返回链接是冗余的（用户明确要去掉）
       }}
       // 系统基本信息放页头，不再单独占一张卡片
       content={
@@ -704,6 +704,9 @@ export default function ProjectDetail() {
           loading={isLoading}
           dataSource={visibleTree}
           pagination={false}
+          // 固定列加起来就超过容器宽度了，不给 scroll 的话「名称」「迭代」
+          // 这两个没写宽度的列会被压到只剩几十像素（标题都显示不全）
+          scroll={{ x: 1250 }}
           expandable={{
             expandedRowKeys: expandedKeys,
             onExpandedRowsChange: (keys) => setExpandedKeys(keys as string[]),
