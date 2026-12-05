@@ -150,7 +150,7 @@ export default function Projects() {
             render: (_, r) => (
               <Space>
                 <Link to={`/projects/${r.id}`}>
-                  <Button size="small">{t('进入')}</Button>
+                  <Button size="small">{t('配置')}</Button>
                 </Link>
               </Space>
             ),

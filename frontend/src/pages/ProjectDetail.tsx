@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, AutoComplete, Button, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Space, Switch, Tag, Tooltip, TreeSelect, Typography } from 'antd';
-import { ProCard, ProDescriptions } from '@ant-design/pro-components';
+import { PageContainer, ProCard, ProDescriptions } from '@ant-design/pro-components';
 import { PlusOutlined } from '@ant-design/icons';
 import {
   bulkReleaseFeatures,
@@ -581,9 +581,16 @@ export default function ProjectDetail() {
   const iterationName = (id: string | null) => iterations.find((i) => i.id === id)?.name;
 
   return (
-    <div style={{ padding: 24 }}>
-      <ProCard title={project ? project.name : t('系统')} extra={<Link to={`/teams/${project?.team_id ?? ''}`}>{t('返回测试团队')}</Link>}>
-        {project && (
+    <PageContainer
+      ghost
+      header={{
+        title: t('系统配置'),
+        subTitle: project?.name,
+        extra: <Link to={`/teams/${project?.team_id ?? ''}`}>{t('返回测试团队')}</Link>,
+      }}
+      // 系统基本信息放页头，不再单独占一张卡片
+      content={
+        project ? (
           <ProDescriptions column={2} size="small">
             <ProDescriptions.Item label={t('编码')}>{project.code || '-'}</ProDescriptions.Item>
             <ProDescriptions.Item label="Base URL">{project.base_url || '-'}</ProDescriptions.Item>
@@ -591,9 +598,9 @@ export default function ProjectDetail() {
               {project.description || '-'}
             </ProDescriptions.Item>
           </ProDescriptions>
-        )}
-      </ProCard>
-
+        ) : undefined
+      }
+    >
       <ModelConfigCard projectId={pid} />
 
       <ProCard style={{ marginTop: 16 }} title={t('环境与变量')}>
@@ -874,6 +881,6 @@ export default function ProjectDetail() {
           </Space>
         </Space>
       </Modal>
-    </div>
+    </PageContainer>
   );
 }
