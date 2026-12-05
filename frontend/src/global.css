@@ -3403,3 +3403,69 @@ html[data-theme='dark'] .qa-login-card {
   height: 27px;
   align-items: center;
 }
+
+/* ---------------------------------------------------------------- 工作台 */
+
+/* 指标卡：shadcn Card 的版式 —— 灰字小标题 / 大号数字 / 说明，左对齐 */
+.qa-stat-card .ant-pro-card-body {
+  padding: 20px 24px;
+}
+.qa-stat-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--qa-text-muted);
+}
+.qa-stat-value {
+  margin-top: 8px;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 36px;
+  letter-spacing: -0.02em;
+}
+.qa-stat-hint {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--qa-text-muted);
+}
+
+/* 最近执行：行与行之间用细分隔线，不再是漂浮的一段段 */
+.qa-dash-list {
+  display: flex;
+  flex-direction: column;
+}
+.qa-dash-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  color: inherit;
+  border-bottom: 1px solid var(--qa-border);
+}
+.qa-dash-list > .qa-dash-row:last-child {
+  border-bottom: none;
+}
+.qa-dash-row:hover {
+  background: var(--qa-surface-muted);
+}
+.qa-dash-row:hover .ant-typography {
+  color: inherit;
+}
+
+/* 卡片内的空状态提示：统一留白，不再是一行贴着卡边的灰字 */
+.qa-empty-hint {
+  padding: 20px 0;
+  font-size: 13px;
+  color: var(--qa-text-muted);
+}
+
+/* 顶层卡片补上 shadcn Card 的 1px 描边。
+   原先底色偏蓝（#f4f6fb），白卡靠色差就能分开；底色改成中性色后必须靠描边。
+   只加最外层：统计页有一堆嵌套卡片，全都描边会变成一圈套一圈。 */
+.ant-pro-card:not(.ant-pro-card .ant-pro-card) {
+  border: 1px solid var(--qa-border);
+}

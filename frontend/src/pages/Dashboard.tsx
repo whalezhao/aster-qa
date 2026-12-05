@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Col, Progress, Row, Space, Statistic, Tag, Typography, theme } from 'antd';
+import type { ReactNode } from 'react';
+import { Alert, Col, Progress, Row, Space, Tag, Typography, theme } from 'antd';
 import { ProCard } from '@ant-design/pro-components';
 import {
   BarChartOutlined,
@@ -19,6 +20,40 @@ import AiMascot from '../components/AiMascot';
 import { t } from '../i18n';
 import { BATCH_STATUS_COLORS, batchStatusLabel, fmtDateTime, fmtPercent } from '../lib/format';
 import { useActiveTeam } from '../team/TeamContext';
+
+/**
+ * 指标卡：shadcn Card 的排法 —— 灰字小标题在上，大号数字在中，说明在下。
+ * antd 的 Statistic 自带 24px 数字和右对齐的 prefix 图标，这里换成左对齐的统一版式。
+ */
+function StatCard({
+  label,
+  value,
+  hint,
+  icon,
+  valueColor,
+  children,
+}: {
+  label: ReactNode;
+  value: ReactNode;
+  hint?: ReactNode;
+  icon?: ReactNode;
+  valueColor?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <ProCard className="qa-stat-card">
+      <div className="qa-stat-label">
+        {icon}
+        {label}
+      </div>
+      <div className="qa-stat-value" style={{ color: valueColor }}>
+        {value}
+      </div>
+      {hint && <div className="qa-stat-hint">{hint}</div>}
+      {children}
+    </ProCard>
+  );
+}
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -45,16 +80,11 @@ export default function Dashboard() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20, padding: 24, maxWidth: 1440, margin: '0 auto', width: '100%' }}>
-      {/* 欢迎区：AI 形象 + 快捷入口 —— Ant Design X 的 Welcome/Prompts */}
-      <ProCard
-        className="qa-ai-card"
-        bodyStyle={{ padding: '32px 36px' }}
-        style={{
-          background: `linear-gradient(135deg, ${token.colorPrimaryBg} 0%, ${token.colorBgContainer} 55%)`,
-        }}
-      >
-        <div style={{ display: 'flex', gap: 36, alignItems: 'center', flexWrap: 'wrap' }}>
-          <AiMascot size={104} state={running > 0 ? 'thinking' : 'happy'} />
+      {/* 欢迎区：AI 形象 + 快捷入口 —— Ant Design X 的 Welcome/Prompts
+          不再用渐变 + 流光描边（那是上个版本的设计），改成普通卡片，和下面几张一致 */}
+      <ProCard bodyStyle={{ padding: '28px 32px' }}>
+        <div style={{ display: 'flex', gap: 32, alignItems: 'center', flexWrap: 'wrap' }}>
+          <AiMascot size={96} state={running > 0 ? 'thinking' : 'happy'} />
           <div style={{ flex: 1, minWidth: 300 }}>
             <Welcome
               variant="borderless"
@@ -113,49 +143,50 @@ export default function Dashboard() {
       {/* 指标卡片 */}
       <Row gutter={[20, 20]}>
         <Col xs={24} sm={12} lg={6}>
-          <ProCard>
-            <Statistic
-              title={t('用例通过率')}
-              value={fmtPercent(passRate)}
-              valueStyle={insufficient ? { color: token.colorTextTertiary } : { color: passRate && passRate > 0.9 ? '#22B07D' : undefined }}
-              prefix={<ExperimentOutlined />}
-            />
-            <Typography.Text type={insufficient ? 'warning' : 'secondary'}>
-              {t('置信下界')} {fmtPercent(overview?.pass_rate_lower_bound ?? null)} · {t('样本')}{' '}
-              {overview?.sample_size ?? 0}
-            </Typography.Text>
-          </ProCard>
+          <StatCard
+            label={t('用例通过率')}
+            icon={<ExperimentOutlined />}
+            value={fmtPercent(passRate)}
+            valueColor={
+              insufficient ? token.colorTextTertiary : passRate && passRate > 0.9 ? '#22B07D' : undefined
+            }
+            hint={
+              <>
+                {t('置信下界')} {fmtPercent(overview?.pass_rate_lower_bound ?? null)} · {t('样本')}{' '}
+                {overview?.sample_size ?? 0}
+              </>
+            }
+          />
         </Col>
         <Col xs={24} sm={12} lg={6}>
-          <ProCard>
-            <Statistic title={t('执行次数')} value={overview?.runs ?? 0} prefix={<PlayCircleOutlined />} />
-            <Typography.Text type="secondary">
-              {t('覆盖 {n} 个用例', { n: overview?.sample_size ?? 0 })}
-            </Typography.Text>
-          </ProCard>
+          <StatCard
+            label={t('执行次数')}
+            icon={<PlayCircleOutlined />}
+            value={overview?.runs ?? 0}
+            hint={t('覆盖 {n} 个用例', { n: overview?.sample_size ?? 0 })}
+          />
         </Col>
         <Col xs={24} sm={12} lg={6}>
-          <ProCard>
-            <Statistic title={t('进行中的任务')} value={running} prefix={<ThunderboltOutlined />} />
-            <Typography.Text type="secondary">
-              {t('共 {n} 个任务', { n: tasks.length })}
-            </Typography.Text>
-          </ProCard>
+          <StatCard
+            label={t('进行中的任务')}
+            icon={<ThunderboltOutlined />}
+            value={running}
+            hint={t('共 {n} 个任务', { n: tasks.length })}
+          />
         </Col>
         <Col xs={24} sm={12} lg={6}>
-          <ProCard>
-            <Statistic
-              title={t('最近 5 次执行通过率')}
-              value={
-                recent?.items.length
-                  ? fmtPercent(
-                      recent.items.reduce((sum, b) => sum + b.passed, 0) /
-                        Math.max(1, recent.items.reduce((sum, b) => sum + b.total, 0)),
-                    )
-                  : '-'
-              }
-              prefix={<BarChartOutlined />}
-            />
+          <StatCard
+            label={t('最近 5 次执行通过率')}
+            icon={<BarChartOutlined />}
+            value={
+              recent?.items.length
+                ? fmtPercent(
+                    recent.items.reduce((sum, b) => sum + b.passed, 0) /
+                      Math.max(1, recent.items.reduce((sum, b) => sum + b.total, 0)),
+                  )
+                : '-'
+            }
+          >
             <Progress
               percent={
                 recent?.items.length
@@ -168,9 +199,9 @@ export default function Dashboard() {
               }
               size="small"
               showInfo={false}
-              style={{ marginTop: 6 }}
+              style={{ marginTop: 10, marginBottom: 0 }}
             />
-          </ProCard>
+          </StatCard>
         </Col>
       </Row>
 
@@ -190,17 +221,17 @@ export default function Dashboard() {
           <ProCard
             title={t('最近执行')}
             extra={<Link to="/executions">{t('全部')}</Link>}
-            bodyStyle={{ paddingTop: 8, paddingBottom: 8 }}
+            bodyStyle={{ paddingTop: 4, paddingBottom: 4 }}
           >
             {(recent?.items ?? []).length === 0 ? (
-              <Typography.Text type="secondary">{t('这个测试团队还没有执行记录。')}</Typography.Text>
+              <div className="qa-empty-hint">{t('这个测试团队还没有执行记录。')}</div>
             ) : (
-              <Space direction="vertical" style={{ width: '100%' }} size={4}>
+              <div className="qa-dash-list">
                 {(recent?.items ?? []).map((batch) => (
                   <Link
                     key={batch.id}
+                    className="qa-dash-row"
                     to={`/executions/${batch.id}`}
-                    style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0' }}
                   >
                     <Space>
                       <Tag color={BATCH_STATUS_COLORS[batch.status] ?? 'default'}>
@@ -218,7 +249,7 @@ export default function Dashboard() {
                     </Space>
                   </Link>
                 ))}
-              </Space>
+              </div>
             )}
           </ProCard>
         </Col>
