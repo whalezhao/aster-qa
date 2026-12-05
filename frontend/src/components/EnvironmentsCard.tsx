@@ -360,9 +360,6 @@ export default function EnvironmentsCard({ projectId }: { projectId: string }) {
           </Button>
         }
       />
-      <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 12 }}>
-        {t('任务按环境绑定；跨系统任务要求每个系统都有对应的环境。')}
-      </Typography.Paragraph>
       <Table
         size="small"
         rowKey="id"

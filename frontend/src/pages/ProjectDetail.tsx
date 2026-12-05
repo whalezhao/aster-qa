@@ -109,8 +109,9 @@ function ModelConfigCard({ projectId }: { projectId: string }) {
   const queryClient = useQueryClient();
   const [form] = Form.useForm();
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
-  // 默认折叠，状态标签仍留在标题上；展开后再回填表单（折叠时 Form 可能没挂载）
-  const [collapsed, setCollapsed] = useState(true);
+  // 默认展开。ProCard 只在非受控模式下渲染折叠图标，所以折叠态交给它自己管
+  // （传 defaultCollapsed 而不是 collapsed），这里留一份镜像给下面的回填 effect 用。
+  const [collapsed, setCollapsed] = useState(false);
 
   const reasoningOptions = [
     { value: 'inherit', label: t('跟随全局') },
@@ -220,7 +221,7 @@ function ModelConfigCard({ projectId }: { projectId: string }) {
       style={{ marginTop: 16 }}
       loading={isLoading}
       collapsible
-      collapsed={collapsed}
+      defaultCollapsed={false}
       onCollapse={setCollapsed}
       title={
         <Space>
@@ -603,15 +604,32 @@ export default function ProjectDetail() {
     >
       <ModelConfigCard projectId={pid} />
 
-      <ProCard style={{ marginTop: 16 }} title={t('环境与变量')}>
+      <ProCard
+        style={{ marginTop: 16 }}
+        collapsible
+        defaultCollapsed={false}
+        title={t('环境与变量')}
+        subTitle={t('任务按环境绑定；跨系统任务要求每个系统都有对应的环境。')}
+      >
         <EnvironmentsCard projectId={pid} />
       </ProCard>
 
-      <ProCard style={{ marginTop: 16 }} title={t('用例编排')}>
+      <ProCard
+        style={{ marginTop: 16 }}
+        collapsible
+        defaultCollapsed={false}
+        title={t('用例编排')}
+        subTitle={t('编排是可复用的模板：可以跨功能选用例并设置依赖，再套用到任务或直接运行。')}
+      >
         <CaseFlowsCard projectId={pid} />
       </ProCard>
 
-      <ProCard style={{ marginTop: 16 }} title={t('功能列表')}>
+      <ProCard
+        style={{ marginTop: 16 }}
+        collapsible
+        defaultCollapsed={false}
+        title={t('功能列表')}
+      >
         <ListToolbar
           search={{
             value: featureName,

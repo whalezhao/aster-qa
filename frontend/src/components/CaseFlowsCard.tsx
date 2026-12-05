@@ -70,9 +70,6 @@ export default function CaseFlowsCard({ projectId }: { projectId: string }) {
           </Button>
         }
       />
-      <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 12 }}>
-        {t('编排是可复用的模板：可以跨功能选用例并设置依赖，再套用到任务或直接运行。')}
-      </Typography.Paragraph>
       <Table<CaseFlowSummary>
         size="small"
         rowKey="id"
