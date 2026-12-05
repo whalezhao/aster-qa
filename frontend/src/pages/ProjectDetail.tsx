@@ -580,7 +580,7 @@ export default function ProjectDetail() {
   const iterationName = (id: string | null) => iterations.find((i) => i.id === id)?.name;
 
   return (
-    <div style={{ padding: 20 }}>
+    <div style={{ padding: 24 }}>
       <ProCard title={project ? project.name : t('系统')} extra={<Link to={`/teams/${project?.team_id ?? ''}`}>{t('返回测试团队')}</Link>}>
         {project && (
           <ProDescriptions column={2} size="small">

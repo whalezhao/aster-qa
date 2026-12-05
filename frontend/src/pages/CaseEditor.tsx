@@ -107,7 +107,7 @@ export default function CaseEditor() {
   }
 
   return (
-    <div style={{ padding: 20 }}>
+    <div style={{ padding: 24 }}>
       {/* 放在 Card 外面：Card 的 loading 态会卸载子节点，放里面提示会闪 */}
       <ModelConfigNotice projectId={testCase?.project_id} action={t('执行用例')} />
       <EnvVariableHint projectId={testCase?.project_id} style={{ marginBottom: 12 }} />

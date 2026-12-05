@@ -113,7 +113,7 @@ export default function RunDetail() {
 
   return (
     <ProCard
-      style={{ margin: 20 }}
+      style={{ margin: 24 }}
       title={
         <Space>
           <span>{t('执行详情')}</span>

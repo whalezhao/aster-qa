@@ -13,6 +13,7 @@ import type {
   Role,
   TeamMember } from '../../api/types';
 import QaTable from '../../components/QaTable';
+import ListToolbar from '../../components/ListToolbar';
 import { roleOptions } from './shared';
 
 export default function MembersTab({ tid }: { tid: string }) {
@@ -69,20 +70,23 @@ export default function MembersTab({ tid }: { tid: string }) {
 
   return (
     <div>
-      <Button
-        type="primary"
-        icon={<PlusOutlined />}
-        onClick={() => {
-          form.resetFields();
-          setOpen(true);
-        }}
-        style={{ marginBottom: 16 }}
-      >
-        {t('添加成员')}
-      </Button>
-      <QaTable<TeamMember>
+      <ListToolbar
         onRefresh={refetch}
         refreshing={isFetching}
+        actions={
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => {
+              form.resetFields();
+              setOpen(true);
+            }}
+          >
+            {t('添加成员')}
+          </Button>
+        }
+      />
+      <QaTable<TeamMember>
         rowKey="user_id"
         loading={isLoading}
         dataSource={members}

@@ -10,6 +10,7 @@ import { t } from '../../i18n';
 import type {
   Tag as TagType } from '../../api/types';
 import QaTable from '../../components/QaTable';
+import ListToolbar from '../../components/ListToolbar';
 import { colorPresets } from './shared';
 
 export default function TagsTab({ tid }: { tid: string }) {
@@ -51,21 +52,24 @@ export default function TagsTab({ tid }: { tid: string }) {
 
   return (
     <div>
-      <Button
-        type="primary"
-        icon={<PlusOutlined />}
-        style={{ marginBottom: 16 }}
-        onClick={() => {
-          setEditing(null);
-          form.resetFields();
-          setOpen(true);
-        }}
-      >
-        {t('新建标签')}
-      </Button>
-      <QaTable<TagType>
+      <ListToolbar
         onRefresh={refetch}
         refreshing={isFetching}
+        actions={
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => {
+              setEditing(null);
+              form.resetFields();
+              setOpen(true);
+            }}
+          >
+            {t('新建标签')}
+          </Button>
+        }
+      />
+      <QaTable<TagType>
         rowKey="id"
         loading={isLoading}
         dataSource={tags}

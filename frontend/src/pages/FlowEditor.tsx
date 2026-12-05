@@ -227,7 +227,7 @@ export default function FlowEditor() {
     t(SOURCE_LABELS[version.change_source] ?? version.change_source);
 
   return (
-    <div style={{ padding: 20 }}>
+    <div style={{ padding: 24 }}>
       <Space style={{ marginBottom: 12 }}>
         <Link to={`/projects/${pid}`}>
           <ArrowLeftOutlined /> {t('返回系统')}

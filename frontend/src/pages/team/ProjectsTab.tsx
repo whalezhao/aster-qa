@@ -10,6 +10,7 @@ import { t } from '../../i18n';
 import type {
   Project } from '../../api/types';
 import QaTable from '../../components/QaTable';
+import ListToolbar from '../../components/ListToolbar';
 
 export default function ProjectsTab({ tid }: { tid: string }) {
   const { message } = App.useApp();
@@ -47,21 +48,24 @@ export default function ProjectsTab({ tid }: { tid: string }) {
 
   return (
     <div>
-      <Button
-        type="primary"
-        icon={<PlusOutlined />}
-        style={{ marginBottom: 16 }}
-        onClick={() => {
-          setEditing(null);
-          form.resetFields();
-          setOpen(true);
-        }}
-      >
-        {t('新建系统')}
-      </Button>
-      <QaTable<Project>
+      <ListToolbar
         onRefresh={refetch}
         refreshing={isFetching}
+        actions={
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => {
+              setEditing(null);
+              form.resetFields();
+              setOpen(true);
+            }}
+          >
+            {t('新建系统')}
+          </Button>
+        }
+      />
+      <QaTable<Project>
         rowKey="id"
         loading={isLoading}
         dataSource={projects}
