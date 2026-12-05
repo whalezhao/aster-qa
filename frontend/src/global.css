@@ -3183,3 +3183,7 @@ html[data-theme='dark'] .qa-login-card {
   justify-content: center;
   padding-inline: 0;
 }
+/* 折叠时用户区只留头像 */
+.ant-pro-sider-collapsed .qa-sider-user-name {
+  display: none;
+}

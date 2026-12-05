@@ -271,7 +271,10 @@ export default function AppShell() {
                   name={user?.display_name || user?.username}
                   size={30}
                 />
-                <span style={{ color: token.colorText }}>{user?.display_name || user?.username}</span>
+                {/* 折叠时由 CSS 隐藏，只留头像 */}
+                <span className="qa-sider-user-name" style={{ color: token.colorText }}>
+                  {user?.display_name || user?.username}
+                </span>
               </Space>
             </Dropdown>
           ),

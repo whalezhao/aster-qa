@@ -55,11 +55,30 @@ export default function TeamMark({
 }) {
   const { token } = theme.useToken();
   const icon = teamIcon(logo);
-  const box = { width: size, height: size, flex: 'none', display: 'grid', placeItems: 'center' } as const;
+  // inline-grid：侧栏里当 flex item 用（flex: none），表格里能跟着 td 的 text-align 居中
+  const box = {
+    width: size,
+    height: size,
+    flex: 'none',
+    display: 'inline-grid',
+    placeItems: 'center',
+    verticalAlign: 'middle',
+  } as const;
 
   if (!icon) {
+    // 没选图标时给个和图标同尺寸的近黑圆角块，列表里不会是一片空白
     return (
-      <span style={{ ...box, fontSize: Math.round(size * 0.62), fontWeight: 600, lineHeight: 0, color: token.colorText }}>
+      <span
+        style={{
+          ...box,
+          borderRadius: Math.round(size * 0.25),
+          background: token.colorPrimary,
+          color: token.colorTextLightSolid,
+          fontSize: Math.round(size * 0.55),
+          fontWeight: 600,
+          lineHeight: 0,
+        }}
+      >
         {(name || '?').slice(0, 1).toUpperCase()}
       </span>
     );
