@@ -14,7 +14,7 @@ import {
 } from 'antd';
 import { PageContainer } from '@ant-design/pro-components';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FolderOpenOutlined, PlusOutlined } from '@ant-design/icons';
+import { PlusOutlined } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
 import {
   createFeature,
@@ -77,6 +77,9 @@ export default function Features() {
   }, [projects, systemId]);
   const activeSystemId = systemId ?? projects[0]?.id;
   const activeSystem = projects.find((project) => project.id === activeSystemId);
+  // 列表只取当前系统的功能，但仍按行上的 project_id 查名字：换系统/换团队时不会串
+  const systemName = (projectId: string) =>
+    projects.find((project) => project.id === projectId)?.name ?? '-';
 
   const { data: features = [], isLoading, refetch, isFetching } = useQuery({
     queryKey: ['features', activeSystemId],
@@ -179,22 +182,16 @@ export default function Features() {
         }}
         onRefresh={refetch}
         refreshing={isFetching}
-        actions={[
-          <Link key="detail" to={`/projects/${activeSystemId ?? ''}`}>
-            <Button icon={<FolderOpenOutlined />} disabled={!activeSystemId}>
-              {t('系统详情')}
-            </Button>
-          </Link>,
+        actions={
           <Button
-            key="create"
             type="primary"
             icon={<PlusOutlined />}
             disabled={!activeSystemId}
             onClick={openCreate}
           >
             {t('新建')}
-          </Button>,
-        ]}
+          </Button>
+        }
         filters={[
           <Select
             key="system"
@@ -224,6 +221,16 @@ export default function Features() {
             dataIndex: 'name',
             sorter: byText<FeatureNode>((row) => row.name),
             render: (_, row) => <Link to={`/features/${row.id}`}>{row.name}</Link>,
+          },
+          {
+            title: t('所属系统'),
+            dataIndex: 'project_id',
+            width: 160,
+            render: (_, row) => (
+              <Link to={`/projects/${row.project_id}`}>
+                {systemName(row.project_id)}
+              </Link>
+            ),
           },
           {
             title: t('阶段'),

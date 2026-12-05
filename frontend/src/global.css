@@ -3291,10 +3291,21 @@ html[data-theme='dark'] .qa-login-card {
 }
 
 /* 分页原来紧贴卡片右下角（卡片 body 无内边距），补上边距；
-   右侧 8px 和表头最后一列的 padding-inline-end 对齐 */
+   右侧和表头最后一列的 padding-inline-end 对齐 */
 .ant-pro-table .ant-table-wrapper .ant-table-pagination.ant-pagination {
   margin-block: 16px;
-  margin-inline: 0 8px;
+  margin-inline: 0 16px;
+}
+
+/* 首列/末列留出和工具栏（24px）一致的内边距：
+   小尺寸表格每格只有 8px，表格又被卡片包住，首列标题会贴着边框 */
+.ant-pro-table .ant-table-wrapper .ant-table-thead > tr > th:first-child,
+.ant-pro-table .ant-table-wrapper .ant-table-tbody > tr > td:first-child {
+  padding-inline-start: 16px;
+}
+.ant-pro-table .ant-table-wrapper .ant-table-thead > tr > th:last-child,
+.ant-pro-table .ant-table-wrapper .ant-table-tbody > tr > td:last-child {
+  padding-inline-end: 16px;
 }
 /* 「10 条/页」下拉和页码对齐：页码是 27px，antd 的 select 默认按 32px 渲染，
    在 mini 分页里高出一截，这里收到同高 */
