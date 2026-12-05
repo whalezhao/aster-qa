@@ -262,6 +262,8 @@ export const team: Record<string, string> = {
   选择系统: 'Select a system',
   全部迭代: 'All iterations',
   刷新: 'Refresh',
+  过滤: 'Filter',
+  重置: 'Reset',
   总览: 'Overview',
   回归进度: 'Regression progress',
   需求覆盖: 'Requirement coverage',

@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Alert, App, Button, Input, Popconfirm, Space, Tag, Typography } from 'antd';
+import { Alert, App, Button, Popconfirm, Space, Tag, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import QaTable from '../components/QaTable';
+import ListToolbar from '../components/ListToolbar';
 import { PageContainer } from '@ant-design/pro-components';
 import { deleteUser, getUsers, updateUser } from '../api/users';
 import { apiError } from '../api/client';
@@ -84,30 +85,21 @@ export default function Users() {
       header={{
         title: t('人员维护'),
         subTitle: t('人员是全局的：一个账号可以同时属于多个测试团队，在测试团队里加人就是从这份名单里挑'),
-        extra: [
-          <Input.Search
-            key="search"
-            allowClear
-            placeholder={t('搜用户名 / 姓名 / 邮箱')}
-            style={{ width: 240 }}
-            onChange={(e) => setQ(e.target.value)}
-          />,
-          ...(canMaintain
-            ? [
-                <Button
-                  key="create"
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={() => {
-                    setEditing(null);
-                    setOpen(true);
-                  }}
-                >
-                  {t('新建人员')}
-                </Button>,
-              ]
-            : []),
-        ],
+        extra: canMaintain
+          ? [
+              <Button
+                key="create"
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={() => {
+                  setEditing(null);
+                  setOpen(true);
+                }}
+              >
+                {t('新建人员')}
+              </Button>,
+            ]
+          : undefined,
       }}
     >
       {!canMaintain && (
@@ -120,9 +112,13 @@ export default function Users() {
         />
       )}
 
-      <QaTable<User>
+      <ListToolbar
+        search={{ value: q, onChange: setQ, placeholder: t('搜用户名 / 姓名 / 邮箱') }}
         onRefresh={refetch}
         refreshing={isFetching}
+      />
+
+      <QaTable<User>
         rowKey="id"
         loading={isLoading}
         dataSource={filtered}

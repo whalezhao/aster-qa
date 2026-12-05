@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Space, Switch, Tag, Tooltip, Typography } from 'antd';
 import QaTable from '../components/QaTable';
+import ListToolbar from '../components/ListToolbar';
 import { PageContainer } from '@ant-design/pro-components';
 import { PlusOutlined, SafetyCertificateOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import {
@@ -504,70 +505,90 @@ export default function Tasks() {
         ],
       }}
     >
-      <Space wrap style={{ marginBottom: 16 }}>
-        <Select
-          allowClear
-          placeholder={t('全部系统')}
-          style={{ minWidth: 180 }}
-          value={projectId}
-          onChange={(value) => updateParams({ project_id: value })}
-          options={projects.map((p) => ({ value: p.id, label: p.name }))}
-        />
-        <Segmented
-          value={stage}
-          onChange={(value) =>
-            updateParams({ stage: value === 'all' ? undefined : (value as string) })
-          }
-          options={[
-            { value: 'all', label: t('全部分期') },
-            { value: 'in_iteration', label: t('当前迭代') },
-            { value: 'released', label: t('正式') },
-          ]}
-        />
-        <Select
-          allowClear
-          placeholder={t('全部状态')}
-          style={{ minWidth: 140 }}
-          value={status}
-          onChange={(value) => updateParams({ status: value })}
-          options={statusOptions}
-        />
-        <Select
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          placeholder={t('全部创建人')}
-          style={{ minWidth: 160 }}
-          value={createdBy}
-          onChange={(value) => updateParams({ created_by: value })}
-          options={members.map((member) => ({
-            value: member.user_id,
-            label: member.user.display_name || member.user.username,
-          }))}
-        />
-        {me?.id && (
-          <Button
-            type={createdBy === me.id ? 'primary' : 'default'}
-            onClick={() =>
-              updateParams({ created_by: createdBy === me.id ? undefined : me.id })
-            }
-          >
-            {t('我的任务')}
-          </Button>
-        )}
-        <Input.Search
-          allowClear
-          placeholder={t('按任务名搜索')}
-          style={{ width: 220 }}
-          value={nameInput}
-          onChange={(event) => setNameInput(event.target.value)}
-          onSearch={(value) => updateParams({ name: value.trim() || undefined })}
-        />
-      </Space>
-
-      <QaTable<Task>
+      <ListToolbar
+        search={{
+          value: nameInput,
+          onChange: (value) => {
+            setNameInput(value);
+            updateParams({ name: value.trim() || undefined });
+          },
+          placeholder: t('按任务名搜索'),
+        }}
+        activeCount={[projectId, stage !== 'all', status, createdBy].filter(Boolean).length}
+        onReset={() => {
+          setNameInput('');
+          updateParams({
+            project_id: undefined,
+            stage: undefined,
+            status: undefined,
+            created_by: undefined,
+            name: undefined,
+          });
+        }}
         onRefresh={refetch}
         refreshing={isFetching}
+        filters={[
+          <Select
+            key="project"
+            allowClear
+            placeholder={t('全部系统')}
+            style={{ minWidth: 180 }}
+            value={projectId}
+            onChange={(value) => updateParams({ project_id: value })}
+            options={projects.map((p) => ({ value: p.id, label: p.name }))}
+          />,
+          <Segmented
+            key="stage"
+            value={stage}
+            onChange={(value) =>
+              updateParams({ stage: value === 'all' ? undefined : (value as string) })
+            }
+            options={[
+              { value: 'all', label: t('全部分期') },
+              { value: 'in_iteration', label: t('当前迭代') },
+              { value: 'released', label: t('正式') },
+            ]}
+          />,
+          <Select
+            key="status"
+            allowClear
+            placeholder={t('全部状态')}
+            style={{ minWidth: 140 }}
+            value={status}
+            onChange={(value) => updateParams({ status: value })}
+            options={statusOptions}
+          />,
+          <Select
+            key="created_by"
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            placeholder={t('全部创建人')}
+            style={{ minWidth: 160 }}
+            value={createdBy}
+            onChange={(value) => updateParams({ created_by: value })}
+            options={members.map((member) => ({
+              value: member.user_id,
+              label: member.user.display_name || member.user.username,
+            }))}
+          />,
+          ...(me?.id
+            ? [
+                <Button
+                  key="mine"
+                  type={createdBy === me.id ? 'primary' : 'default'}
+                  onClick={() =>
+                    updateParams({ created_by: createdBy === me.id ? undefined : me.id })
+                  }
+                >
+                  {t('我的任务')}
+                </Button>,
+              ]
+            : []),
+        ]}
+      />
+
+      <QaTable<Task>
         rowKey="id"
         loading={isLoading}
         dataSource={tasks}

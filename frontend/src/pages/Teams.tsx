@@ -10,6 +10,7 @@ import { PAGE, byText } from '../lib/table';
 import { t } from '../i18n';
 import type { Team } from '../api/types';
 import QaTable from '../components/QaTable';
+import ListToolbar from '../components/ListToolbar';
 import TeamMark, { TEAM_ICONS } from '../components/TeamMark';
 
 const iconButtonStyle = {
@@ -73,16 +74,19 @@ export default function Teams() {
       header={{
         title: t('测试团队'),
         subTitle: t('删除测试团队需要拥有者（owner）权限'),
-        extra: [
-          <Button key="create" type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-            {t('新建测试团队')}
-          </Button>,
-        ],
       }}
     >
-      <QaTable<Team>
+      <ListToolbar
         onRefresh={refetch}
         refreshing={isFetching}
+        actions={
+          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+            {t('新建测试团队')}
+          </Button>
+        }
+      />
+
+      <QaTable<Team>
         rowKey="id"
         loading={isLoading}
         dataSource={teams}

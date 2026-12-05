@@ -7,6 +7,7 @@ import { createProject, getProjects, type ProjectInput } from '../api/projects';
 import { apiError } from '../api/client';
 import { useActiveTeam } from '../team/TeamContext';
 import QaTable from '../components/QaTable';
+import ListToolbar from '../components/ListToolbar';
 import { t } from '../i18n';
 import { PAGE, byNumber, byText } from '../lib/table';
 import type { Project } from '../api/types';
@@ -42,7 +43,12 @@ export default function Projects() {
       header={{
         title: t('系统'),
         subTitle: t('功能、用例和模型配置都在系统里；顶栏可以切换测试团队'),
-        extra: [
+      }}
+    >
+      <ListToolbar
+        onRefresh={refetch}
+        refreshing={isFetching}
+        actions={
           <ModalForm<ProjectInput>
             key="create"
             title={t('新建系统')}
@@ -69,13 +75,11 @@ export default function Projects() {
               placeholder={t('用例里的 ${BASE_URL} 会替换成它')}
             />
             <ProFormTextArea name="description" label={t('描述')} fieldProps={{ rows: 2 }} />
-          </ModalForm>,
-        ],
-      }}
-    >
+          </ModalForm>
+        }
+      />
+
       <QaTable<Project>
-        onRefresh={refetch}
-        refreshing={isFetching}
         rowKey="id"
         loading={isLoading}
         dataSource={projects}

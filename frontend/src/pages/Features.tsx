@@ -26,6 +26,7 @@ import { getProjects } from '../api/projects';
 import { apiError } from '../api/client';
 import { useActiveTeam } from '../team/TeamContext';
 import QaTable from '../components/QaTable';
+import ListToolbar from '../components/ListToolbar';
 import {
   buildFeatureTree,
   descendantIds,
@@ -181,33 +182,36 @@ export default function Features() {
         ],
       }}
     >
-      <Space size={8} wrap style={{ marginBottom: 12 }}>
-        <Link to={`/projects/${activeSystemId ?? ''}`}>
-          <Button icon={<FolderOpenOutlined />} disabled={!activeSystemId}>
-            {t('系统详情')}
-          </Button>
-        </Link>
-        <Select
-          style={{ width: 220 }}
-          placeholder={t('选择系统')}
-          value={activeSystemId}
-          onChange={setSystemId}
-          options={projects.map((project) => ({
-            value: project.id,
-            label: project.name,
-          }))}
-        />
-        <Input.Search
-          allowClear
-          style={{ width: 260 }}
-          placeholder={t('搜索功能名或需求编号')}
-          value={keyword}
-          onChange={(event) => setKeyword(event.target.value)}
-        />
-      </Space>
-      <QaTable<FeatureNode>
+      <ListToolbar
+        search={{
+          value: keyword,
+          onChange: setKeyword,
+          placeholder: t('搜索功能名或需求编号'),
+        }}
         onRefresh={refetch}
         refreshing={isFetching}
+        actions={
+          <Link to={`/projects/${activeSystemId ?? ''}`}>
+            <Button icon={<FolderOpenOutlined />} disabled={!activeSystemId}>
+              {t('系统详情')}
+            </Button>
+          </Link>
+        }
+        filters={[
+          <Select
+            key="system"
+            style={{ width: 220 }}
+            placeholder={t('选择系统')}
+            value={activeSystemId}
+            onChange={setSystemId}
+            options={projects.map((project) => ({
+              value: project.id,
+              label: project.name,
+            }))}
+          />,
+        ]}
+      />
+      <QaTable<FeatureNode>
         rowKey="id"
         loading={isLoading}
         dataSource={filtered}

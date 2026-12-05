@@ -3227,3 +3227,36 @@ html[data-theme='dark'] .qa-login-card {
 .ant-pro-sider-collapsed .qa-sider-user-name {
   display: none;
 }
+
+/* ---------------------------------------------------------------- 列表页统一工具栏 */
+
+.qa-list-toolbar {
+  margin-bottom: 16px;
+}
+.qa-list-toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+/* 搜索框占左侧可用空间，可伸缩；和 shadcn 的 toolbar 一致 */
+.qa-list-search {
+  flex: 1 1 240px;
+  min-width: 200px;
+  max-width: 360px;
+}
+.qa-list-filters-inline {
+  flex: 0 1 auto;
+}
+/* 右侧动作贴右边缘 */
+.qa-list-actions {
+  margin-left: auto;
+}
+.qa-list-filter-panel {
+  margin-top: 12px;
+}
+.qa-list-filter-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
