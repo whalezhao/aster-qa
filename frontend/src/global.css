@@ -2726,6 +2726,8 @@ html[data-theme='dark'] .qa-step-links path.is-active {
 .qa-debug-replay .ant-alert {
   height: 100%;
   overflow: hidden;
+  /* 这个 Alert 撑满整个面板、正文是可滚动列表，图标必须留在顶部 */
+  align-items: flex-start;
 }
 /* 步骤多时必须让描述区成为可滚动区域：内容区有确定高度，
    描述区 flex 撑满剩余空间，否则 Alert 会直接裁掉后面的步骤 */
@@ -2871,7 +2873,9 @@ html[data-theme='dark'] {
 .ant-alert {
   padding: 12px 16px;
   border-radius: 10px;
-  align-items: flex-start;
+  /* antd 给带 description 的 Alert 设了 flex-start，图标会贴在第一行上；
+     两行以内居中更好看。调试台那个撑满面板的可滚动列表单独再改回顶部对齐。 */
+  align-items: center;
 }
 .ant-alert-warning {
   background: color-mix(in srgb, #d97706 7%, var(--qa-surface));
