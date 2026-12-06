@@ -27,7 +27,6 @@ import { useAuth } from '../auth/AuthContext';
 import { getActiveTeamId, setActiveTeamId } from '../storage';
 import { TeamProvider } from '../team/TeamContext';
 import { useTheme } from '../theme/ThemeContext';
-import AgentPresence from '../components/AgentPresence';
 import UserAvatar from '../components/UserAvatar';
 import TeamMark from '../components/TeamMark';
 import ReleaseNotesButton from '../components/ReleaseNotesButton';
@@ -177,7 +176,6 @@ export default function AppShell() {
     <>
       <ProLayout
         title={TITLE}
-        logo={<AgentPresence size={48} />}
         layout="side"
         siderMenuType="group"
         navTheme="light"

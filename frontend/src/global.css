@@ -1,134 +1,9 @@
 /* 全局样式：只放 antd 覆盖和 AI 形象的动画，业务样式一律走组件内 token。 */
 
-/* ---------------------------------------------------------------- AI 形象动效（像素） */
-
+/* AI 形象（GIF）：容器只负责尺寸与 hover 反馈，动效在图片自己身上 */
 .qa-mascot {
   display: inline-block;
   line-height: 0;
-  --qa-bob-duration: 4.5s;
-}
-
-.qa-mascot svg {
-  overflow: visible;
-}
-
-.qa-mascot-body,
-.qa-mascot-eyes,
-.qa-mascot-shadow,
-.qa-mascot-antenna,
-.qa-mascot-core {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-/* 和 logo 同一套像素节奏：所有位移都走 steps，不做插值 */
-@keyframes qa-mascot-bob {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-1px);
-  }
-}
-.qa-mascot-body {
-  animation: qa-mascot-bob var(--qa-bob-duration) steps(1, end) infinite;
-}
-
-@keyframes qa-mascot-blink {
-  0%,
-  92%,
-  100% {
-    transform: scaleY(1);
-  }
-  94%,
-  97% {
-    transform: scaleY(0);
-  }
-}
-.qa-mascot-eyes {
-  animation: qa-mascot-blink 4.6s steps(1, end) infinite;
-}
-
-@keyframes qa-mascot-tick {
-  0%,
-  55%,
-  100% {
-    opacity: 1;
-  }
-  60%,
-  90% {
-    opacity: 0.15;
-  }
-}
-.qa-mascot-antenna {
-  animation: qa-mascot-tick 1.8s steps(1, end) infinite;
-}
-.qa-mascot-core {
-  animation: qa-mascot-tick 1.2s steps(1, end) infinite;
-}
-
-@keyframes qa-mascot-shadow {
-  0%,
-  100% {
-    transform: scaleX(1);
-    opacity: 1;
-  }
-  50% {
-    transform: scaleX(0.85);
-    opacity: 0.55;
-  }
-}
-.qa-mascot-shadow {
-  animation: qa-mascot-shadow var(--qa-bob-duration) steps(1, end) infinite;
-}
-
-/* 状态：思考时灯闪得快，开心时跳，警觉时左右抖 */
-.qa-mascot--thinking {
-  --qa-bob-duration: 3s;
-}
-.qa-mascot--thinking .qa-mascot-antenna,
-.qa-mascot--thinking .qa-mascot-core {
-  animation-duration: 0.8s;
-}
-
-@keyframes qa-mascot-hop {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  40% {
-    transform: translateY(-2px);
-  }
-}
-.qa-mascot--happy {
-  --qa-bob-duration: 2.4s;
-}
-.qa-mascot--happy .qa-mascot-body {
-  animation: qa-mascot-hop 1.2s steps(1, end) infinite;
-}
-
-@keyframes qa-mascot-shake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  25% {
-    transform: translateX(-1px);
-  }
-  75% {
-    transform: translateX(1px);
-  }
-}
-.qa-mascot--alert {
-  --qa-bob-duration: 1.8s;
-}
-.qa-mascot--alert .qa-mascot-body {
-  animation: qa-mascot-shake 0.9s steps(1, end) infinite;
-}
-.qa-mascot--alert .qa-mascot-antenna,
-.qa-mascot--alert .qa-mascot-core {
-  animation-duration: 0.6s;
 }
 
 /* 登录页：焦点用描边表达 —— 保留键盘可见焦点，但不要在静态页面上堆一层光晕 */
@@ -162,92 +37,162 @@
 @media (prefers-reduced-motion: reduce) {
   .qa-mascot,
   .qa-mascot *,
-  .qa-logo,
-  .qa-logo *,
   .qa-login-texture-inner {
     animation: none !important;
   }
 }
 
-/* ---------------------------------------------------------------- 星芒 logo */
-
-.qa-logo {
-  display: inline-block;
-  line-height: 0;
-  overflow: visible;
-  --qa-spin-duration: 36s;
+/* 机器人的交互反馈：原来挂在星芒 logo 上，现在跟到机器人身上。
+   hover 轻微放大（有「被注意到」的感觉），按下回弹。 */
+.qa-mascot {
   transition: transform 0.18s ease;
 }
-
-.qa-logo svg {
-  overflow: visible;
+.qa-agent-trigger:hover .qa-mascot {
+  transform: scale(1.06);
 }
-
-.qa-logo-burst,
-.qa-logo-halo {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-/* 整体缓慢自转 —— 光条本身是静止的，转的是整个星芒 */
-.qa-logo-burst {
-  animation: qa-burst-spin var(--qa-spin-duration) linear infinite;
-}
-
-@keyframes qa-burst-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.qa-logo-halo {
-  animation: qa-logo-halo 3.8s ease-in-out infinite;
-}
-
-@keyframes qa-logo-halo {
-  0%,
-  100% {
-    opacity: 0.12;
-    transform: scale(0.9);
-  }
-  50% {
-    opacity: 0.34;
-    transform: scale(1.08);
-  }
-}
-
-/* 状态只改转速和光晕节奏，不换动作 —— 标记要稳 */
-.qa-logo--thinking {
-  --qa-spin-duration: 7s;
-}
-.qa-logo--happy {
-  --qa-spin-duration: 20s;
-}
-.qa-logo--happy .qa-logo-halo {
-  animation-duration: 2.2s;
-}
-.qa-logo--alert {
-  --qa-spin-duration: 14s;
-}
-.qa-logo--alert .qa-logo-halo {
-  animation-duration: 1.4s;
-}
-.qa-logo:hover {
-  --qa-spin-duration: 4s;
-}
-
-.qa-agent-trigger:active .qa-logo {
-  transform: scale(0.9);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .qa-logo,
-  .qa-logo * {
-    animation: none !important;
-  }
+.qa-agent-trigger:active .qa-mascot {
+  transform: scale(0.92);
 }
 
 /* ------------------------------------------------------------ AI 助手（顶栏） */
+
+/* 工作台的欢迎区：机器人铺满整张卡片，问候语叠在左上角，快捷键竖排在右侧。
+   高度跟着视口走一截。这个高度同时也是机器人的显示高度——相机竖向视场固定，
+   所以卡片越高机器人越大，卡片高度就是唯一的尺寸旋钮（GROW 只负责取景）。 */
+.qa-hero-card .ant-pro-card-body {
+  position: relative;
+}
+.qa-hero {
+  height: clamp(360px, 46vh, 540px);
+}
+.qa-hero-greet {
+  position: absolute;
+  top: 24px;
+  left: 32px;
+  max-width: min(560px, 52%);
+  pointer-events: none; /* 让点击落到卡片的机器人上 */
+}
+.qa-hero-greet .ant-typography,
+.qa-hero-greet .ant-space,
+.qa-hero-greet .ant-tag {
+  pointer-events: auto;
+}
+.qa-hero-actions {
+  position: absolute;
+  top: 24px;
+  right: 20px;
+  width: 260px;
+}
+/* 三条快捷键等宽：antd 默认让每个 item 按内容自适应，标题短的那条会窄一截 */
+.qa-hero-actions .ant-prompts-item {
+  width: 100%;
+  box-sizing: border-box;
+}
+.qa-hero .qa-agent {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.qa-hero .qa-agent-trigger {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+/* 铺满整条时不要再整个放大/上浮，否则整条机器人会跟着动，像图片在抖 */
+.qa-hero .qa-agent-trigger:hover .qa-mascot {
+  transform: none;
+}
+.qa-hero .qa-agent-trigger:hover {
+  transform: none;
+}
+.qa-hero .qa-agent-trigger:active .qa-mascot {
+  transform: none;
+}
+/* 有执行在跑时的绿点：别贴在整条的角落，挪到机器人底部 */
+.qa-hero .qa-agent-pulse {
+  right: auto;
+  bottom: 8px;
+  left: 50%;
+  margin-left: -4px;
+}
+/* 工作台的气泡改成「机器人在说话」。
+   相机视场固定、机器人水平居中且宽度恒为卡片宽的 ~21%，所以它左边缘一直在 39.6%
+   那根线上。气泡的两头都按百分比钉死：左 20px 不贴卡片边，右边缘钉在 36%，
+   永远停在机器人左边；卡片变窄一起缩，不用 JS 去量。
+   顶部那套是挂在卡片左下角、还溢出卡片外的，这里全部覆盖掉。 */
+.qa-hero .qa-agent-bubble {
+  top: 32%;
+  right: 64%;
+  left: 20px;
+  width: auto;
+}
+/* 尾巴从顶端挪到右边缘，指向机器人的头 */
+.qa-hero .qa-agent-tail {
+  top: 30px;
+  right: -5px;
+  left: auto;
+}
+
+/* 首屏骨架屏：照 AppShell 的尺寸摆位（侧栏 226px / 顶栏 56px / 内容 24px 内边距），
+   换到真界面时布局不跳。这一组数要跟着 AppShell 的 siderWidth 一起改。 */
+.qa-skeleton {
+  display: flex;
+  min-height: 100vh;
+}
+.qa-skeleton-sider {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  flex: none;
+  width: 226px;
+  padding: 16px;
+}
+.qa-skeleton-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+}
+.qa-skeleton-nav-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.qa-skeleton-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.qa-skeleton-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  height: 56px;
+  padding: 0 16px 0 24px;
+}
+.qa-skeleton-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px;
+}
+.qa-skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+/* 窄屏收起侧栏，和后端断点保持一致 */
+@media (max-width: 768px) {
+  .qa-skeleton-sider {
+    display: none;
+  }
+  .qa-skeleton-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 
 .qa-agent {
   position: relative;
@@ -506,23 +451,6 @@ html[data-theme='dark'] .ant-pro-layout .ant-pro-sider {
 .ant-pro-layout .ant-pro-sider .ant-menu-item:has(a.qa-menu-active) .anticon,
 .ant-pro-layout a.qa-menu-active {
   color: #1677ff !important;
-}
-
-/* logo 区 */
-.qa-logo-link {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-inline: 6px;
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.qa-logo-link h1 {
-  margin: 0 !important;
-  font-size: 16px !important;
-  font-weight: 700 !important;
-  letter-spacing: 0.2px;
 }
 
 /* 顶栏：轻阴影，和内容区拉开层次 */

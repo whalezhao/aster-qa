@@ -16,7 +16,8 @@ import { getStatsOverview } from '../api/stats';
 import { getAllTasks } from '../api/tasks';
 import { getTeams } from '../api/teams';
 import { useAuth } from '../auth/AuthContext';
-import AiMascot from '../components/AiMascot';
+import AgentPresence from '../components/AgentPresence';
+import SplineMascot from '../components/SplineMascot';
 import { t } from '../i18n';
 import { BATCH_STATUS_COLORS, batchStatusLabel, fmtDateTime, fmtPercent } from '../lib/format';
 import { useActiveTeam } from '../team/TeamContext';
@@ -82,11 +83,17 @@ export default function Dashboard() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20, padding: 24, maxWidth: 1440, margin: '0 auto', width: '100%' }}>
       {/* 欢迎区：AI 形象 + 快捷入口 —— Ant Design X 的 Welcome/Prompts
           不再用渐变 + 流光描边（那是上个版本的设计），改成普通卡片，和下面几张一致 */}
-      <ProCard bodyStyle={{ padding: '28px 32px' }}>
-        <div style={{ display: 'flex', gap: 32, alignItems: 'center', flexWrap: 'wrap' }}>
-          <AiMascot size={96} state={running > 0 ? 'thinking' : 'happy'} />
-          <div style={{ flex: 1, minWidth: 300 }}>
-            <Welcome
+      <ProCard bodyStyle={{ padding: 0 }} className="qa-hero-card">
+        {/* 形象铺满整张卡片；问候语浮在左上角，快捷键竖排 */}
+        <div className="qa-hero">
+          <AgentPresence
+            avatar={(state) => (
+              <SplineMascot state={state} style={{ display: 'block', width: '100%', height: '100%' }} />
+            )}
+          />
+        </div>
+        <div className="qa-hero-greet">
+          <Welcome
               variant="borderless"
               title={
                 <span style={{ fontSize: 28, fontWeight: 600 }}>
@@ -105,10 +112,10 @@ export default function Dashboard() {
                 </Space>
               }
             />
-            <div style={{ marginTop: 20 }}>
+        </div>
+        <div className="qa-hero-actions">
               <Prompts
-                wrap
-                title={t('从这里开始')}
+                vertical
                 items={[
                   {
                     key: 'case',
@@ -135,8 +142,6 @@ export default function Dashboard() {
                   else navigate('/teams');
                 }}
               />
-            </div>
-          </div>
         </div>
       </ProCard>
 
