@@ -23,6 +23,36 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.20',
+    date: '2026-12-07',
+    items: [
+      {
+        category: 'feature',
+        title: '禅道用例导入',
+        description:
+          '系统配置页新增「禅道导入」：管理员配置一次只读服务账号，选择禅道产品、模块后即可导入功能和测试用例。已导入的模块会显示「已导入」标识，并支持只看未导入；重新导入已有用例会生成新的 YAML 版本，旧版本可在版本历史回滚。',
+      },
+      {
+        category: 'feature',
+        title: '导入任务与 AI 加工',
+        description:
+          '新增「数据洞察 → 导入任务」：可查看团队所有导入任务的进度、导入人和导入系统，支持停止、恢复和跳转到具体用例/功能。导入后的用例由后台 AI 逐条加工成可执行 YAML，关掉页面或重启 API 也会继续处理。',
+      },
+      {
+        category: 'improvement',
+        title: '禅道用例标识与跳转',
+        description:
+          '禅道导入的用例显示「禅道」标识和来源编号，点击可直接跳回禅道用例详情；用例编辑页会提示步骤经过 AI 加工，需要人工调试确认后再纳入正式回归。',
+      },
+      {
+        category: 'improvement',
+        title: '工作台机器人完整显示并增加动画',
+        description:
+          '修复工作台 3D 机器人被画布裁掉一半的问题，机器人完整显示在欢迎区右侧，并增加默认的轻微浮动动画；系统开启「减少动态效果」时自动关闭动画。',
+      },
+    ],
+  },
+  {
     version: '0.6.19',
     date: '2026-12-07',
     items: [

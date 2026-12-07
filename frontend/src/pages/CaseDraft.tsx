@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Alert,
   App,
   Button,
   Collapse,
@@ -482,6 +483,17 @@ export default function CaseDraft() {
   return (
     <div className="qa-draft-page">
       <ModelConfigNotice projectId={feature?.project_id} action={t('用 AI 生成用例')} />
+      {editing && existing?.zentao_case_id && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message={t('禅道导入用例 · #{id}', { id: existing.zentao_case_id })}
+          description={t(
+            '步骤由 AI 根据禅道手工用例加工而来，可能无法准确执行；请先调试并人工确认，再纳入正式回归。',
+          )}
+        />
+      )}
 
       <Form
       form={form}

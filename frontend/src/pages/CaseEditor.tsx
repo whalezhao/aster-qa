@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Col, Empty, Form, Input, Row, Select, Space, Spin, Tabs, Tag, Tooltip, Typography } from 'antd';
+import { LinkOutlined } from '@ant-design/icons';
 import { ProCard } from '@ant-design/pro-components';
 import {
   CheckCircleOutlined,
@@ -111,8 +112,44 @@ export default function CaseEditor() {
       {/* 放在 Card 外面：Card 的 loading 态会卸载子节点，放里面提示会闪 */}
       <ModelConfigNotice projectId={testCase?.project_id} action={t('执行用例')} />
       <EnvVariableHint projectId={testCase?.project_id} style={{ marginBottom: 12 }} />
+      {testCase?.zentao_case_id && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message={t('禅道导入用例')}
+          description={t(
+            '该用例来自禅道 #{id}，步骤经过 AI 加工，可能无法准确执行；请测试人员在调试台人工确认后再纳入正式回归。',
+            { id: testCase.zentao_case_id },
+          )}
+        />
+      )}
       <ProCard
-        title={testCase ? t('用例：{name}', { name: testCase.name }) : t('用例')}
+        title={
+          testCase ? (
+            <Space size={8}>
+              {t('用例：{name}', { name: testCase.name })}
+              {testCase.zentao_case_id &&
+                (testCase.zentao_base_url ? (
+                  <a
+                    href={`${testCase.zentao_base_url}/testcase-view-${testCase.zentao_case_id}.html`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <Tag color="geekblue" icon={<LinkOutlined />}>
+                      {t('禅道 #{id}', { id: testCase.zentao_case_id })}
+                    </Tag>
+                  </a>
+                ) : (
+                  <Tag color="geekblue" icon={<LinkOutlined />}>
+                    {t('禅道 #{id}', { id: testCase.zentao_case_id })}
+                  </Tag>
+                ))}
+            </Space>
+          ) : (
+            t('用例')
+          )
+        }
         extra={
           <Space>
             {/* 直接手改 YAML 之外，也可以让 AI 按对话要求改 */}

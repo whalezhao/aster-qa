@@ -122,6 +122,12 @@ export interface TestCase {
   version_no?: number | null;
   created_by_name: string | null;
   updated_by_name: string | null;
+  /** 禅道用例编号；有值说明来自禅道导入 */
+  zentao_case_id?: string | null;
+  /** 是否已经过 LLM 加工 */
+  zentao_ai_processed?: boolean;
+  /** 禅道站点地址，用于跳回禅道用例详情 */
+  zentao_base_url?: string | null;
 }
 
 /** 任务选择器里的用例叶子：只要够建树和显示优先级。 */

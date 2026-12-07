@@ -14,6 +14,7 @@ import {
   FileSearchOutlined,
   MoonOutlined,
   PlayCircleOutlined,
+  ImportOutlined,
   ProfileOutlined,
   SunOutlined,
   TeamOutlined,
@@ -43,6 +44,7 @@ const NAV_EN: Record<string, string> = {
   测试任务: 'Test tasks',
   执行记录: 'Executions',
   统计: 'Stats',
+  导入任务: 'Import jobs',
   测试团队: 'Test teams',
   人员: 'Users',
   执行器: 'Runners',
@@ -63,6 +65,7 @@ const menuRoutes = [
   { path: '/stats', name: '统计', icon: <BarChartOutlined /> },
   { path: '/teams', name: '测试团队', icon: <TeamOutlined /> },
   { path: '/users', name: '人员', icon: <UserOutlined /> },
+  { path: '/imports', name: '导入任务', icon: <ImportOutlined /> },
 ];
 
 /** 详情页（/teams/:id、/runs/:id …）也要让父菜单保持高亮。 */
@@ -86,6 +89,7 @@ const MENU_PREFIXES = [
   '/executions',
   '/runs',
   '/stats',
+  '/imports',
   '/workers',
   '/debuggers',
   '/benchmark',
@@ -161,7 +165,7 @@ export default function AppShell() {
     menuRoutes[0],
     { path: '/grp-assets', name: '测试资产', routes: [menuRoutes[1], menuRoutes[2]] },
     { path: '/grp-run', name: '测试执行', routes: runnerItems },
-    { path: '/grp-insight', name: '数据洞察', routes: [menuRoutes[5]] },
+    { path: '/grp-insight', name: '数据洞察', routes: [menuRoutes[5], menuRoutes[8]] },
     { path: '/grp-org', name: '团队管理', routes: [menuRoutes[6], menuRoutes[7]] },
   ];
   const localize = (name: string) =>

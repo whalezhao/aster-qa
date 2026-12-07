@@ -32,6 +32,7 @@ import QaTable from '../components/QaTable';
 import ListToolbar from '../components/ListToolbar';
 import EnvironmentsCard from '../components/EnvironmentsCard';
 import CaseFlowsCard from '../components/CaseFlowsCard';
+import ZentaoImportCard from '../components/ZentaoImportCard';
 
 type StageFilter = 'all' | FeatureStage;
 
@@ -603,6 +604,8 @@ export default function ProjectDetail() {
       }
     >
       <ModelConfigCard projectId={pid} />
+
+      <ZentaoImportCard projectId={pid} />
 
       <ProCard
         style={{ marginTop: 16 }}

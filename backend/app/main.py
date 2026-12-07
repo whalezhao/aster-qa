@@ -41,6 +41,7 @@ from .api import (
     users,
     webhooks,
     workers,
+    zentao,
 )
 from .config import get_settings
 from .db import engine
@@ -49,6 +50,7 @@ from .model_health import model_health_loop
 from .retention import cleanup_loop
 from .scheduler import scheduler_loop
 from .webhook import deliver_loop
+from .zentao_ai import zentao_ai_loop
 
 log = logging.getLogger("api")
 # uvicorn 只配置自己的 logger，root 的级别/处理器不归我们管；直接给 api 这个
@@ -94,12 +96,15 @@ async def lifespan(app: FastAPI):
     scheduler = asyncio.create_task(scheduler_loop())
     # 模型健康巡检：默认 30 分钟一次，结果供项目列表与预检使用
     health = asyncio.create_task(model_health_loop())
+    # 禅道导入后的 AI 加工队列：逐条慢慢改，不阻塞导入请求
+    zentao_ai = asyncio.create_task(zentao_ai_loop())
     yield
     sender.cancel()
     assessor.cancel()
     janitor.cancel()
     scheduler.cancel()
     health.cancel()
+    zentao_ai.cancel()
     await engine.dispose()
 
 
@@ -144,6 +149,7 @@ app.include_router(playground.router)
 app.include_router(preflight.router)
 app.include_router(workers.router)
 app.include_router(schedules.router)
+app.include_router(zentao.router)
 
 
 @app.middleware("http")

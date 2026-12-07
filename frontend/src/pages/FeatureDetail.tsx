@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Breadcrumb, Button, Form, Input, Modal, Popconfirm, Select, Space, Switch, Tag, Typography } from 'antd';
 import { ProCard, ProDescriptions } from '@ant-design/pro-components';
-import { PlusOutlined, RobotOutlined } from '@ant-design/icons';
+import { LinkOutlined, PlusOutlined, RobotOutlined } from '@ant-design/icons';
 import { createCase, deleteCase, getCases, updateCase, type CaseInput } from '../api/cases';
 import { getFeature, getFeatures } from '../api/features';
 import ModelConfigNotice from '../components/ModelConfigNotice';
@@ -172,7 +172,36 @@ export default function FeatureDetail() {
               dataIndex: 'name',
               sorter: byText<TestCase>((r) => r.name),
               // 点名字进 AI 页 —— 改用例的主路径是对话，不是手写 YAML
-              render: (name: string, r) => <Link to={`/cases/${r.id}/ai`}>{name}</Link>,
+              render: (name: string, r) => (
+                <Space size={4}>
+                  <Link to={`/cases/${r.id}/ai`}>{name}</Link>
+                  {r.zentao_case_id &&
+                    (() => {
+                      const tag = (
+                        <Tag
+                          color="geekblue"
+                          icon={<LinkOutlined />}
+                          title={t('来自禅道用例 #{id}；步骤由 AI 加工，执行前请调试确认', {
+                            id: r.zentao_case_id,
+                          })}
+                        >
+                          {t('禅道')}
+                        </Tag>
+                      );
+                      return r.zentao_base_url ? (
+                        <a
+                          href={`${r.zentao_base_url}/testcase-view-${r.zentao_case_id}.html`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {tag}
+                        </a>
+                      ) : (
+                        tag
+                      );
+                    })()}
+                </Space>
+              ),
             },
             {
               title: t('优先级'),
@@ -185,11 +214,13 @@ export default function FeatureDetail() {
               title: t('缺陷编号'),
               dataIndex: 'defect_ids',
               width: 150,
-              sorter: byText<TestCase>((r) => r.defect_ids),
-              render: (v: string | null) =>
-                v ? (
+              sorter: byText<TestCase>((r) => r.defect_ids || r.zentao_case_id),
+              render: (v: string | null, r) => {
+                // 禅道导入的用例把来源编号放在这一列，不再额外加「禅道编号」列
+                const value = v || r.zentao_case_id;
+                return value ? (
                   <Space size={4} wrap>
-                    {v.split(/[,，;；\s]+/).filter(Boolean).map((id) => (
+                    {value.split(/[,，;；\s]+/).filter(Boolean).map((id) => (
                       <Tag key={id} color="warning">
                         {id}
                       </Tag>
@@ -197,7 +228,8 @@ export default function FeatureDetail() {
                   </Space>
                 ) : (
                   <Typography.Text type="secondary">-</Typography.Text>
-                ),
+                );
+              },
             },
             {
               title: t('分期'),
