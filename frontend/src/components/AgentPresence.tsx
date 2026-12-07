@@ -11,14 +11,14 @@ import {
 import { getBatches } from '../api/batches';
 import { getStatsOverview } from '../api/stats';
 import { useActiveTeam } from '../team/TeamContext';
-import Logo, { type LogoMood } from './Logo';
+import AiMascot, { type MascotState } from './AiMascot';
 import { canSpeak, speak, stopSpeaking } from '../lib/speak';
 import { t } from '../i18n';
 import { useLocale } from '../i18n/LocaleContext';
 
 interface Line {
   text: string;
-  mood: LogoMood;
+  mood: MascotState;
 }
 
 const VOICE_KEY = 'qa_agent_voice';
@@ -89,7 +89,14 @@ function buildLines(
  * 「说话」= 气泡文字 + 浏览器朗读（用户点击后才出声 —— 浏览器不允许自动播报）。
  * 内容不调模型，直接读当前测试团队的统计和执行记录，所以是即时的、不用等。
  */
-export default function AgentPresence({ size = 42 }: { size?: number }) {
+export default function AgentPresence({
+  size = 42,
+  avatar,
+}: {
+  size?: number;
+  /** 自定义形象（工作台用 3D 机器人）；不传就用内置的 AiMascot。 */
+  avatar?: (state: MascotState) => React.ReactNode;
+}) {
   const { teamId } = useActiveTeam();
   const { token } = theme.useToken();
   const [open, setOpen] = useState(false);
@@ -171,10 +178,11 @@ export default function AgentPresence({ size = 42 }: { size?: number }) {
         aria-label={t('AI 助手，点击听一句话')}
         aria-expanded={open}
       >
-        <Logo
-          size={size}
-          mood={running > 0 ? 'thinking' : line.mood}
-        />
+        {avatar ? (
+          avatar(running > 0 ? 'thinking' : line.mood)
+        ) : (
+          <AiMascot size={size} state={running > 0 ? 'thinking' : line.mood} />
+        )}
         {running > 0 && <span className="qa-agent-pulse" aria-hidden />}
       </button>
 

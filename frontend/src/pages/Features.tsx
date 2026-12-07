@@ -14,7 +14,7 @@ import {
 } from 'antd';
 import { PageContainer } from '@ant-design/pro-components';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FolderOpenOutlined, PlusOutlined } from '@ant-design/icons';
+import { PlusOutlined } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
 import {
   createFeature,
@@ -26,6 +26,7 @@ import { getProjects } from '../api/projects';
 import { apiError } from '../api/client';
 import { useActiveTeam } from '../team/TeamContext';
 import QaTable from '../components/QaTable';
+import ListToolbar from '../components/ListToolbar';
 import {
   buildFeatureTree,
   descendantIds,
@@ -76,6 +77,9 @@ export default function Features() {
   }, [projects, systemId]);
   const activeSystemId = systemId ?? projects[0]?.id;
   const activeSystem = projects.find((project) => project.id === activeSystemId);
+  // 列表只取当前系统的功能，但仍按行上的 project_id 查名字：换系统/换团队时不会串
+  const systemName = (projectId: string) =>
+    projects.find((project) => project.id === projectId)?.name ?? '-';
 
   const { data: features = [], isLoading, refetch, isFetching } = useQuery({
     queryKey: ['features', activeSystemId],
@@ -168,46 +172,46 @@ export default function Features() {
       header={{
         title: t('功能'),
         subTitle: t('按系统维护功能；顶栏切换测试团队'),
-        extra: [
+      }}
+    >
+      <ListToolbar
+        search={{
+          value: keyword,
+          onChange: setKeyword,
+          placeholder: t('搜索功能名或需求编号'),
+        }}
+        onRefresh={refetch}
+        refreshing={isFetching}
+        actions={
           <Button
-            key="create"
             type="primary"
             icon={<PlusOutlined />}
             disabled={!activeSystemId}
             onClick={openCreate}
           >
-            {t('新建功能')}
-          </Button>,
-        ],
-      }}
-    >
-      <Space size={8} wrap style={{ marginBottom: 12 }}>
-        <Link to={`/projects/${activeSystemId ?? ''}`}>
-          <Button icon={<FolderOpenOutlined />} disabled={!activeSystemId}>
-            {t('系统详情')}
+            {t('新建')}
           </Button>
-        </Link>
-        <Select
-          style={{ width: 220 }}
-          placeholder={t('选择系统')}
-          value={activeSystemId}
-          onChange={setSystemId}
-          options={projects.map((project) => ({
-            value: project.id,
-            label: project.name,
-          }))}
-        />
-        <Input.Search
-          allowClear
-          style={{ width: 260 }}
-          placeholder={t('搜索功能名或需求编号')}
-          value={keyword}
-          onChange={(event) => setKeyword(event.target.value)}
-        />
-      </Space>
+        }
+        filters={[
+          {
+            label: t('系统'),
+            node: (
+              <Select
+                key="system"
+                style={{ width: 220 }}
+                placeholder={t('选择系统')}
+                value={activeSystemId}
+                onChange={setSystemId}
+                options={projects.map((project) => ({
+                  value: project.id,
+                  label: project.name,
+                }))}
+              />
+            ),
+          },
+        ]}
+      />
       <QaTable<FeatureNode>
-        onRefresh={refetch}
-        refreshing={isFetching}
         rowKey="id"
         loading={isLoading}
         dataSource={filtered}
@@ -222,6 +226,16 @@ export default function Features() {
             dataIndex: 'name',
             sorter: byText<FeatureNode>((row) => row.name),
             render: (_, row) => <Link to={`/features/${row.id}`}>{row.name}</Link>,
+          },
+          {
+            title: t('所属系统'),
+            dataIndex: 'project_id',
+            width: 160,
+            render: (_, row) => (
+              <Link to={`/projects/${row.project_id}`}>
+                {systemName(row.project_id)}
+              </Link>
+            ),
           },
           {
             title: t('阶段'),

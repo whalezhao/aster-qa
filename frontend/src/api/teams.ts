@@ -4,6 +4,7 @@ import type { Role, Team, TeamMember } from './types';
 export interface TeamInput {
   name?: string;
   description?: string;
+  logo?: string | null;
 }
 
 export async function getTeams(): Promise<Team[]> {

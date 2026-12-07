@@ -87,7 +87,7 @@ export default function FeatureDetail() {
   });
 
   return (
-    <div style={{ padding: 20 }}>
+    <div style={{ padding: 24 }}>
       <ModelConfigNotice projectId={feature?.project_id} action={t('执行该功能下的用例')} />
       {feature && path.length > 1 && (
         <Breadcrumb

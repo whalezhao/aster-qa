@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, AutoComplete, Button, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Space, Switch, Tag, Tooltip, TreeSelect, Typography } from 'antd';
-import { ProCard, ProDescriptions } from '@ant-design/pro-components';
+import { PageContainer, ProCard, ProDescriptions } from '@ant-design/pro-components';
 import { PlusOutlined } from '@ant-design/icons';
 import {
   bulkReleaseFeatures,
@@ -29,6 +29,7 @@ import {
 import { fmtTokens } from '../lib/format';
 import type { BulkReleaseResult, Feature, FeatureStage } from '../api/types';
 import QaTable from '../components/QaTable';
+import ListToolbar from '../components/ListToolbar';
 import EnvironmentsCard from '../components/EnvironmentsCard';
 import CaseFlowsCard from '../components/CaseFlowsCard';
 
@@ -108,8 +109,9 @@ function ModelConfigCard({ projectId }: { projectId: string }) {
   const queryClient = useQueryClient();
   const [form] = Form.useForm();
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
-  // 默认折叠，状态标签仍留在标题上；展开后再回填表单（折叠时 Form 可能没挂载）
-  const [collapsed, setCollapsed] = useState(true);
+  // 默认展开。ProCard 只在非受控模式下渲染折叠图标，所以折叠态交给它自己管
+  // （传 defaultCollapsed 而不是 collapsed），这里留一份镜像给下面的回填 effect 用。
+  const [collapsed, setCollapsed] = useState(false);
 
   const reasoningOptions = [
     { value: 'inherit', label: t('跟随全局') },
@@ -219,7 +221,7 @@ function ModelConfigCard({ projectId }: { projectId: string }) {
       style={{ marginTop: 16 }}
       loading={isLoading}
       collapsible
-      collapsed={collapsed}
+      defaultCollapsed={false}
       onCollapse={setCollapsed}
       title={
         <Space>
@@ -580,9 +582,16 @@ export default function ProjectDetail() {
   const iterationName = (id: string | null) => iterations.find((i) => i.id === id)?.name;
 
   return (
-    <div style={{ padding: 20 }}>
-      <ProCard title={project ? project.name : t('系统')} extra={<Link to={`/teams/${project?.team_id ?? ''}`}>{t('返回测试团队')}</Link>}>
-        {project && (
+    <PageContainer
+      ghost
+      header={{
+        title: t('系统配置'),
+        subTitle: project?.name,
+        // 有左侧栏和面包屑，返回链接是冗余的（用户明确要去掉）
+      }}
+      // 系统基本信息放页头，不再单独占一张卡片
+      content={
+        project ? (
           <ProDescriptions column={2} size="small">
             <ProDescriptions.Item label={t('编码')}>{project.code || '-'}</ProDescriptions.Item>
             <ProDescriptions.Item label="Base URL">{project.base_url || '-'}</ProDescriptions.Item>
@@ -590,84 +599,117 @@ export default function ProjectDetail() {
               {project.description || '-'}
             </ProDescriptions.Item>
           </ProDescriptions>
-        )}
-      </ProCard>
-
+        ) : undefined
+      }
+    >
       <ModelConfigCard projectId={pid} />
 
-      <ProCard style={{ marginTop: 16 }} title={t('环境与变量')}>
+      <ProCard
+        style={{ marginTop: 16 }}
+        collapsible
+        defaultCollapsed={false}
+        title={t('环境与变量')}
+        subTitle={t('任务按环境绑定；跨系统任务要求每个系统都有对应的环境。')}
+      >
         <EnvironmentsCard projectId={pid} />
       </ProCard>
 
-      <ProCard style={{ marginTop: 16 }} title={t('用例编排')}>
+      <ProCard
+        style={{ marginTop: 16 }}
+        collapsible
+        defaultCollapsed={false}
+        title={t('用例编排')}
+        subTitle={t('编排是可复用的模板：可以跨功能选用例并设置依赖，再套用到任务或直接运行。')}
+      >
         <CaseFlowsCard projectId={pid} />
       </ProCard>
 
-      <ProCard style={{ marginTop: 16 }} title={t('功能列表')}>
-        <Space style={{ marginBottom: 16 }} wrap>
-          <Segmented
-            value={stage}
-            onChange={(v) => {
-              setStage(v as StageFilter);
+      <ProCard
+        style={{ marginTop: 16 }}
+        collapsible
+        defaultCollapsed={false}
+        title={t('功能列表')}
+      >
+        <ListToolbar
+          search={{
+            value: featureName,
+            onChange: (value) => {
+              setFeatureName(value);
               setSelectedIds([]);
-            }}
-            options={[
-              { label: t('全部'), value: 'all' },
-              { label: t('当前迭代'), value: 'in_iteration' },
-              { label: t('正式'), value: 'released' },
-            ]}
-          />
-          <Input.Search
-            allowClear
-            placeholder={t('按功能名称搜索')}
-            style={{ width: 220 }}
-            value={featureName}
-            onChange={(event) => {
-              setFeatureName(event.target.value);
-              setSelectedIds([]);
-            }}
-          />
-          <Select
-            allowClear
-            showSearch
-            optionFilterProp="label"
-            placeholder={t('全部创建人')}
-            style={{ minWidth: 160 }}
-            value={featureCreator}
-            onChange={(value) => {
-              setFeatureCreator(value);
-              setSelectedIds([]);
-            }}
-            options={members.map((member) => ({
-              value: member.user_id,
-              label: member.user.display_name || member.user.username,
-            }))}
-          />
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => {
-              setEditing(null);
-              form.resetFields();
-              setFormOpen(true);
-            }}
-          >
-            {t('新建功能')}
-          </Button>
-          <Button
-            disabled={selectedIds.length === 0}
-            onClick={() => {
-              setCascade(true);
-              setReleaseIds(selectedIds);
-            }}
-          >
-            {t('批量转正式（{n}）', { n: selectedIds.length })}
-          </Button>
-        </Space>
-
-        <QaTable<FeatureNode>
+            },
+            placeholder: t('按功能名称搜索'),
+          }}
           onRefresh={refetch}
           refreshing={isFetching}
+          filters={[
+            {
+              label: t('分期'),
+              node: (
+                <Segmented
+                  key="stage"
+                  value={stage}
+                  onChange={(v) => {
+                    setStage(v as StageFilter);
+                    setSelectedIds([]);
+                  }}
+                  options={[
+                    { label: t('全部'), value: 'all' },
+                    { label: t('当前迭代'), value: 'in_iteration' },
+                    { label: t('正式'), value: 'released' },
+                  ]}
+                />
+              ),
+            },
+            {
+              label: t('创建人'),
+              node: (
+                <Select
+                  key="creator"
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  placeholder={t('全部创建人')}
+                  style={{ minWidth: 160 }}
+                  value={featureCreator}
+                  onChange={(value) => {
+                    setFeatureCreator(value);
+                    setSelectedIds([]);
+                  }}
+                  options={members.map((member) => ({
+                    value: member.user_id,
+                    label: member.user.display_name || member.user.username,
+                  }))}
+                />
+              ),
+            },
+          ]}
+          actions={[
+            <Button
+              key="bulk-release"
+              disabled={selectedIds.length === 0}
+              onClick={() => {
+                setCascade(true);
+                setReleaseIds(selectedIds);
+              }}
+            >
+              {t('批量转正式（{n}）', { n: selectedIds.length })}
+            </Button>,
+            <Button
+              key="create"
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => {
+                setEditing(null);
+                form.resetFields();
+                setFormOpen(true);
+              }}
+            >
+              {t('新建')}
+            </Button>,
+          ]}
+        />
+
+        <QaTable<FeatureNode>
           rowKey="id"
           loading={isLoading}
           dataSource={visibleTree}
@@ -867,6 +909,6 @@ export default function ProjectDetail() {
           </Space>
         </Space>
       </Modal>
-    </div>
+    </PageContainer>
   );
 }

@@ -149,7 +149,7 @@ export const pages: Record<string, string> = {
   迭代: 'Iteration',
   优先级: 'Priority',
   需求编号: 'Requirement IDs',
-  配置: 'config',
+  配置: 'Config',
 
   // ---- 工作台 ----
   未选择测试团队: 'No test team selected',
@@ -204,6 +204,7 @@ export const pages: Record<string, string> = {
   模型异常: 'Model unhealthy',
   未检测: 'Not checked',
   进入: 'Open',
+  系统配置: 'System configuration',
   返回测试团队: 'Back to test team',
   '环境与变量': 'Environments and variables',
 

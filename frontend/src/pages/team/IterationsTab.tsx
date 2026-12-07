@@ -11,6 +11,7 @@ import type {
   Iteration,
   IterationStatus } from '../../api/types';
 import QaTable from '../../components/QaTable';
+import ListToolbar from '../../components/ListToolbar';
 import { statusColors, statusLabels } from './shared';
 
 export default function IterationsTab({ tid }: { tid: string }) {
@@ -57,22 +58,25 @@ export default function IterationsTab({ tid }: { tid: string }) {
 
   return (
     <div>
-      <Button
-        type="primary"
-        icon={<PlusOutlined />}
-        style={{ marginBottom: 16 }}
-        onClick={() => {
-          setEditing(null);
-          form.resetFields();
-          form.setFieldsValue({ status: 'planned' });
-          setOpen(true);
-        }}
-      >
-        {t('新建迭代')}
-      </Button>
-      <QaTable<Iteration>
+      <ListToolbar
         onRefresh={refetch}
         refreshing={isFetching}
+        actions={
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => {
+              setEditing(null);
+              form.resetFields();
+              form.setFieldsValue({ status: 'planned' });
+              setOpen(true);
+            }}
+          >
+            {t('新建迭代')}
+          </Button>
+        }
+      />
+      <QaTable<Iteration>
         rowKey="id"
         loading={isLoading}
         dataSource={iterations}

@@ -21,6 +21,8 @@ export const common: Record<string, string> = {
   切换语言: 'Switch language',
   修改密码: 'Change password',
   退出登录: 'Sign out',
+  新建: 'New',
+  刷新: 'Refresh',
   '密码修改成功，请重新登录': 'Password changed. Please sign in again.',
   当前密码: 'Current password',
   新密码: 'New password',

@@ -65,6 +65,8 @@ class Team(Timestamped, Base):
     id: Mapped[uuid.UUID] = _pk()
     name: Mapped[str] = mapped_column(String(128), nullable=False, unique=True)
     description: Mapped[str | None] = mapped_column(Text)
+    # 团队头像：内置卡通图形预设的 key（见前端 AVATAR_PRESETS），空则用首字母
+    logo: Mapped[str | None] = mapped_column(String(32))
 
     # passive_deletes=True：删团队时让数据库靠 ON DELETE CASCADE 清理 team_members，
     # 不要让 ORM 去把 team_id 置 NULL（team_id 非空，会直接 500）

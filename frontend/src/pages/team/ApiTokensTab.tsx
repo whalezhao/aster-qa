@@ -15,7 +15,7 @@ import {
 } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import TableRefreshButton from '../../components/TableRefreshButton';
+import ListToolbar from '../../components/ListToolbar';
 import { createApiToken, getApiTokens, revokeApiToken } from '../../api/apiTokens';
 import { apiError } from '../../api/client';
 import { fmtDateTime } from '../../lib/format';
@@ -72,20 +72,23 @@ export default function ApiTokensTab({ tid }: { tid: string }) {
           </span>
         }
       />
-      <Space style={{ marginBottom: 12 }}>
-        <Button
-          type="primary"
-          icon={<PlusOutlined />}
-          onClick={() => {
-            form.resetFields();
-            form.setFieldsValue({ scopes: ['run', 'read'] });
-            setOpen(true);
-          }}
-        >
-          {t('新建 Token')}
-        </Button>
-        <TableRefreshButton onClick={refetch} loading={isFetching} />
-      </Space>
+      <ListToolbar
+        onRefresh={refetch}
+        refreshing={isFetching}
+        actions={
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => {
+              form.resetFields();
+              form.setFieldsValue({ scopes: ['run', 'read'] });
+              setOpen(true);
+            }}
+          >
+            {t('新建 Token')}
+          </Button>
+        }
+      />
       <Table
         size="small"
         rowKey="id"

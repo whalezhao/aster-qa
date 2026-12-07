@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import TableRefreshButton from './TableRefreshButton';
+import ListToolbar from './ListToolbar';
 import { App, Button, Modal, Popconfirm, Select, Space, Table, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { apiError } from '../api/client';
@@ -56,20 +56,20 @@ export default function CaseFlowsCard({ projectId }: { projectId: string }) {
   });
 
   return (
-    <Space direction="vertical" size={12} style={{ width: '100%' }}>
-      <Space>
-        <Button
-          type="primary"
-          icon={<PlusOutlined />}
-          onClick={() => navigate(`/projects/${projectId}/flows/new`)}
-        >
-          {t('新建编排')}
-        </Button>
-        <span style={{ color: 'rgba(0,0,0,0.45)', fontSize: 12 }}>
-          {t('编排是可复用的模板：可以跨功能选用例并设置依赖，再套用到任务或直接运行。')}
-        </span>
-        <TableRefreshButton onClick={refetch} loading={isFetching} />
-      </Space>
+    <div>
+      <ListToolbar
+        onRefresh={refetch}
+        refreshing={isFetching}
+        actions={
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => navigate(`/projects/${projectId}/flows/new`)}
+          >
+            {t('新建编排')}
+          </Button>
+        }
+      />
       <Table<CaseFlowSummary>
         size="small"
         rowKey="id"
@@ -156,6 +156,6 @@ export default function CaseFlowsCard({ projectId }: { projectId: string }) {
           </Typography.Text>
         </Space>
       </Modal>
-    </Space>
+    </div>
   );
 }

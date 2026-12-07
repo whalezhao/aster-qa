@@ -52,7 +52,6 @@ export const misc: Record<string, string> = {
 
   // ---- avatar / logo / mascot ----
   '头像 {name}': 'Avatar {name}',
-  'Aster QA（{mood}）': 'Aster QA ({mood})',
   'AI 助手（{state}）': 'AI assistant ({state})',
 
   // ---- error boundary ----

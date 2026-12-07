@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { App, Button, Form, Grid, Input, theme, Typography } from 'antd';
-import { LockOutlined, MoonOutlined, SunOutlined, UserOutlined } from '@ant-design/icons';
+import { MoonOutlined, SunOutlined } from '@ant-design/icons';
 import { apiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { useTheme } from '../theme/ThemeContext';
 import AiMascot from '../components/AiMascot';
-import Logo from '../components/Logo';
 import LocaleSwitch from '../i18n/LocaleSwitch';
 import { t } from '../i18n';
 
@@ -35,7 +34,8 @@ function BrandLockup({
           borderRadius: compact ? 12 : 18,
           display: 'grid',
           placeItems: 'center',
-          background: token.colorPrimaryBg,
+          // token.colorPrimaryBg 跟随主色；新主题主色近黑，这里保留原来的浅色底
+          background: token.colorFillTertiary,
         }}
       >
         <AiMascot size={size} state="idle" />
@@ -90,25 +90,6 @@ export default function Login() {
         background: token.colorBgLayout,
       }}
     >
-      {/* logo 放大成背景纹理：中心压在左下角，屏幕上只留星芒的右上四分之一 */}
-      <div
-        aria-hidden
-        style={{
-          position: 'absolute',
-          width: '200vmax',
-          height: '200vmax',
-          left: 0,
-          bottom: 0,
-          transform: 'translate(-50%, 50%)',
-          opacity: isDark ? 0.12 : 0.14,
-          pointerEvents: 'none',
-        }}
-      >
-        <div className="qa-login-texture-inner">
-          <Logo size={48} style={{ width: '100%', height: '100%', display: 'block' }} />
-        </div>
-      </div>
-
       <div style={{ position: 'absolute', top: 24, right: 24, display: 'flex', gap: 8 }}>
         <LocaleSwitch circle />
         <Button
@@ -182,38 +163,37 @@ export default function Login() {
         )}
 
         <div
+          className="qa-login-card"
           style={{
-            width: 400,
+            width: 440,
             maxWidth: '100%',
             flex: 'none',
-            borderRadius: 22,
-            padding: wide ? 36 : 26,
-            background: token.colorBgElevated,
+            borderRadius: 16,
+            padding: wide ? '40px 36px' : '28px 24px',
           }}
         >
-          {!wide && (
-            <div style={{ marginBottom: 28 }}>
-              <BrandLockup size={32} compact />
-            </div>
-          )}
-          <Typography.Title level={2} style={{ margin: 0, fontSize: 26, letterSpacing: -0.4 }}>
-            {t('登录')}
+          <Typography.Title level={2} style={{ margin: 0, fontSize: 30, fontWeight: 600, letterSpacing: -0.5 }}>
+            {t('欢迎回来')}
           </Typography.Title>
           <Typography.Paragraph
             type="secondary"
-            style={{ margin: '8px 0 28px', fontSize: 13, lineHeight: 1.6 }}
+            style={{ margin: '6px 0 28px', fontSize: 14, lineHeight: 1.5 }}
           >
-            {t('账号由测试团队管理员在「人员」里维护，忘记密码也找管理员重置。')}
+            {t('登录你的账号')}
           </Typography.Paragraph>
-
-          <Form layout="vertical" onFinish={onFinish} requiredMark={false} size="large">
+          <Form
+            layout="vertical"
+            onFinish={onFinish}
+            requiredMark={false}
+            size="large"
+            style={{ rowGap: 0 }}
+          >
             <Form.Item
               name="username"
               label={t('用户名')}
               rules={[{ required: true, message: t('请输入用户名') }]}
             >
               <Input
-                prefix={<UserOutlined />}
                 placeholder={t('用户名')}
                 autoComplete="username"
                 autoFocus
@@ -225,7 +205,6 @@ export default function Login() {
               rules={[{ required: true, message: t('请输入密码') }]}
             >
               <Input.Password
-                prefix={<LockOutlined />}
                 placeholder={t('密码')}
                 autoComplete="current-password"
               />
@@ -235,11 +214,17 @@ export default function Login() {
               htmlType="submit"
               block
               loading={loading}
-              style={{ marginTop: 8, boxShadow: 'none' }}
+              style={{ marginTop: 8, boxShadow: 'none', height: 44, fontSize: 15, borderRadius: 10 }}
             >
               {t('登录')}
             </Button>
           </Form>
+          <Typography.Paragraph
+            type="secondary"
+            style={{ margin: '24px 0 0', fontSize: 12, lineHeight: 1.6, textAlign: 'center', whiteSpace: 'nowrap' }}
+          >
+            {t('账号由测试团队管理员在「人员」里维护，忘记密码也找管理员重置。')}
+          </Typography.Paragraph>
         </div>
       </div>
     </div>

@@ -1,7 +1,7 @@
 import { lazy, Suspense, type ReactElement } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { Spin } from 'antd';
 import { useAuth } from './auth/AuthContext';
+import PageSkeleton from './components/PageSkeleton';
 
 // 页面按路由懒加载：之前所有页面 + 图表库都打进同一个 3.8MB 的包，首屏白等
 const AppShell = lazy(() => import('./layout/AppShell'));
@@ -29,24 +29,16 @@ const ModelBenchmark = lazy(() => import('./pages/ModelBenchmark'));
 const Users = lazy(() => import('./pages/Users'));
 const ReleaseNotes = lazy(() => import('./pages/ReleaseNotes'));
 
-function PageLoading() {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 120 }}>
-      <Spin size="large" />
-    </div>
-  );
-}
-
 function RequireAuth({ children }: { children: ReactElement }) {
   const { user, loading } = useAuth();
-  if (loading) return <PageLoading />;
+  if (loading) return <PageSkeleton />;
   if (!user) return <Navigate to="/login" replace />;
   return children;
 }
 
 export default function App() {
   return (
-    <Suspense fallback={<PageLoading />}>
+    <Suspense fallback={<PageSkeleton />}>
       <Routes>
       <Route path="/login" element={<Login />} />
       <Route

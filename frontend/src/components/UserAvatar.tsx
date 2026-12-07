@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { Avatar } from 'antd';
+import { Avatar, theme } from 'antd';
 import { t } from '../i18n';
 
 /**
@@ -105,6 +105,7 @@ export default function UserAvatar({
   size?: number;
   style?: CSSProperties;
 }) {
+  const { token } = theme.useToken();
   const preset = avatarPreset(avatar);
   if (preset) {
     return (
@@ -127,7 +128,7 @@ export default function UserAvatar({
     );
   }
   return (
-    <Avatar size={size} style={{ background: '#1677ff', ...style }}>
+    <Avatar size={size} style={{ background: token.colorPrimary, ...style }}>
       {(name || '?').slice(0, 1).toUpperCase()}
     </Avatar>
   );

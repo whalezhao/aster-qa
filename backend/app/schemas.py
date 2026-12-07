@@ -83,16 +83,19 @@ class TeamOut(BaseModel):
     id: uuid.UUID
     name: str
     description: str | None
+    logo: str | None
 
 
 class TeamCreate(In):
     name: str = Field(min_length=1, max_length=128)
     description: str | None = None
+    logo: str | None = Field(default=None, max_length=32)
 
 
 class TeamUpdate(In):
     name: str | None = Field(default=None, min_length=1, max_length=128)
     description: str | None = None
+    logo: str | None = Field(default=None, max_length=32)
 
 
 class TeamMembershipOut(BaseModel):

@@ -18,6 +18,7 @@ import {
   type WebhookInput } from '../../api/webhooks';
 import type { Webhook, WebhookDelivery } from '../../api/types';
 import QaTable from '../../components/QaTable';
+import ListToolbar from '../../components/ListToolbar';
 
 export default function WebhooksTab({ tid }: { tid: string }) {
   const { message } = App.useApp();
@@ -86,28 +87,31 @@ export default function WebhooksTab({ tid }: { tid: string }) {
           </>
         }
       />
-      <Button
-        type="primary"
-        icon={<PlusOutlined />}
-        style={{ marginBottom: 16 }}
-        onClick={() => {
-          setEditing(null);
-          form.resetFields();
-          form.setFieldsValue({
-            events: ['task.signed'],
-            kind: 'generic',
-            include_yaml: false,
-            is_active: true,
-          });
-          setOpen(true);
-        }}
-      >
-        {t('新建 webhook')}
-      </Button>
-
-      <QaTable<Webhook>
+      <ListToolbar
         onRefresh={refetch}
         refreshing={isFetching}
+        actions={
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => {
+              setEditing(null);
+              form.resetFields();
+              form.setFieldsValue({
+                events: ['task.signed'],
+                kind: 'generic',
+                include_yaml: false,
+                is_active: true,
+              });
+              setOpen(true);
+            }}
+          >
+            {t('新建 webhook')}
+          </Button>
+        }
+      />
+
+      <QaTable<Webhook>
         rowKey="id"
         loading={isLoading}
         dataSource={hooks}

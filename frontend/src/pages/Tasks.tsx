@@ -3,8 +3,9 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Space, Switch, Tag, Tooltip, Typography } from 'antd';
 import QaTable from '../components/QaTable';
+import ListToolbar from '../components/ListToolbar';
 import { PageContainer } from '@ant-design/pro-components';
-import { PlusOutlined, SafetyCertificateOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { DeleteOutlined, PlusOutlined, SafetyCertificateOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import {
   createTask,
   deleteTask,
@@ -408,74 +409,10 @@ export default function Tasks() {
       header={{
         title: t('测试任务'),
         subTitle: t('一个任务 = 一组功能或用例的组合；勾选多个任务可以一次触发'),
-        extra: [
-          <Tooltip
-            key="assess"
-            title={
-              canTuneConcurrency
-                ? t('开启后，全部通过的批次不再调用模型做评估 —— 每批评估都是一次真实成本')
-                : t('只有测试团队管理员能调整')
-            }
-          >
-            <Space size={6}>
-              <Typography.Text type="secondary">{t('AI 评估')}</Typography.Text>
-              <Switch
-                size="small"
-                checked={appSettings?.ai_assess_failures_only}
-                disabled={!canTuneConcurrency || assessMutation.isPending}
-                loading={assessMutation.isPending}
-                onChange={(value) => assessMutation.mutate(value)}
-              />
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                {appSettings?.ai_assess_failures_only ? t('仅有失败时') : t('每批都评')}
-              </Typography.Text>
-            </Space>
-          </Tooltip>,
-          <Tooltip
-            key="concurrency"
-            title={
-              canTuneConcurrency
-                ? t('全局并发上限：所有 worker 加起来最多同时跑多少个 run（每个 run 一个浏览器）。改完 10 秒内生效。')
-                : t('只有测试团队管理员能调整并发数')
-            }
-          >
-            <Space size={6}>
-              <Typography.Text type="secondary">{t('全局执行并发')}</Typography.Text>
-              <Select
-                size="small"
-                style={{ width: 74 }}
-                value={appSettings?.max_concurrent_runs}
-                disabled={!canTuneConcurrency || concurrencyMutation.isPending}
-                loading={concurrencyMutation.isPending}
-                onChange={(value) => concurrencyMutation.mutate(value)}
-                options={[1, 2, 3, 4, 6, 8, 12, 16].map((n) => ({ value: n, label: String(n) }))}
-              />
-            </Space>
-          </Tooltip>,
-          <Tooltip
-            key="shard"
-            title={
-              canTuneConcurrency
-                ? t('一个系统里的用例按这个数量拆成多个 run 并行跑；0 表示不分片。只影响之后新建的执行。')
-                : t('只有测试团队管理员能调整分片')
-            }
-          >
-            <Space size={6}>
-              <Typography.Text type="secondary">{t('单 run 用例数')}</Typography.Text>
-              <Select
-                size="small"
-                style={{ width: 74 }}
-                value={appSettings?.run_shard_size}
-                disabled={!canTuneConcurrency || shardMutation.isPending}
-                loading={shardMutation.isPending}
-                onChange={(value) => shardMutation.mutate(value)}
-                options={[
-                  { value: 0, label: t('不分片') },
-                  ...[1, 2, 3, 4, 5, 8, 10, 20].map((n) => ({ value: n, label: String(n) })),
-                ]}
-              />
-            </Space>
-          </Tooltip>,
+      }}
+    >
+      <ListToolbar
+        actions={[
           // 这里原来是「快速回归」，点开那页和「新建任务」弹窗是同一件事 —— 换成
           // 勾选多个任务一次触发
           <Button
@@ -485,89 +422,190 @@ export default function Tasks() {
             loading={bulkRun.isPending}
             onClick={confirmBulkRun}
           >
-            {t('快速多任务执行')}
-            {selected.length > 0 ? t('（{n}）', { n: selected.length }) : ''}
+            {t('执行')}
+            {selected.length > 0 ? t('（n}）', { n: selected.length }) : ''}
           </Button>,
           <Button
             key="bulk-delete"
             danger
+            icon={<DeleteOutlined />}
             disabled={selected.length === 0}
             loading={bulkDelete.isPending}
             onClick={confirmBulkDelete}
           >
-            {t('批量删除')}
-            {selected.length > 0 ? t('（{n}）', { n: selected.length }) : ''}
+            {t('删除')}
+            {selected.length > 0 ? t('（n}）', { n: selected.length }) : ''}
           </Button>,
           <Button key="create" type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-            {t('新建任务')}
+            {t('新建')}
           </Button>,
-        ],
-      }}
-    >
-      <Space wrap style={{ marginBottom: 16 }}>
-        <Select
-          allowClear
-          placeholder={t('全部系统')}
-          style={{ minWidth: 180 }}
-          value={projectId}
-          onChange={(value) => updateParams({ project_id: value })}
-          options={projects.map((p) => ({ value: p.id, label: p.name }))}
-        />
-        <Segmented
-          value={stage}
-          onChange={(value) =>
-            updateParams({ stage: value === 'all' ? undefined : (value as string) })
-          }
-          options={[
-            { value: 'all', label: t('全部分期') },
-            { value: 'in_iteration', label: t('当前迭代') },
-            { value: 'released', label: t('正式') },
-          ]}
-        />
-        <Select
-          allowClear
-          placeholder={t('全部状态')}
-          style={{ minWidth: 140 }}
-          value={status}
-          onChange={(value) => updateParams({ status: value })}
-          options={statusOptions}
-        />
-        <Select
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          placeholder={t('全部创建人')}
-          style={{ minWidth: 160 }}
-          value={createdBy}
-          onChange={(value) => updateParams({ created_by: value })}
-          options={members.map((member) => ({
-            value: member.user_id,
-            label: member.user.display_name || member.user.username,
-          }))}
-        />
-        {me?.id && (
-          <Button
-            type={createdBy === me.id ? 'primary' : 'default'}
-            onClick={() =>
-              updateParams({ created_by: createdBy === me.id ? undefined : me.id })
-            }
-          >
-            {t('我的任务')}
-          </Button>
-        )}
-        <Input.Search
-          allowClear
-          placeholder={t('按任务名搜索')}
-          style={{ width: 220 }}
-          value={nameInput}
-          onChange={(event) => setNameInput(event.target.value)}
-          onSearch={(value) => updateParams({ name: value.trim() || undefined })}
-        />
-      </Space>
-
-      <QaTable<Task>
+        ]}
+        panel={{
+          label: t('配置'),
+          fields: [
+            {
+              label: t('AI 评估'),
+              node: (
+                <Tooltip
+                  title={
+                    canTuneConcurrency
+                      ? t('开启后，全部通过的批次不再调用模型做评估 —— 每批评估都是一次真实成本')
+                      : t('只有测试团队管理员能调整')
+                  }
+                >
+                  <Space size={6}>
+                    <Switch
+                      checked={appSettings?.ai_assess_failures_only}
+                      disabled={!canTuneConcurrency || assessMutation.isPending}
+                      loading={assessMutation.isPending}
+                      onChange={(value) => assessMutation.mutate(value)}
+                    />
+                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                      {appSettings?.ai_assess_failures_only ? t('仅有失败时') : t('每批都评')}
+                    </Typography.Text>
+                  </Space>
+                </Tooltip>
+              ),
+            },
+            {
+              label: t('全局执行并发'),
+              node: (
+                <Tooltip
+                  title={
+                    canTuneConcurrency
+                      ? t('全局并发上限：所有 worker 加起来最多同时跑多少个 run（每个 run 一个浏览器）。改完 10 秒内生效。')
+                      : t('只有测试团队管理员能调整并发数')
+                  }
+                >
+                  <Select
+                    style={{ width: 120 }}
+                    value={appSettings?.max_concurrent_runs}
+                    disabled={!canTuneConcurrency || concurrencyMutation.isPending}
+                    loading={concurrencyMutation.isPending}
+                    onChange={(value) => concurrencyMutation.mutate(value)}
+                    options={[1, 2, 3, 4, 6, 8, 12, 16].map((n) => ({
+                      value: n,
+                      label: String(n),
+                    }))}
+                  />
+                </Tooltip>
+              ),
+            },
+            {
+              label: t('单 run 用例数'),
+              node: (
+                <Tooltip
+                  title={
+                    canTuneConcurrency
+                      ? t('一个系统里的用例按这个数量拆成多个 run 并行跑；0 表示不分片。只影响之后新建的执行。')
+                      : t('只有测试团队管理员能调整分片')
+                  }
+                >
+                  <Select
+                    style={{ width: 120 }}
+                    value={appSettings?.run_shard_size}
+                    disabled={!canTuneConcurrency || shardMutation.isPending}
+                    loading={shardMutation.isPending}
+                    onChange={(value) => shardMutation.mutate(value)}
+                    options={[
+                      { value: 0, label: t('不分片') },
+                      ...[1, 2, 3, 4, 5, 8, 10, 20].map((n) => ({
+                        value: n,
+                        label: String(n),
+                      })),
+                    ]}
+                  />
+                </Tooltip>
+              ),
+            },
+          ],
+        }}
+        search={{
+          value: nameInput,
+          onChange: (value) => {
+            setNameInput(value);
+            updateParams({ name: value.trim() || undefined });
+          },
+          placeholder: t('按任务名搜索'),
+        }}
+        activeCount={[projectId, stage !== 'all', status, createdBy].filter(Boolean).length}
+        onReset={() => {
+          setNameInput('');
+          updateParams({
+            project_id: undefined,
+            stage: undefined,
+            status: undefined,
+            created_by: undefined,
+            name: undefined,
+          });
+        }}
         onRefresh={refetch}
         refreshing={isFetching}
+        filters={[
+          {
+            label: t('系统'),
+            node: (
+              <Select
+                allowClear
+                placeholder={t('全部系统')}
+                style={{ minWidth: 180 }}
+                value={projectId}
+                onChange={(value) => updateParams({ project_id: value })}
+                options={projects.map((p) => ({ value: p.id, label: p.name }))}
+              />
+            ),
+          },
+          {
+            label: t('分期'),
+            node: (
+              <Segmented
+                value={stage}
+                onChange={(value) =>
+                  updateParams({ stage: value === 'all' ? undefined : (value as string) })
+                }
+                options={[
+                  { value: 'all', label: t('全部分期') },
+                  { value: 'in_iteration', label: t('当前迭代') },
+                  { value: 'released', label: t('正式') },
+                ]}
+              />
+            ),
+          },
+          {
+            label: t('状态'),
+            node: (
+              <Select
+                allowClear
+                placeholder={t('全部状态')}
+                style={{ minWidth: 140 }}
+                value={status}
+                onChange={(value) => updateParams({ status: value })}
+                options={statusOptions}
+              />
+            ),
+          },
+          {
+            label: t('创建人'),
+            node: (
+              <Select
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                placeholder={t('全部创建人')}
+                style={{ minWidth: 160 }}
+                value={createdBy}
+                onChange={(value) => updateParams({ created_by: value })}
+                options={members.map((member) => ({
+                  value: member.user_id,
+                  label: member.user.display_name || member.user.username,
+                }))}
+              />
+            ),
+          },
+        ]}
+      />
+
+      <QaTable<Task>
         rowKey="id"
         loading={isLoading}
         dataSource={tasks}

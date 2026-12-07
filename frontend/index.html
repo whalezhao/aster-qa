@@ -6,10 +6,11 @@
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <title>Aster QA · AI 测试管理平台</title>
     <style>
-      /* React 挂载前先把底色定下来，避免深色模式下闪一下白屏 */
+      /* React 挂载前先把底色定下来，避免深色模式下闪一下白屏。
+         用和 main.tsx 里 colorBgLayout 一致的 zinc 中性色（原来偏蓝的 #f4f6fb 和整体色板不一致） */
       html, body, #root { min-height: 100%; }
-      body { margin: 0; background: #f4f6fb; }
-      html[data-theme='dark'] body { background: #141414; }
+      body { margin: 0; background: #fafafa; }
+      html[data-theme='dark'] body { background: #09090b; }
     </style>
     <script>
       // 与 src/theme/ThemeContext.tsx 的 initialMode 保持同一套规则

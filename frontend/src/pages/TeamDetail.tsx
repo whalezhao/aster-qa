@@ -21,7 +21,7 @@ export default function TeamDetail() {
 
   return (
     <ProCard
-      style={{ margin: 20 }}
+      style={{ margin: 24 }}
       title={team ? team.name : t('测试团队')}
       extra={<Link to="/teams">{t('返回测试团队列表')}</Link>}
     >

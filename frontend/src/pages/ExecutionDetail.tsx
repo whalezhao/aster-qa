@@ -104,7 +104,7 @@ export default function ExecutionDetail() {
   const allPassed = batch.total > 0 && batch.failed === 0 && batch.passed === batch.total;
 
   return (
-    <div style={{ padding: 20 }}>
+    <div style={{ padding: 24 }}>
       <Breadcrumb
         style={{ marginBottom: 12 }}
         items={[

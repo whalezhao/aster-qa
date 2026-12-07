@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { App, Button, Popconfirm, Space, Typography } from 'antd';
+import { App, Button, Form, Popconfirm, Space, Typography, theme } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { ModalForm, PageContainer, ProFormText, ProFormTextArea } from '@ant-design/pro-components';
 import { createTeam, deleteTeam, getTeams, updateTeam, type TeamInput } from '../api/teams';
@@ -10,12 +10,29 @@ import { PAGE, byText } from '../lib/table';
 import { t } from '../i18n';
 import type { Team } from '../api/types';
 import QaTable from '../components/QaTable';
+import ListToolbar from '../components/ListToolbar';
+import TeamMark, { TEAM_ICONS } from '../components/TeamMark';
+
+const iconButtonStyle = {
+  width: 42,
+  height: 42,
+  border: '2px solid transparent',
+  borderRadius: 10,
+  background: 'transparent',
+  cursor: 'pointer',
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: 0,
+} as const;
 
 export default function Teams() {
   const { message } = App.useApp();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Team | null>(null);
+  const [logo, setLogo] = useState<string | null>(null);
+  const { token } = theme.useToken();
 
   const { data: teams = [], isLoading, refetch, isFetching } = useQuery({ queryKey: ['teams'], queryFn: getTeams });
 
@@ -57,21 +74,32 @@ export default function Teams() {
       header={{
         title: t('测试团队'),
         subTitle: t('删除测试团队需要拥有者（owner）权限'),
-        extra: [
-          <Button key="create" type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-            {t('新建测试团队')}
-          </Button>,
-        ],
       }}
     >
-      <QaTable<Team>
+      <ListToolbar
         onRefresh={refetch}
         refreshing={isFetching}
+        actions={
+          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+            {t('新建')}
+          </Button>
+        }
+      />
+
+      <QaTable<Team>
         rowKey="id"
         loading={isLoading}
         dataSource={teams}
         pagination={PAGE}
         columns={[
+          {
+            // 没设图标就显示团队名首字母，所以这列不需要空的兜底
+            title: t('图标'),
+            dataIndex: 'logo',
+            width: 72,
+            align: 'center',
+            render: (_, record) => <TeamMark logo={record.logo} name={record.name} size={26} />,
+          },
           {
             title: t('名称'),
             dataIndex: 'name',
@@ -111,16 +139,51 @@ export default function Teams() {
       <ModalForm<TeamInput>
         title={editing ? t('编辑测试团队') : t('新建测试团队')}
         open={open}
-        onOpenChange={setOpen}
         modalProps={{ destroyOnHidden: true }}
         initialValues={
-          editing ? { name: editing.name, description: editing.description ?? undefined } : undefined
+          editing
+            ? { name: editing.name, description: editing.description ?? undefined }
+            : undefined
         }
+        onOpenChange={(v) => {
+          setOpen(v);
+          if (v) setLogo(editing?.logo ?? null);
+        }}
         onFinish={async (values) => {
-          await saveMutation.mutateAsync(values);
+          await saveMutation.mutateAsync({ ...values, logo });
           return true;
         }}
       >
+        <Form.Item label={t('团队图标')}>
+          <Space wrap>
+            <button
+              type="button"
+              onClick={() => setLogo(null)}
+              title={t('不用图标（显示首字母）')}
+              style={{
+                ...iconButtonStyle,
+                border: `2px solid ${logo === null ? token.colorPrimary : token.colorBorderSecondary}`,
+                fontWeight: 600,
+              }}
+            >
+              {(editing?.name ?? '?').slice(0, 1).toUpperCase()}
+            </button>
+            {TEAM_ICONS.map((icon) => (
+              <button
+                key={icon.key}
+                type="button"
+                onClick={() => setLogo(icon.key)}
+                title={icon.key}
+                style={{
+                  ...iconButtonStyle,
+                  border: `2px solid ${logo === icon.key ? token.colorPrimary : 'transparent'}`,
+                }}
+              >
+                <TeamMark logo={icon.key} size={34} />
+              </button>
+            ))}
+          </Space>
+        </Form.Item>
         <ProFormText
           name="name"
           label={t('名称')}

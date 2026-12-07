@@ -1,141 +1,19 @@
 /* 全局样式：只放 antd 覆盖和 AI 形象的动画，业务样式一律走组件内 token。 */
 
-/* ---------------------------------------------------------------- AI 形象动效（像素） */
-
+/* AI 形象（GIF）：容器只负责尺寸与 hover 反馈，动效在图片自己身上 */
 .qa-mascot {
   display: inline-block;
   line-height: 0;
-  --qa-bob-duration: 4.5s;
-}
-
-.qa-mascot svg {
-  overflow: visible;
-}
-
-.qa-mascot-body,
-.qa-mascot-eyes,
-.qa-mascot-shadow,
-.qa-mascot-antenna,
-.qa-mascot-core {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-/* 和 logo 同一套像素节奏：所有位移都走 steps，不做插值 */
-@keyframes qa-mascot-bob {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-1px);
-  }
-}
-.qa-mascot-body {
-  animation: qa-mascot-bob var(--qa-bob-duration) steps(1, end) infinite;
-}
-
-@keyframes qa-mascot-blink {
-  0%,
-  92%,
-  100% {
-    transform: scaleY(1);
-  }
-  94%,
-  97% {
-    transform: scaleY(0);
-  }
-}
-.qa-mascot-eyes {
-  animation: qa-mascot-blink 4.6s steps(1, end) infinite;
-}
-
-@keyframes qa-mascot-tick {
-  0%,
-  55%,
-  100% {
-    opacity: 1;
-  }
-  60%,
-  90% {
-    opacity: 0.15;
-  }
-}
-.qa-mascot-antenna {
-  animation: qa-mascot-tick 1.8s steps(1, end) infinite;
-}
-.qa-mascot-core {
-  animation: qa-mascot-tick 1.2s steps(1, end) infinite;
-}
-
-@keyframes qa-mascot-shadow {
-  0%,
-  100% {
-    transform: scaleX(1);
-    opacity: 1;
-  }
-  50% {
-    transform: scaleX(0.85);
-    opacity: 0.55;
-  }
-}
-.qa-mascot-shadow {
-  animation: qa-mascot-shadow var(--qa-bob-duration) steps(1, end) infinite;
-}
-
-/* 状态：思考时灯闪得快，开心时跳，警觉时左右抖 */
-.qa-mascot--thinking {
-  --qa-bob-duration: 3s;
-}
-.qa-mascot--thinking .qa-mascot-antenna,
-.qa-mascot--thinking .qa-mascot-core {
-  animation-duration: 0.8s;
-}
-
-@keyframes qa-mascot-hop {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  40% {
-    transform: translateY(-2px);
-  }
-}
-.qa-mascot--happy {
-  --qa-bob-duration: 2.4s;
-}
-.qa-mascot--happy .qa-mascot-body {
-  animation: qa-mascot-hop 1.2s steps(1, end) infinite;
-}
-
-@keyframes qa-mascot-shake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  25% {
-    transform: translateX(-1px);
-  }
-  75% {
-    transform: translateX(1px);
-  }
-}
-.qa-mascot--alert {
-  --qa-bob-duration: 1.8s;
-}
-.qa-mascot--alert .qa-mascot-body {
-  animation: qa-mascot-shake 0.9s steps(1, end) infinite;
-}
-.qa-mascot--alert .qa-mascot-antenna,
-.qa-mascot--alert .qa-mascot-core {
-  animation-duration: 0.6s;
 }
 
 /* 登录页：焦点用描边表达 —— 保留键盘可见焦点，但不要在静态页面上堆一层光晕 */
-.qa-login .ant-input-affix-wrapper-focused {
-  box-shadow: none;
-  outline: 2px solid #1677ff;
-  outline-offset: -1px;
+/* 登录框：用户名/密码统一用同一套细环，不再一个蓝描边一个无描边 */
+.qa-login-card .ant-input-affix-wrapper-focused,
+.qa-login-card .ant-input-focused,
+.qa-login-card .ant-input:focus {
+  box-shadow: 0 0 0 2px var(--qa-accent-soft) !important;
+  border-color: var(--qa-accent) !important;
+  outline: none !important;
 }
 
 /* 登录页的星芒背景：整体已有自转，这里再叠一层缓慢的呼吸，别让它像张静止图 */
@@ -159,92 +37,162 @@
 @media (prefers-reduced-motion: reduce) {
   .qa-mascot,
   .qa-mascot *,
-  .qa-logo,
-  .qa-logo *,
   .qa-login-texture-inner {
     animation: none !important;
   }
 }
 
-/* ---------------------------------------------------------------- 星芒 logo */
-
-.qa-logo {
-  display: inline-block;
-  line-height: 0;
-  overflow: visible;
-  --qa-spin-duration: 36s;
+/* 机器人的交互反馈：原来挂在星芒 logo 上，现在跟到机器人身上。
+   hover 轻微放大（有「被注意到」的感觉），按下回弹。 */
+.qa-mascot {
   transition: transform 0.18s ease;
 }
-
-.qa-logo svg {
-  overflow: visible;
+.qa-agent-trigger:hover .qa-mascot {
+  transform: scale(1.06);
 }
-
-.qa-logo-burst,
-.qa-logo-halo {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-/* 整体缓慢自转 —— 光条本身是静止的，转的是整个星芒 */
-.qa-logo-burst {
-  animation: qa-burst-spin var(--qa-spin-duration) linear infinite;
-}
-
-@keyframes qa-burst-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.qa-logo-halo {
-  animation: qa-logo-halo 3.8s ease-in-out infinite;
-}
-
-@keyframes qa-logo-halo {
-  0%,
-  100% {
-    opacity: 0.12;
-    transform: scale(0.9);
-  }
-  50% {
-    opacity: 0.34;
-    transform: scale(1.08);
-  }
-}
-
-/* 状态只改转速和光晕节奏，不换动作 —— 标记要稳 */
-.qa-logo--thinking {
-  --qa-spin-duration: 7s;
-}
-.qa-logo--happy {
-  --qa-spin-duration: 20s;
-}
-.qa-logo--happy .qa-logo-halo {
-  animation-duration: 2.2s;
-}
-.qa-logo--alert {
-  --qa-spin-duration: 14s;
-}
-.qa-logo--alert .qa-logo-halo {
-  animation-duration: 1.4s;
-}
-.qa-logo:hover {
-  --qa-spin-duration: 4s;
-}
-
-.qa-agent-trigger:active .qa-logo {
-  transform: scale(0.9);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .qa-logo,
-  .qa-logo * {
-    animation: none !important;
-  }
+.qa-agent-trigger:active .qa-mascot {
+  transform: scale(0.92);
 }
 
 /* ------------------------------------------------------------ AI 助手（顶栏） */
+
+/* 工作台的欢迎区：机器人铺满整张卡片，问候语叠在左上角，快捷键竖排在右侧。
+   高度跟着视口走一截。这个高度同时也是机器人的显示高度——相机竖向视场固定，
+   所以卡片越高机器人越大，卡片高度就是唯一的尺寸旋钮（GROW 只负责取景）。 */
+.qa-hero-card .ant-pro-card-body {
+  position: relative;
+}
+.qa-hero {
+  height: clamp(360px, 46vh, 540px);
+}
+.qa-hero-greet {
+  position: absolute;
+  top: 24px;
+  left: 32px;
+  max-width: min(560px, 52%);
+  pointer-events: none; /* 让点击落到卡片的机器人上 */
+}
+.qa-hero-greet .ant-typography,
+.qa-hero-greet .ant-space,
+.qa-hero-greet .ant-tag {
+  pointer-events: auto;
+}
+.qa-hero-actions {
+  position: absolute;
+  top: 24px;
+  right: 20px;
+  width: 260px;
+}
+/* 三条快捷键等宽：antd 默认让每个 item 按内容自适应，标题短的那条会窄一截 */
+.qa-hero-actions .ant-prompts-item {
+  width: 100%;
+  box-sizing: border-box;
+}
+.qa-hero .qa-agent {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.qa-hero .qa-agent-trigger {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+/* 铺满整条时不要再整个放大/上浮，否则整条机器人会跟着动，像图片在抖 */
+.qa-hero .qa-agent-trigger:hover .qa-mascot {
+  transform: none;
+}
+.qa-hero .qa-agent-trigger:hover {
+  transform: none;
+}
+.qa-hero .qa-agent-trigger:active .qa-mascot {
+  transform: none;
+}
+/* 有执行在跑时的绿点：别贴在整条的角落，挪到机器人底部 */
+.qa-hero .qa-agent-pulse {
+  right: auto;
+  bottom: 8px;
+  left: 50%;
+  margin-left: -4px;
+}
+/* 工作台的气泡改成「机器人在说话」。
+   相机视场固定、机器人水平居中且宽度恒为卡片宽的 ~21%，所以它左边缘一直在 39.6%
+   那根线上。气泡的两头都按百分比钉死：左 20px 不贴卡片边，右边缘钉在 36%，
+   永远停在机器人左边；卡片变窄一起缩，不用 JS 去量。
+   顶部那套是挂在卡片左下角、还溢出卡片外的，这里全部覆盖掉。 */
+.qa-hero .qa-agent-bubble {
+  top: 32%;
+  right: 64%;
+  left: 20px;
+  width: auto;
+}
+/* 尾巴从顶端挪到右边缘，指向机器人的头 */
+.qa-hero .qa-agent-tail {
+  top: 30px;
+  right: -5px;
+  left: auto;
+}
+
+/* 首屏骨架屏：照 AppShell 的尺寸摆位（侧栏 226px / 顶栏 56px / 内容 24px 内边距），
+   换到真界面时布局不跳。这一组数要跟着 AppShell 的 siderWidth 一起改。 */
+.qa-skeleton {
+  display: flex;
+  min-height: 100vh;
+}
+.qa-skeleton-sider {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  flex: none;
+  width: 226px;
+  padding: 16px;
+}
+.qa-skeleton-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+}
+.qa-skeleton-nav-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.qa-skeleton-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.qa-skeleton-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  height: 56px;
+  padding: 0 16px 0 24px;
+}
+.qa-skeleton-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px;
+}
+.qa-skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+/* 窄屏收起侧栏，和后端断点保持一致 */
+@media (max-width: 768px) {
+  .qa-skeleton-sider {
+    display: none;
+  }
+  .qa-skeleton-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 
 .qa-agent {
   position: relative;
@@ -503,23 +451,6 @@ html[data-theme='dark'] .ant-pro-layout .ant-pro-sider {
 .ant-pro-layout .ant-pro-sider .ant-menu-item:has(a.qa-menu-active) .anticon,
 .ant-pro-layout a.qa-menu-active {
   color: #1677ff !important;
-}
-
-/* logo 区 */
-.qa-logo-link {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-inline: 6px;
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.qa-logo-link h1 {
-  margin: 0 !important;
-  font-size: 16px !important;
-  font-weight: 700 !important;
-  letter-spacing: 0.2px;
 }
 
 /* 顶栏：轻阴影，和内容区拉开层次 */
@@ -2723,6 +2654,8 @@ html[data-theme='dark'] .qa-step-links path.is-active {
 .qa-debug-replay .ant-alert {
   height: 100%;
   overflow: hidden;
+  /* 这个 Alert 撑满整个面板、正文是可滚动列表，图标必须留在顶部 */
+  align-items: flex-start;
 }
 /* 步骤多时必须让描述区成为可滚动区域：内容区有确定高度，
    描述区 flex 撑满剩余空间，否则 Alert 会直接裁掉后面的步骤 */
@@ -2759,4 +2692,708 @@ html[data-theme='dark'] .qa-step-links path.is-active {
 .qa-debug-splitter:hover::after,
 .qa-debug-splitter:focus-visible::after {
   background: rgba(80, 100, 180, 0.55);
+}
+
+/* ---------------------------------------------------------------- shadcn 风格覆盖 */
+/* 只用 CSS 变量和 token 对齐 shadcn 的 zinc 色阶；组件实现保持 antd 不变。
+   所有覆盖集中在文件末尾，避免影响上面已有的 qa-* 业务样式。 */
+
+:root,
+html[data-theme='light'] {
+  --qa-accent: #18181b;
+  --qa-accent-soft: rgba(24, 24, 27, 0.07);
+  --qa-accent-border: rgba(24, 24, 27, 0.14);
+  --qa-surface: #ffffff;
+  --qa-surface-muted: #fafafa;
+  --qa-border: #e4e4e7;
+  --qa-text-muted: #52525b;
+  --qa-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --qa-shadow-md: 0 4px 12px 0 rgba(0, 0, 0, 0.07);
+}
+
+html[data-theme='dark'] {
+  --qa-accent: #fafafa;
+  --qa-accent-soft: rgba(250, 250, 250, 0.1);
+  --qa-accent-border: rgba(250, 250, 250, 0.22);
+  --qa-surface: #18181b;
+  --qa-surface-muted: #1f1f22;
+  --qa-border: #3f3f46;
+  --qa-text-muted: #a1a1aa;
+  --qa-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --qa-shadow-md: 0 4px 12px 0 rgba(0, 0, 0, 0.5);
+}
+
+/* 侧栏：菜单选中态从蓝紫渐变换成中性色胶囊，整体更克制 */
+.ant-pro-layout .ant-pro-sider .ant-menu-item-selected,
+.ant-pro-layout .ant-pro-sider .ant-menu-item:has(a.qa-menu-active) {
+  background: var(--qa-accent-soft);
+  font-weight: 600;
+}
+.ant-pro-layout .ant-pro-sider .ant-menu-item-selected .anticon,
+.ant-pro-layout .ant-pro-sider .ant-menu-item:has(a.qa-menu-active) .anticon,
+.ant-pro-layout a.qa-menu-active {
+  color: var(--qa-accent) !important;
+}
+.ant-pro-layout .ant-pro-sider .ant-menu-item::after {
+  display: none;
+}
+
+/* 主内容区背景更接近 shadcn 的 zinc-50 / zinc-950 */
+.ant-pro-layout .ant-pro-sider {
+  background: var(--qa-surface) !important;
+}
+.ant-pro-layout .ant-pro-content {
+  background: var(--qa-surface-muted) !important;
+}
+.ant-pro-layout .ant-pro-header {
+  background: var(--qa-surface) !important;
+}
+
+/* 卡片：细边框 + 极轻阴影，替代 antd 默认的中灰描边 */
+.ant-card {
+  border-color: var(--qa-border) !important;
+  box-shadow: var(--qa-shadow-sm) !important;
+}
+
+/* 通用控件：按钮/输入框统一 8px 圆角、去掉强阴影 */
+.ant-btn-primary,
+.ant-btn-default,
+.ant-input,
+.ant-input-number,
+.ant-select-selector,
+.ant-picker {
+  box-shadow: none !important;
+}
+
+/* 主按钮在浅色下是深墨色，深色下是浅灰白 */
+.ant-btn-primary:not(:disabled) {
+  background: var(--qa-accent);
+  border-color: var(--qa-accent);
+  color: var(--qa-surface);
+}
+.ant-btn-primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--qa-accent) 85%, transparent);
+  border-color: color-mix(in srgb, var(--qa-accent) 85%, transparent);
+}
+
+/* 标签：弱化的边框和背景，少一点彩色 */
+.ant-tag {
+  border-radius: 6px;
+}
+
+/* 表格：去掉斑马纹的强对比，表头更干净 */
+.ant-table-thead > tr > th {
+  background: var(--qa-surface-muted) !important;
+  font-weight: 600;
+}
+/* 表头一律不换行：列挤窄时「任务」这类两字标题会竖排成一字一行。
+   列宽不够时宁可让表格横向滚动（见 scroll.x），也不要拆字。 */
+.ant-table-thead > tr > th,
+.ant-table-thead > tr > th .ant-table-column-title,
+.ant-table-thead > tr > th .ant-table-column-sorters {
+  white-space: nowrap;
+}
+
+/* 表格整体作为一张卡片：外框 + 圆角，表头/行分隔线都收在框内
+   （参考 shadcn data-table 的 <div class="rounded-md border"> 容器） */
+.ant-pro-table .ant-pro-card {
+  border: 1px solid var(--qa-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+/* Alert：按 shadcn Alert 的比例重排（px-4 py-3 text-sm，图标 16px，标题 font-medium）。
+   底色/边框改成低饱和的淡淡一层，antd 默认那套整块高饱和色底 + 亮色描边太重。
+   语义色直接写死 hex：这个项目没开 antd 的 CSS 变量，拿不到 colorWarning 之类。 */
+.ant-alert {
+  padding: 12px 16px;
+  border-radius: 10px;
+  /* antd 给带 description 的 Alert 设了 flex-start，图标会贴在第一行上；
+     两行以内居中更好看。调试台那个撑满面板的可滚动列表单独再改回顶部对齐。 */
+  align-items: center;
+}
+.ant-alert-warning {
+  background: color-mix(in srgb, #d97706 7%, var(--qa-surface));
+  border-color: color-mix(in srgb, #d97706 24%, var(--qa-surface));
+}
+.ant-alert-success {
+  background: color-mix(in srgb, #16a34a 7%, var(--qa-surface));
+  border-color: color-mix(in srgb, #16a34a 24%, var(--qa-surface));
+}
+.ant-alert-error {
+  background: color-mix(in srgb, #dc2626 7%, var(--qa-surface));
+  border-color: color-mix(in srgb, #dc2626 24%, var(--qa-surface));
+}
+.ant-alert-info {
+  background: color-mix(in srgb, #2563eb 7%, var(--qa-surface));
+  border-color: color-mix(in srgb, #2563eb 24%, var(--qa-surface));
+}
+.ant-alert-with-description {
+  padding: 12px 16px;
+}
+.ant-alert .ant-alert-icon {
+  font-size: 16px;
+  margin-inline-end: 10px;
+  /* antd 给了 line-height: 0，图标会和第一行文字差半个像素 */
+  line-height: 22px;
+}
+/* 选择器必须带上 -with-description：antd 那条是两级类，单级压不过 */
+.ant-alert-with-description .ant-alert-message {
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 2px;
+}
+.ant-alert-with-description .ant-alert-description,
+.ant-alert-description {
+  color: var(--qa-text-muted);
+}
+
+/* 输入聚焦环：shadcn 那种细环 */
+.ant-input:focus,
+.ant-input-focused,
+.ant-select-focused .ant-select-selector,
+.ant-picker-focused {
+  box-shadow: 0 0 0 2px var(--qa-accent-soft) !important;
+  border-color: var(--qa-accent-border) !important;
+}
+
+/* 原有的蓝紫渐变装饰收敛为中性色，避免和新 token 打架 */
+.qa-agent-bubble::before {
+  background: linear-gradient(90deg, #a1a1aa, #52525b);
+}
+.qa-ai-card::before {
+  background: conic-gradient(
+    from var(--qa-glow-angle),
+    rgba(113, 113, 122, 0) 0deg,
+    rgba(113, 113, 122, 0.35) 55deg,
+    rgba(113, 113, 122, 0.45) 110deg,
+    rgba(113, 113, 122, 0) 165deg,
+    rgba(113, 113, 122, 0) 360deg
+  );
+}
+.qa-ai-card::after {
+  background: linear-gradient(
+    100deg,
+    rgba(113, 113, 122, 0) 0%,
+    rgba(113, 113, 122, 0.05) 45%,
+    rgba(113, 113, 122, 0.07) 55%,
+    rgba(113, 113, 122, 0) 100%
+  );
+}
+.qa-report-md h2::before {
+  background: linear-gradient(180deg, #71717a, #3f3f46);
+}
+
+/* 欢迎卡：恢复原来的浅蓝紫渐变，不再用中性灰 */
+.qa-ai-card {
+  background: linear-gradient(135deg, #eef2ff 0%, #ffffff 55%) !important;
+}
+html[data-theme='dark'] .qa-ai-card {
+  background: linear-gradient(135deg, #1e2238 0%, #18181b 55%) !important;
+}
+
+/* 下拉/选择器选中态：shadcn 的浅灰底 + 正常文字，不用近黑主色做背景 */
+.ant-dropdown-menu-item-selected,
+.ant-dropdown-menu-submenu-title-selected,
+.ant-select-item-option-selected:not(.ant-select-item-option-disabled),
+.ant-menu-item-selected > span,
+.ant-select-dropdown .ant-select-item-option-selected {
+  background: var(--qa-accent-soft) !important;
+  color: var(--qa-accent) !important;
+  font-weight: 500 !important;
+}
+.ant-dropdown-menu-item-selected .anticon,
+.ant-select-item-option-selected .ant-select-item-option-state-icon {
+  color: var(--qa-accent) !important;
+}
+.ant-dropdown-menu-item:hover:not(.ant-dropdown-menu-item-disabled),
+.ant-select-item-option-active:not(.ant-select-item-option-disabled) {
+  background: var(--qa-accent-soft) !important;
+}
+
+/* ---------------------------------------------------------------- 测试执行态动效 */
+/* 只作用在运行中的批次/进度条，静态页面完全安静，不做装饰性动画。 */
+
+/* 进度条：一道更亮的扫描光带从左向右循环，暗示「正在跑」而不是单纯百分比 */
+.ant-progress-status-active .ant-progress-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 100%
+  );
+  width: 40%;
+  animation: qa-progress-scan 1.6s linear infinite;
+}
+.ant-progress-bg {
+  position: relative;
+  overflow: hidden;
+}
+@keyframes qa-progress-scan {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(350%);
+  }
+}
+
+/* processing 状态的 Tag / 小圆点：呼吸式微光，测试平台里一眼能看出「活」的状态 */
+.ant-tag-processing,
+.ant-badge-status-processing .ant-badge-status-dot {
+  animation: qa-status-breathe 2s ease-in-out infinite;
+}
+@keyframes qa-status-breathe {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgba(24, 24, 27, 0.18);
+  }
+  50% {
+    opacity: 0.72;
+    box-shadow: 0 0 0 4px rgba(24, 24, 27, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ant-progress-status-active .ant-progress-bg::after,
+  .ant-tag-processing,
+  .ant-badge-status-processing .ant-badge-status-dot {
+    animation: none !important;
+  }
+}
+
+/* 聚焦时去掉浏览器/antd 的粗描边，只保留细环（上面已有的 box-shadow 规则） */
+.ant-input-affix-wrapper:focus,
+.ant-input-affix-wrapper-focused,
+.ant-input:focus,
+.ant-select-focused .ant-select-selector,
+.ant-picker-focused,
+.ant-textarea-affix-wrapper-focused,
+.ant-input-number-focused,
+.ant-btn:focus,
+.ant-btn:focus-visible {
+  outline: none !important;
+}
+
+/* ---------------------------------------------------------------- 登录页：流动极光 + 液态毛玻璃 */
+/* 更饱和的彩色光斑，用 transform 在视口内做大幅位移，肉眼能明显看到色块在流动。
+   两层反向叠加，形成极光般的色彩交汇。 */
+
+/* 第一层：饱和的蓝/紫/青光斑，缓慢绕场漂移 */
+.qa-login::before {
+  content: '';
+  position: absolute;
+  top: -30%;
+  left: -30%;
+  width: 160%;
+  height: 160%;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse 30% 40% at 30% 35%, rgba(79, 140, 255, 0.55), transparent 60%),
+    radial-gradient(ellipse 26% 36% at 70% 60%, rgba(139, 92, 255, 0.50), transparent 60%),
+    radial-gradient(ellipse 32% 30% at 50% 85%, rgba(56, 189, 248, 0.42), transparent 60%);
+  filter: blur(50px);
+  animation: qa-aurora-drift-a 20s ease-in-out infinite alternate;
+}
+html[data-theme='dark'] .qa-login::before {
+  background:
+    radial-gradient(ellipse 30% 40% at 30% 35%, rgba(79, 140, 255, 0.40), transparent 60%),
+    radial-gradient(ellipse 26% 36% at 70% 60%, rgba(139, 92, 255, 0.34), transparent 60%),
+    radial-gradient(ellipse 32% 30% at 50% 85%, rgba(56, 189, 248, 0.28), transparent 60%);
+}
+@keyframes qa-aurora-drift-a {
+  0%   { transform: translate(0%, 0%) rotate(0deg) scale(1); }
+  33%  { transform: translate(12%, -8%) rotate(6deg) scale(1.1); }
+  66%  { transform: translate(-6%, 6%) rotate(-5deg) scale(0.95); }
+  100% { transform: translate(8%, 12%) rotate(4deg) scale(1.05); }
+}
+
+/* 第二层：青绿/粉紫光斑反向漂移，叠加出流动的层次 */
+.qa-login::after {
+  content: '';
+  position: absolute;
+  top: -25%;
+  left: -25%;
+  width: 150%;
+  height: 150%;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse 28% 36% at 60% 25%, rgba(45, 212, 191, 0.32), transparent 60%),
+    radial-gradient(ellipse 30% 30% at 30% 70%, rgba(244, 114, 182, 0.22), transparent 60%);
+  filter: blur(60px);
+  animation: qa-aurora-drift-b 26s ease-in-out infinite alternate-reverse;
+}
+html[data-theme='dark'] .qa-login::after {
+  opacity: 0.7;
+}
+@keyframes qa-aurora-drift-b {
+  0%   { transform: translate(0%, 0%) rotate(0deg) scale(1); }
+  40%  { transform: translate(-10%, 10%) rotate(-8deg) scale(1.08); }
+  70%  { transform: translate(8%, -6%) rotate(5deg) scale(0.94); }
+  100% { transform: translate(-4%, -10%) rotate(-4deg) scale(1.06); }
+}
+
+/* 登录卡片：更透明，毛玻璃后能明显看到极光流动 */
+.qa-login-card {
+  background: rgba(255, 255, 255, 0.30) !important;
+  border: 1px solid rgba(255, 255, 255, 0.6) !important;
+  box-shadow:
+    0 12px 40px rgba(30, 40, 80, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7) !important;
+  backdrop-filter: blur(12px) saturate(1.2);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+}
+html[data-theme='dark'] .qa-login-card {
+  background: rgba(28, 28, 34, 0.30) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+/* 登录页内容浮在极光之上 */
+.qa-login > div,
+.qa-login > form {
+  position: relative;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qa-login::before,
+  .qa-login::after {
+    animation: none;
+  }
+}
+
+/* 登录表单：标签紧贴输入框，行间紧凑 */
+.qa-login-card .ant-form-item {
+  margin-bottom: 14px !important;
+}
+.qa-login-card .ant-form-item-label {
+  padding-bottom: 6px !important;
+}
+.qa-login-card .ant-form-item-label > label {
+  height: 22px !important;
+  line-height: 22px !important;
+  font-size: 14px;
+}
+.qa-login-card .ant-input-affix-wrapper,
+.qa-login-card .ant-input {
+  border-radius: 10px !important;
+}
+
+/* 侧栏选中项：整颗胶囊高亮，内部文字/图标不要再单独加背景 */
+.ant-pro-layout .ant-pro-sider .ant-menu-item-selected > span,
+.ant-pro-layout .ant-pro-sider .ant-menu-item-selected .ant-menu-title-content,
+.ant-pro-layout .ant-pro-sider .ant-menu-item-selected a {
+  background: transparent !important;
+}
+
+/* 侧栏分组标题：shadcn 风格的小号灰字，不抢子项注意力 */
+.ant-pro-layout .ant-pro-sider .ant-menu-item-group-title {
+  padding: 14px 22px 6px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--qa-text-tertiary, rgba(120, 128, 145, 0.9));
+  text-transform: none;
+}
+.ant-pro-layout .ant-pro-sider .ant-menu-item-group:first-child .ant-menu-item-group-title {
+  padding-top: 6px;
+}
+
+/* 侧栏顶部：团队切换（参考 shadcn 的 workspace switcher） */
+/* ProLayout 默认给 logo 区 16px 上下留白，这里压扁，省出的高度留给菜单 */
+.ant-pro-layout .ant-pro-sider-logo {
+  height: auto;
+  padding-block: 6px;
+}
+.qa-sider-header {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 8px;
+}
+.qa-team-switcher {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  /* 左 6px 让图标左沿正对菜单图标（菜单图标 x=34），右 2px 让箭头更靠右 */
+  padding: 4px 2px 4px 6px;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ant-color-text, #18181b);
+  text-align: left;
+}
+/* 团队切换不给底色：hover / 展开的反馈放在箭头上（文字已是近黑，再加深看不出来） */
+.qa-team-switcher:hover,
+.qa-team-switcher.ant-dropdown-open,
+.qa-team-switcher:active {
+  background: transparent;
+}
+.qa-team-switcher:hover .qa-team-switcher-caret,
+.qa-team-switcher.ant-dropdown-open .qa-team-switcher-caret {
+  color: var(--ant-color-text, #18181b);
+}
+.qa-team-switcher:focus-visible {
+  outline: 2px solid var(--qa-accent-border);
+  outline-offset: 2px;
+}
+.qa-team-switcher-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 线性上下箭头，紧凑一些，不叠描边（加粗会糊）。
+   横向拉宽只能用 scaleX：antd 图标带 viewBox，改 CSS 宽度会等比缩回去 */
+.qa-team-switcher-caret {
+  display: inline-flex;
+  flex: none;
+  flex-direction: column;
+  font-size: 9px;
+  line-height: 0.9;
+  color: var(--ant-color-text-tertiary, #71717a);
+}
+.qa-team-switcher-caret svg {
+  transform: scaleX(1.5);
+}
+/* 团队下拉里当前团队只打勾，不要灰底块（要压过上面的全局 !important） */
+.qa-team-menu .ant-dropdown-menu-item-selected,
+.qa-team-menu .ant-dropdown-menu-item:hover {
+  background: transparent !important;
+}
+
+/* 团队下拉：宽度由 JS 按触发器实测宽度设成同宽，行内名称靠左、勾选标记贴右 */
+.qa-team-menu .ant-dropdown-menu {
+  min-width: 0;
+  padding: 6px;
+}
+.qa-team-menu .ant-dropdown-menu-item {
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+.qa-team-menu .ant-dropdown-menu-item .ant-dropdown-menu-title-content {
+  width: 100%;
+}
+.qa-team-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* 图标比旁边的文字更深，读起来是「深色图标 + 次要色文字」 */
+.ant-pro-layout .ant-pro-sider .ant-menu-item:not(.ant-menu-item-selected) .anticon {
+  color: var(--ant-color-text, #18181b);
+}
+
+/* 折叠态：antd 给项留了左右 4px 边距（width: calc(100% - 8px)），图标因此偏离
+   侧栏中线；这里压平边距并撑满，让图标正对中线 */
+.ant-pro-sider-collapsed .ant-pro-sider-menu .ant-menu-item {
+  width: 100%;
+  margin-inline: 0;
+  padding-inline: 0;
+  justify-content: center;
+}
+
+/* 折叠时只显示团队 logo */
+.ant-pro-sider-collapsed .qa-team-switcher-name,
+.ant-pro-sider-collapsed .qa-team-switcher-caret {
+  display: none;
+}
+.ant-pro-sider-collapsed .qa-team-switcher {
+  justify-content: center;
+  padding-inline: 0;
+}
+/* 折叠时用户区只留头像 */
+.ant-pro-sider-collapsed .qa-sider-user-name {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- 列表页统一工具栏 */
+
+.qa-list-toolbar {
+  margin-bottom: 16px;
+}
+.qa-list-toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+/* 搜索框占左侧可用空间，可伸缩；和 shadcn 的 toolbar 一致 */
+.qa-list-search {
+  flex: 1 1 240px;
+  min-width: 200px;
+  max-width: 360px;
+}
+.qa-list-filters-inline {
+  flex: 0 1 auto;
+}
+/* 右侧动作贴右边缘 */
+.qa-list-actions {
+  margin-left: auto;
+}
+.qa-list-filter-panel {
+  margin-top: 12px;
+}
+.qa-list-filter-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+/* 弹窗标题 + 右侧灰色说明，同一行且在窄屏能换行 */
+.qa-modal-title {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+/* 过滤面板里的字段：标签在上、控件在下，自动换行 */
+.qa-field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 20px;
+}
+.qa-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.qa-field > .ant-select,
+.qa-field > .ant-picker,
+.qa-field > .ant-segmented,
+.qa-field > .ant-input-affix-wrapper,
+.qa-field > .ant-input {
+  width: 100%;
+}
+.qa-field-label {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--qa-text-muted);
+}
+
+/* ---------------------------------------------------------------- 页头副标题与分页 */
+
+/* 副标题换行到标题下方（原来和标题同行，长文案被截断） */
+.ant-pro-page-container-warp-page-header .ant-page-header-heading-left {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-bottom: 0;
+}
+.ant-pro-page-container-warp-page-header .ant-page-header-heading-sub-title {
+  margin-inline-start: 0;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  height: auto;
+  max-width: none;
+}
+.ant-pro-page-container-warp-page-header .ant-page-header-heading-title {
+  margin-bottom: 0;
+}
+
+/* 分页原来紧贴卡片右下角（卡片 body 无内边距），补上边距；
+   右侧和表头最后一列的 padding-inline-end 对齐 */
+.ant-pro-table .ant-table-wrapper .ant-table-pagination.ant-pagination {
+  margin-block: 16px;
+  margin-inline: 0 16px;
+}
+
+/* 首列/末列留出和工具栏（24px）一致的内边距：
+   小尺寸表格每格只有 8px，表格又被卡片包住，首列标题会贴着边框 */
+.ant-pro-table .ant-table-wrapper .ant-table-thead > tr > th:first-child,
+.ant-pro-table .ant-table-wrapper .ant-table-tbody > tr > td:first-child {
+  padding-inline-start: 16px;
+}
+.ant-pro-table .ant-table-wrapper .ant-table-thead > tr > th:last-child,
+.ant-pro-table .ant-table-wrapper .ant-table-tbody > tr > td:last-child {
+  padding-inline-end: 16px;
+}
+/* 「10 条/页」下拉和页码对齐：页码是 27px，antd 的 select 默认按 32px 渲染，
+   在 mini 分页里高出一截，这里收到同高 */
+.ant-pro-table .ant-table-pagination .ant-pagination-options .ant-select-single {
+  height: 27px;
+}
+.ant-pro-table .ant-table-pagination .ant-pagination-options .ant-select-single .ant-select-selector {
+  height: 27px;
+  align-items: center;
+}
+
+/* ---------------------------------------------------------------- 工作台 */
+
+/* 指标卡：shadcn Card 的版式 —— 灰字小标题 / 大号数字 / 说明，左对齐 */
+.qa-stat-card .ant-pro-card-body {
+  padding: 20px 24px;
+}
+.qa-stat-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--qa-text-muted);
+}
+.qa-stat-value {
+  margin-top: 8px;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 36px;
+  letter-spacing: -0.02em;
+}
+.qa-stat-hint {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--qa-text-muted);
+}
+
+/* 最近执行：行与行之间用细分隔线，不再是漂浮的一段段 */
+.qa-dash-list {
+  display: flex;
+  flex-direction: column;
+}
+.qa-dash-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  color: inherit;
+  border-bottom: 1px solid var(--qa-border);
+}
+.qa-dash-list > .qa-dash-row:last-child {
+  border-bottom: none;
+}
+.qa-dash-row:hover {
+  background: var(--qa-surface-muted);
+}
+.qa-dash-row:hover .ant-typography {
+  color: inherit;
+}
+
+/* 卡片内的空状态提示：统一留白，不再是一行贴着卡边的灰字 */
+.qa-empty-hint {
+  padding: 20px 0;
+  font-size: 13px;
+  color: var(--qa-text-muted);
+}
+
+/* 顶层卡片补上 shadcn Card 的 1px 描边。
+   原先底色偏蓝（#f4f6fb），白卡靠色差就能分开；底色改成中性色后必须靠描边。
+   只加最外层：统计页有一堆嵌套卡片，全都描边会变成一圈套一圈。 */
+.ant-pro-card:not(.ant-pro-card .ant-pro-card) {
+  border: 1px solid var(--qa-border);
 }

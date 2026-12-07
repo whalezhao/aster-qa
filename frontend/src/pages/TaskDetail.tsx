@@ -181,7 +181,7 @@ export default function TaskDetail() {
 
   return (
     <ProCard
-      style={{ margin: 20 }}
+      style={{ margin: 24 }}
       title={task ? task.name : t('任务')}
       extra={
         <Space>
