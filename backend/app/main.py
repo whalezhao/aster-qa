@@ -4,9 +4,10 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 
+import yaml
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy import text
 
 from .ai_review import assess_loop
@@ -173,6 +174,15 @@ async def request_context(request: Request, call_next):
             request_id,
         )
     return response
+
+
+@app.get("/openapi.yaml", include_in_schema=False)
+async def openapi_yaml():
+    """YAML 版 OpenAPI；FastAPI 默认只给 /openapi.json。"""
+    return Response(
+        yaml.safe_dump(app.openapi(), allow_unicode=True, sort_keys=False),
+        media_type="application/yaml",
+    )
 
 
 @app.get("/health")

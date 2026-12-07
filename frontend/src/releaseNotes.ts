@@ -23,6 +23,36 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.17',
+    date: '2026-12-07',
+    items: [
+      {
+        category: 'feature',
+        title: '全新界面风格',
+        description:
+          '整体界面重排为 shadcn 风格：统一中性配色、圆角与阴影，侧栏改为通顶布局并把团队切换移到顶部，列表页和表单页的工具栏、表头与选中态也一并统一；登录页换成流动极光背景和毛玻璃卡片。',
+      },
+      {
+        category: 'feature',
+        title: 'AI 形象升级为机器人',
+        description:
+          '侧栏 AI 形象换成会动的机器人，工作台欢迎区加入 3D 机器人；系统开启「减少动态效果」或设备不支持 WebGL 时自动回退为静态/2D 形象。',
+      },
+      {
+        category: 'improvement',
+        title: '首屏加载改用骨架屏',
+        description:
+          '进入系统时按页面布局显示骨架屏，替换原来的居中转圈，加载过程不再白屏或闪烁。',
+      },
+      {
+        category: 'feature',
+        title: '后台接口支持 OpenAPI YAML 导出',
+        description:
+          '平台接口在原有 /openapi.json 基础上新增 /openapi.yaml，内容和 JSON 完全一致，方便直接导入接口测试工具或生成客户端。',
+      },
+    ],
+  },
+  {
     version: '0.6.16',
     date: '2026-12-04',
     items: [
