@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Breadcrumb, Button, Form, Input, Modal, Popconfirm, Select, Space, Switch, Tag, Typography } from 'antd';
@@ -39,6 +39,7 @@ export default function FeatureDetail() {
   const { message } = App.useApp();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [caseRuntime, setCaseRuntime] = useState<string | undefined>();
   const [form] = Form.useForm<CaseFormValues>();
 
   const { data: feature } = useQuery({ queryKey: ['feature', fid], queryFn: () => getFeature(fid) });
@@ -54,6 +55,10 @@ export default function FeatureDetail() {
     : [];
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['cases', fid] });
+  const visibleCases = useMemo(
+    () => (caseRuntime ? cases.filter((item) => item.runtime === caseRuntime) : cases),
+    [cases, caseRuntime],
+  );
 
   const saveMutation = useMutation({
     mutationFn: (v: CaseFormValues) =>
@@ -137,6 +142,19 @@ export default function FeatureDetail() {
         title={t('测试用例')}
         extra={
           <Space>
+            <Select
+              allowClear
+              size="small"
+              placeholder={t('全部类型')}
+              style={{ width: 120 }}
+              value={caseRuntime}
+              onChange={setCaseRuntime}
+              options={[
+                { value: 'web', label: 'Web' },
+                { value: 'api', label: 'API' },
+                { value: 'mixed', label: t('混合') },
+              ]}
+            />
             {/* 主入口走对话生成 —— 不用懂 YAML 也能建用例 */}
             <Button
               type="primary"
@@ -164,7 +182,7 @@ export default function FeatureDetail() {
           refreshing={isFetching}
           rowKey="id"
           loading={isLoading}
-          dataSource={cases}
+          dataSource={visibleCases}
           pagination={PAGE}
           columns={[
             {
@@ -175,6 +193,8 @@ export default function FeatureDetail() {
               render: (name: string, r) => (
                 <Space size={4}>
                   <Link to={`/cases/${r.id}/ai`}>{name}</Link>
+                  {r.runtime === 'api' && <Tag color="blue">API</Tag>}
+                  {r.runtime === 'mixed' && <Tag color="purple">{t('混合')}</Tag>}
                   {r.zentao_case_id &&
                     (() => {
                       const tag = (

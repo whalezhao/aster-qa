@@ -35,7 +35,8 @@ from ..models import (
     TestCaseVersion,
     TestTask,
 )
-from ..orchestration import validate_graph
+from ..orchestration import mergeable_api_chains, validate_graph
+from ..runner.modes import classify as classify_runtime
 from ..quota import ensure_quota
 from ..runner import staging
 from ..taskstatus import ACTIVE_RUN_STATUSES
@@ -547,6 +548,17 @@ async def spawn_runs(
     flow_meta = {
         row[0]: {"condition": row[6], "repeat_count": row[7]} for row in meta_rows
     }
+    flow_ids = {case_id for group in plan.values() for case_id in group["flow"]}
+    runtimes: dict[uuid.UUID, str] = {}
+    if flow_ids:
+        for case_id, yaml_content in (
+            await db.execute(
+                select(TestCase.id, TestCase.yaml_content).where(
+                    TestCase.id.in_(flow_ids)
+                )
+            )
+        ).all():
+            runtimes[case_id] = classify_runtime(yaml_content)
 
     runs: list[Run] = []
     flow_run_by_case: dict[uuid.UUID, Run] = {}
@@ -554,9 +566,39 @@ async def spawn_runs(
     for project_id in sorted(groups, key=str):
         group = plan[project_id]
         env = environments[project_id]
-        # 编排节点：一个用例一个 run（固定循环展开成多个串行 run），run 之间用
-        # RunDependency 门禁。下游依赖的是循环的最后一个 run。
-        for case_id in group["flow"]:
+        # 纯 API 的线性链合并成一个 run，避免每个接口都启动一次 Node/浏览器工程。
+        chains, remaining = mergeable_api_chains(
+            group["flow"], task_dependencies, runtimes, flow_meta
+        )
+        for chain in chains:
+            chain_set = set(chain)
+            external_predecessor = any(
+                child in chain_set and parent not in chain_set
+                for child, parent in task_dependencies
+            )
+            run = Run(
+                task_id=task.id,
+                batch_id=batch.id,
+                team_id=task.team_id,
+                project_id=project_id,
+                iteration_id=task.iteration_id,
+                environment_id=env.id,
+                environment_name=env.name,
+                environment_base_url=env.base_url,
+                created_by=user.id if user else created_by_id,
+                status="queued",
+                run_kind="flow",
+                case_ids=[str(case_id) for case_id in chain],
+                flow_inputs_ready=not external_predecessor,
+            )
+            db.add(run)
+            runs.append(run)
+            for case_id in chain:
+                flow_runs_by_case[case_id] = [run]
+                flow_run_by_case[case_id] = run
+
+        # 其余编排节点：一个用例一个 run（固定循环展开成多个串行 run）。
+        for case_id in remaining:
             meta = flow_meta.get(case_id, {})
             condition = meta.get("condition")
             repeat = max(1, min(20, int(meta.get("repeat_count") or 1)))
@@ -645,21 +687,26 @@ async def spawn_runs(
                 {"version_id": str(version_id), "version_no": version_no},
             )
         for run in all_flow_runs:
-            case_id = str(run.case_ids[0])
-            if case_id in versions:
-                run.case_versions = {case_id: versions[case_id]}
+            run.case_versions = {
+                str(case_id): versions[str(case_id)]
+                for case_id in (run.case_ids or [])
+                if str(case_id) in versions
+            }
 
     # 只有在本次真正创建的节点之间建边；重跑时被排除的已成功前置自然不再连线
     for case_id, depends_on in task_dependencies:
         children = flow_runs_by_case.get(case_id)
         predecessors = flow_runs_by_case.get(depends_on)
         if children and predecessors:
-            db.add(
-                RunDependency(
-                    run_id=children[0].id,
-                    depends_on_run_id=predecessors[-1].id,
+            run_id = children[0].id
+            depends_on_id = predecessors[-1].id
+            if run_id != depends_on_id:
+                db.add(
+                    RunDependency(
+                        run_id=run_id,
+                        depends_on_run_id=depends_on_id,
+                    )
                 )
-            )
     # 固定循环：第 i 次依赖第 i-1 次，输出按顺序传给下一轮
     for runs_for_case in flow_runs_by_case.values():
         for index in range(1, len(runs_for_case)):

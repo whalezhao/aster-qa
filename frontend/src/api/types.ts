@@ -128,6 +128,8 @@ export interface TestCase {
   zentao_ai_processed?: boolean;
   /** 禅道站点地址，用于跳回禅道用例详情 */
   zentao_base_url?: string | null;
+  /** web / api / mixed，后端按 YAML 内容派生 */
+  runtime?: 'web' | 'api' | 'mixed';
 }
 
 /** 任务选择器里的用例叶子：只要够建树和显示优先级。 */
@@ -253,6 +255,14 @@ export interface CaseStep {
   deepLocate?: boolean | null;
   effort?: 'fast' | 'balance' | 'deepThink' | null;
   context?: string | null;
+  /** apiRequest 的方法/地址与请求配置 */
+  method?: string | null;
+  url?: string | null;
+  headers?: Record<string, unknown> | null;
+  query?: Record<string, unknown> | null;
+  json?: unknown;
+  expect?: Record<string, unknown> | null;
+  capture?: Record<string, unknown> | null;
   /** capture 的变量名 */
   name?: string | null;
   /** dbAssert 的可编辑字段 */

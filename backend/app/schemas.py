@@ -394,6 +394,8 @@ class TestCaseOut(BaseModel):
     zentao_case_id: str | None = None
     zentao_ai_processed: bool = False
     zentao_base_url: str | None = None
+    # web / api / mixed，派生值
+    runtime: str = "web"
 
 
 class TestCaseBrief(BaseModel):
@@ -1457,6 +1459,101 @@ class ZentaoAiJobItemOut(BaseModel):
     feature_id: uuid.UUID | None = None
     feature_name: str | None = None
     ai_processed: bool = False
+
+
+# ------------------------------------------------------------------- OpenAPI 导入
+
+
+class OpenApiPreviewIn(In):
+    spec: str = Field(min_length=2, max_length=10_000_000)
+
+
+class OpenApiOperationOut(BaseModel):
+    id: str
+    method: str
+    path: str
+    summary: str | None = None
+    feature: str
+    existing: bool = False
+    changes: list[str] = []
+
+
+class OpenApiPreviewOut(BaseModel):
+    title: str
+    version: str | None = None
+    total: int
+    existing: int
+    operations: list[OpenApiOperationOut] = []
+
+
+class OpenApiImportIn(OpenApiPreviewIn):
+    operation_ids: list[str] | None = None
+    # 不传时自动在根级创建「openapi接口导入-日期」
+    feature_id: uuid.UUID | None = None
+    # 同时生成缺少必填参数的负向用例
+    generate_negative: bool = False
+
+
+class OpenApiImportOut(BaseModel):
+    feature_id: uuid.UUID | None = None
+    feature_name: str | None = None
+    features_created: int = 0
+    cases_created: int = 0
+    cases_updated: int = 0
+    cases_skipped: int = 0
+
+
+# --------------------------------------------------------------- 接口入参绑定
+
+
+class BindingTargetOut(BaseModel):
+    step: int
+    target: str
+    current: str | None = None
+    source: str | None = None
+
+
+class BindingFieldOut(BaseModel):
+    name: str
+    label: str
+    jsonpath: str | None = None
+    step: int = 0
+    existing: bool = False
+
+
+class BindingSourceOut(BaseModel):
+    case_id: uuid.UUID
+    project_id: uuid.UUID | None = None
+    case_name: str
+    variables: list[str] = []
+    fields: list[BindingFieldOut] = []
+    # 旧 OpenAPI 导入用例没有存响应 schema，需要重新导入
+    schema_missing: bool = False
+
+
+class BindingContextOut(BaseModel):
+    targets: list[BindingTargetOut] = []
+    sources: list[BindingSourceOut] = []
+
+
+class BindingIn(In):
+    step: int = Field(ge=0)
+    target: str = Field(min_length=1, max_length=200)
+    source: str = Field(min_length=1, max_length=64)
+    prefix: str | None = None
+    suffix: str | None = None
+
+
+class BindingCaptureIn(In):
+    case_id: uuid.UUID
+    step: int = Field(ge=0)
+    name: str = Field(min_length=1, max_length=64)
+    jsonpath: str = Field(min_length=1, max_length=500)
+
+
+class BindingsIn(In):
+    bindings: list[BindingIn] = []
+    captures: list[BindingCaptureIn] = []
 
 
 MeOut.model_rebuild()

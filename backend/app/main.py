@@ -14,6 +14,7 @@ from .ai_review import assess_loop
 from .api import (
     ai,
     ai_drafts,
+    api_testing,
     api_tokens,
     auth,
     batches,
@@ -150,6 +151,7 @@ app.include_router(preflight.router)
 app.include_router(workers.router)
 app.include_router(schedules.router)
 app.include_router(zentao.router)
+app.include_router(api_testing.router)
 
 
 @app.middleware("http")

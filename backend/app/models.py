@@ -264,9 +264,12 @@ class ExternalLink(Timestamped, Base):
     )
     provider: Mapped[str] = mapped_column(String(16), nullable=False)
     external_type: Mapped[str] = mapped_column(String(16), nullable=False)
-    external_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    # OpenAPI 的 operation id 可能是 "METHOD 很长的路径"，64 不够
+    external_id: Mapped[str] = mapped_column(String(512), nullable=False)
     local_type: Mapped[str] = mapped_column(String(16), nullable=False)
     local_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    # provider 自己的元数据，例如 OpenAPI operation 的响应 schema
+    meta: Mapped[dict | None] = mapped_column(JSONB)
     # 这条禅道用例是否已经用 LLM 加工成可执行 YAML
     ai_processed: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("false")
@@ -716,6 +719,13 @@ class TestCase(Timestamped, Base):
     def project_id(self) -> uuid.UUID | None:
         """用例本身不存系统，靠 feature 上溯。序列化需要它来判断所属系统的模型配置。"""
         return self.feature.project_id if self.feature else None
+
+    @property
+    def runtime(self) -> str:
+        """web / api / mixed，由 YAML 内容派生，永远和实际执行方式一致。"""
+        from .runner.modes import classify
+
+        return classify(self.yaml_content)
 
 
 class CaseAiDraft(Timestamped, Base):

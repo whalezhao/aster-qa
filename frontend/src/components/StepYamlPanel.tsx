@@ -24,6 +24,7 @@ import {
 } from '../lib/caseYaml';
 import { useResizablePercent } from '../lib/useResizablePercent';
 import DbAssertFields from './DbAssertFields';
+import ApiRequestFields from './ApiRequestFields';
 import CaptureFields from './CaptureFields';
 
 // 这些节点有专用表单；其余框架原生节点走通用 YAML 参数编辑器
@@ -36,6 +37,7 @@ const STEP_FIELD_KINDS = new Set([
   'download',
   'dbAssert',
   'capture',
+  'apiRequest',
 ]);
 
 const STEP_COLORS = [
@@ -591,6 +593,11 @@ function StepOptions({
         datasources={datasources}
         onChange={onChange}
       />
+    );
+  }
+  if (step.kind === 'apiRequest') {
+    return (
+      <ApiRequestFields step={step} value={value} onChange={onChange} />
     );
   }
   if (step.kind === 'upload') {

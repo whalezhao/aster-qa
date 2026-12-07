@@ -80,7 +80,7 @@ async def execute(
         "--config",
         str(staged.config_path),
         "--project",
-        "web",
+        staged.runtime,
         # 必须显式给：不指定就会写到默认的 .midscene/test-results，所有 run 互相覆盖
         "--result-dir",
         str(staged.result_dir),

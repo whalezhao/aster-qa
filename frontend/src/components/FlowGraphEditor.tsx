@@ -1,6 +1,11 @@
 import { useId, useMemo, useState } from 'react';
 import { Button, Space, Tag, Typography, theme } from 'antd';
-import { DeleteOutlined, LinkOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import {
+  ApiOutlined,
+  DeleteOutlined,
+  LinkOutlined,
+  ThunderboltOutlined,
+} from '@ant-design/icons';
 import { t } from '../i18n';
 import { dagLayers } from '../lib/dag';
 import type { FlowNodeView } from './CaseFlowEditor';
@@ -43,11 +48,13 @@ export default function FlowGraphEditor({
   nodes,
   edges,
   onChange,
+  onBind,
   disabled = false,
 }: {
   nodes: FlowNodeView[];
   edges: CaseFlowEdge[];
   onChange: (nodes: FlowNodeView[], edges: CaseFlowEdge[]) => void;
+  onBind?: (caseId: string) => void;
   disabled?: boolean;
 }) {
   const { token } = theme.useToken();
@@ -305,6 +312,20 @@ export default function FlowGraphEditor({
                 </Typography.Text>
               </div>
               <Space size={4} style={{ marginTop: 6 }}>
+                {onBind && (
+                  <Button
+                    size="small"
+                    type="text"
+                    icon={<ApiOutlined />}
+                    disabled={disabled}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onBind(node.case_id);
+                    }}
+                  >
+                    {t('入参绑定')}
+                  </Button>
+                )}
                 <Button
                   size="small"
                   type="text"

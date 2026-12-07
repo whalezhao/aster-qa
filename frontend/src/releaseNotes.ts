@@ -23,6 +23,36 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.21',
+    date: '2026-12-07',
+    items: [
+      {
+        category: 'feature',
+        title: 'OpenAPI 接口测试与接口编排',
+        description:
+          '支持导入 OpenAPI JSON/YAML，按 operation 生成接口用例；接口用例使用独立的 api 执行器，不启动 Chromium。编排节点新增「入参绑定」：按上游接口分组展示响应字段树，选中字段后自动生成 capture，并绑定到当前接口的 path、query、header 或 body。',
+      },
+      {
+        category: 'feature',
+        title: 'OpenAPI 导入功能选择与负向用例',
+        description:
+          '导入时可以选择目标功能；不选则自动创建「openapi接口导入-日期」根功能。支持同时生成缺少必填参数的负向用例，并显示接口契约字段变更。',
+      },
+      {
+        category: 'improvement',
+        title: '用例类型与 API 链路合并执行',
+        description:
+          '用例列表新增 Web / API / 混合类型标识与过滤；纯 API 的线性编排链会合并到同一个执行进程，减少 Node 启动开销。',
+      },
+      {
+        category: 'fix',
+        title: 'OpenAPI 导入稳定性修复',
+        description:
+          '修复长 operation 编号超出数据库字段、删除功能后旧映射导致误报「已存在」、旧导入用例缺少响应 schema 等问题。',
+      },
+    ],
+  },
+  {
     version: '0.6.20',
     date: '2026-12-07',
     items: [

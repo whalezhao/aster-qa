@@ -33,6 +33,7 @@ import ListToolbar from '../components/ListToolbar';
 import EnvironmentsCard from '../components/EnvironmentsCard';
 import CaseFlowsCard from '../components/CaseFlowsCard';
 import ZentaoImportCard from '../components/ZentaoImportCard';
+import OpenApiImportCard from '../components/OpenApiImportCard';
 
 type StageFilter = 'all' | FeatureStage;
 
@@ -606,6 +607,7 @@ export default function ProjectDetail() {
       <ModelConfigCard projectId={pid} />
 
       <ZentaoImportCard projectId={pid} />
+      <OpenApiImportCard projectId={pid} />
 
       <ProCard
         style={{ marginTop: 16 }}

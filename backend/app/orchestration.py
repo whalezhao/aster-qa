@@ -220,3 +220,73 @@ def condition_reason(condition, inputs: Mapping[str, object] | None) -> str:
 
 def skip_reason(predecessor_name: str) -> str:
     return f"前置用例「{predecessor_name}」未执行，本用例随分支跳过"[:255]
+
+def mergeable_api_chains(
+    nodes: Iterable[uuid.UUID],
+    edges: Iterable[tuple[uuid.UUID, uuid.UUID]],
+    runtime: Mapping[uuid.UUID, str],
+    meta: Mapping[uuid.UUID, dict],
+) -> tuple[list[list[uuid.UUID]], set[uuid.UUID]]:
+    """把纯 API 的线性依赖链合并成一个 run 执行。
+
+    只合并：节点 runtime=api、无条件、无循环、每个节点最多一个前驱和一个后继。
+    返回 (chains, remaining)。chains 按依赖顺序排列。
+    """
+    eligible = {
+        node
+        for node in nodes
+        if runtime.get(node) == "api"
+        and not (meta.get(node) or {}).get("condition")
+        and int((meta.get(node) or {}).get("repeat_count") or 1) == 1
+    }
+    adjacency: dict[uuid.UUID, set[uuid.UUID]] = defaultdict(set)
+    children: dict[uuid.UUID, set[uuid.UUID]] = defaultdict(set)
+    for child, parent in edges:
+        if child in eligible and parent in eligible and child != parent:
+            adjacency[child].add(parent)
+            adjacency[parent].add(child)
+            children[parent].add(child)
+
+    seen: set[uuid.UUID] = set()
+    chains: list[list[uuid.UUID]] = []
+    remaining = set(nodes)
+    for node in sorted(eligible, key=str):
+        if node in seen:
+            continue
+        component: set[uuid.UUID] = set()
+        stack = [node]
+        while stack:
+            current = stack.pop()
+            if current in component:
+                continue
+            component.add(current)
+            stack.extend(adjacency.get(current, set()))
+        seen |= component
+        if len(component) < 2:
+            continue
+        in_degree = {item: 0 for item in component}
+        out_degree = {item: 0 for item in component}
+        for child, parent in edges:
+            if child in component and parent in component:
+                out_degree[parent] += 1
+                in_degree[child] += 1
+        if any(value > 1 for value in in_degree.values()) or any(
+            value > 1 for value in out_degree.values()
+        ):
+            continue
+        starts = [item for item in component if in_degree[item] == 0]
+        if len(starts) != 1:
+            continue
+        ordered: list[uuid.UUID] = []
+        current = starts[0]
+        while current is not None and current not in ordered:
+            ordered.append(current)
+            next_nodes = [
+                item for item in children.get(current, set()) if item in component
+            ]
+            current = next_nodes[0] if next_nodes else None
+        if len(ordered) != len(component):
+            continue
+        chains.append(ordered)
+        remaining -= component
+    return chains, remaining
