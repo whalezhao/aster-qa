@@ -8,7 +8,9 @@ import { getLocale, t } from '../i18n';
  * 要么各写各的页大小，看着不一致。
  */
 export const PAGE: TablePaginationConfig = {
-  pageSize: 20,
+  // 不要在这里写死 pageSize：ProTable 会优先取 pagination.pageSize，
+  // 导致「条/页」切换后仍被固定值覆盖，看起来像分页失效。
+  defaultPageSize: 20,
   showSizeChanger: true,
   pageSizeOptions: [10, 20, 50, 100],
   showTotal: (total) => t('共 {n} 条', { n: total }),

@@ -23,6 +23,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.19',
+    date: '2026-12-07',
+    items: [
+      {
+        category: 'fix',
+        title: '修复列表「条/页」切换不生效',
+        description:
+          '0.6.17 换用新的表格组件后，分页的每页条数被固定为 20 条，选择 10/50/100 条都不会生效。现在切回表格自身的分页状态，页码和每页条数都能正常切换。',
+      },
+    ],
+  },
+  {
     version: '0.6.18',
     date: '2026-12-07',
     items: [
