@@ -77,21 +77,25 @@
 .qa-hero-greet .ant-tag {
   pointer-events: auto;
 }
+/* 快捷入口挪到左下：左边一列问候语 + 操作，右半边留给机器人，
+   避免整条卡片中间空出一大块。 */
 .qa-hero-actions {
   position: absolute;
-  top: 24px;
-  right: 20px;
-  width: 260px;
+  bottom: 24px;
+  left: 32px;
+  width: 300px;
 }
 /* 三条快捷键等宽：antd 默认让每个 item 按内容自适应，标题短的那条会窄一截 */
 .qa-hero-actions .ant-prompts-item {
   width: 100%;
   box-sizing: border-box;
 }
+/* 机器人占右半边，不再水平居中——居中时宽屏下左右各空一大片。 */
 .qa-hero .qa-agent {
   display: block;
-  width: 100%;
+  width: min(58%, 920px);
   height: 100%;
+  margin-left: auto;
 }
 .qa-hero .qa-agent-trigger {
   display: block;

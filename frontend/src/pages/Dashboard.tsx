@@ -80,7 +80,7 @@ export default function Dashboard() {
   const passRate = overview?.final_pass_rate ?? null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20, padding: 24, maxWidth: 1440, margin: '0 auto', width: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20, padding: 24, width: '100%' }}>
       {/* 欢迎区：AI 形象 + 快捷入口 —— Ant Design X 的 Welcome/Prompts
           不再用渐变 + 流光描边（那是上个版本的设计），改成普通卡片，和下面几张一致 */}
       <ProCard bodyStyle={{ padding: 0 }} className="qa-hero-card">

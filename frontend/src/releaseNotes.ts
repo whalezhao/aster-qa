@@ -23,6 +23,30 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.18',
+    date: '2026-12-07',
+    items: [
+      {
+        category: 'improvement',
+        title: '工作台内容区与其它页面同宽',
+        description:
+          '去掉工作台主区域原有的 1440px 宽度限制，宽屏下和系统、任务等页面一样撑满内容区，不再左右留出多余空白。',
+      },
+      {
+        category: 'improvement',
+        title: '工作台欢迎区重新排布',
+        description:
+          '快捷入口从右上角移到左侧问候语下方，3D 机器人固定在右半区，减少整条卡片中间的大块空白，宽屏和窄屏都不会互相遮挡。',
+      },
+      {
+        category: 'fix',
+        title: '测试团队页恢复加载',
+        description:
+          '修复 0.6.17 部署后部分环境测试团队页打不开的问题：补齐团队头像字段的数据库迁移后，团队列表和详情可以正常访问。',
+      },
+    ],
+  },
+  {
     version: '0.6.17',
     date: '2026-12-07',
     items: [
