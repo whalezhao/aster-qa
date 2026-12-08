@@ -23,6 +23,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.22',
+    date: '2026-12-08',
+    items: [
+      {
+        category: 'fix',
+        title: '修复内网自签证书导致执行失败',
+        description:
+          '被测地址使用 HTTPS 自签证书（例如按 IP 访问的内网系统）时，执行器会报 ERR_CERT_AUTHORITY_INVALID。现在正式执行、接口请求和调试台统一忽略证书校验，与环境探活的策略保持一致。',
+      },
+    ],
+  },
+  {
     version: '0.6.21',
     date: '2026-12-07',
     items: [

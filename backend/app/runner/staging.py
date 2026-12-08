@@ -110,9 +110,12 @@ const setup = defineProjectSetup<ProjectContext>({
     // 跨 run 的登录会话：正常 run 注入 storageState 缓存；登录初始化 run
     // 通过 QA_SESSION_SAVE_PATH 把登录后的 cookie/localStorage 写回共享目录。
     const statePath = process.env.QA_SESSION_STATE;
-    const browserContext = await browser.newContext(
-      statePath && fs.existsSync(statePath) ? { storageState: statePath } : undefined,
-    );
+    // 内网被测系统多是自签证书（如海尔的 CN=www.haierdev.com），按 IP 访问时
+    // 浏览器会直接拦成 ERR_CERT_AUTHORITY_INVALID；探活早已放开，执行也要一致。
+    const browserContext = await browser.newContext({
+      ignoreHTTPSErrors: true,
+      ...(statePath && fs.existsSync(statePath) ? { storageState: statePath } : {}),
+    });
     const page = await browserContext.newPage();
     const context: ProjectContext = { page };
     onTeardown(async () => {
@@ -136,6 +139,7 @@ const setupApi = defineProjectSetup<ApiContext>({
   async setup({ onTeardown }) {
     const statePath = process.env.QA_SESSION_STATE;
     const api = await request.newContext({
+      ignoreHTTPSErrors: true,
       storageState: statePath && fs.existsSync(statePath) ? statePath : undefined,
       proxy: parseProxy(process.env.QA_PROXY_SERVER),
     });
