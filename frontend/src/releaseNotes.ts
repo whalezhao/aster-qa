@@ -23,6 +23,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.23',
+    date: '2026-12-08',
+    items: [
+      {
+        category: 'improvement',
+        title: '功能列表支持分页与合计',
+        description:
+          '系统详情里的功能列表按行分页（默认 10 条/页，可切换每页条数），翻页会对当前展开的真实行生效；表尾新增合计，显示全部筛选结果的功能总数和用例总数，不受分页影响。展开或收起子功能后分页会同步更新。',
+      },
+    ],
+  },
+  {
     version: '0.6.22',
     date: '2026-12-08',
     items: [

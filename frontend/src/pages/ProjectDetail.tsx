@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, AutoComplete, Button, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Space, Switch, Tag, Tooltip, TreeSelect, Typography } from 'antd';
+import { Alert, App, AutoComplete, Button, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Space, Switch, Table, Tag, Tooltip, TreeSelect, Typography } from 'antd';
 import { PageContainer, ProCard, ProDescriptions } from '@ant-design/pro-components';
-import { PlusOutlined } from '@ant-design/icons';
+import { CaretRightOutlined, PlusOutlined } from '@ant-design/icons';
 import {
   bulkReleaseFeatures,
   createFeature,
@@ -43,6 +43,12 @@ interface FeatureFormValues {
   requirement_ids?: string;
   iteration_id?: string | null;
   parent_id?: string | null;
+}
+
+/** 展开后的扁平行：分页要按实际显示的行切，而不是按顶层功能切。 */
+interface FlatFeatureNode extends Omit<FeatureNode, 'children'> {
+  depth: number;
+  hasChildren: boolean;
 }
 
 interface FeatureSelectNode {
@@ -481,6 +487,36 @@ export default function ProjectDetail() {
         (!featureCreator || node.created_by === featureCreator),
     );
   }, [tree, stage, featureName, featureCreator]);
+  // 合计按筛选后的整棵树算，和分页无关：根节点的 caseCount 已含全部后代
+  const totals = useMemo(() => {
+    let features = 0;
+    const walk = (nodes: FeatureNode[]) => {
+      for (const node of nodes) {
+        features += 1;
+        if (node.children) walk(node.children);
+      }
+    };
+    walk(visibleTree);
+    return {
+      features,
+      cases: visibleTree.reduce((sum, node) => sum + node.caseCount, 0),
+    };
+  }, [visibleTree]);
+  // 只把展开出来的行交给表格，这样分页切的是屏幕上真实存在的行
+  const flatRows = useMemo(() => {
+    const rows: FlatFeatureNode[] = [];
+    const walk = (nodes: FeatureNode[], depth: number) => {
+      for (const node of nodes) {
+        const { children, ...rest } = node;
+        rows.push({ ...rest, depth, hasChildren: Boolean(children?.length) });
+        if (children?.length && expandedKeys.includes(node.id)) {
+          walk(children, depth + 1);
+        }
+      }
+    };
+    walk(visibleTree, 0);
+    return rows;
+  }, [visibleTree, expandedKeys]);
   // 分期筛选会把不匹配的子节点从 visibleTree 里摘掉，删除保护要看完整数据
   const parentIds = useMemo(
     () =>
@@ -714,15 +750,26 @@ export default function ProjectDetail() {
           ]}
         />
 
-        <QaTable<FeatureNode>
+        <QaTable<FlatFeatureNode>
           rowKey="id"
           loading={isLoading}
-          dataSource={visibleTree}
-          pagination={false}
-          expandable={{
-            expandedRowKeys: expandedKeys,
-            onExpandedRowsChange: (keys) => setExpandedKeys(keys as string[]),
+          dataSource={flatRows}
+          pagination={{
+            pageSize: 10,
+            showSizeChanger: true,
+            showTotal: () => null,
           }}
+          summary={() => (
+            <Table.Summary.Row>
+              <Table.Summary.Cell index={0} colSpan={5} align="right">
+                {t('合计（共 {n} 个功能）', { n: totals.features })}
+              </Table.Summary.Cell>
+              <Table.Summary.Cell index={1}>
+                <Typography.Text strong>{totals.cases}</Typography.Text>
+              </Table.Summary.Cell>
+              <Table.Summary.Cell index={2} colSpan={3} />
+            </Table.Summary.Row>
+          )}
           rowSelection={{
             selectedRowKeys: selectedIds,
             onChange: (keys) => setSelectedIds(keys as string[]),
@@ -731,7 +778,26 @@ export default function ProjectDetail() {
             {
               title: t('名称'),
               dataIndex: 'name',
-              render: (name: string, r) => <Link to={`/features/${r.id}`}>{name}</Link>,
+              render: (name: string, r) => (
+                <span style={{ display: 'inline-flex', alignItems: 'center', paddingLeft: r.depth * 16 }}>
+                  {r.hasChildren ? (
+                    <CaretRightOutlined
+                      rotate={expandedKeys.includes(r.id) ? 90 : 0}
+                      onClick={() =>
+                        setExpandedKeys((keys) =>
+                          keys.includes(r.id)
+                            ? keys.filter((key) => key !== r.id)
+                            : [...keys, r.id],
+                        )
+                      }
+                      style={{ width: 12, cursor: 'pointer' }}
+                    />
+                  ) : (
+                    <span style={{ width: 12 }} />
+                  )}
+                  <Link to={`/features/${r.id}`}>{name}</Link>
+                </span>
+              ),
             },
             {
               title: t('需求编号'),
