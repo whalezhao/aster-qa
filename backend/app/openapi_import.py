@@ -196,7 +196,7 @@ def _build_operation(doc: dict, method: str, path: str, path_item: dict, raw: di
             if str(code).isdigit() and 200 <= int(code) < 300
         ]
         if success:
-            status = sorted(success)[0]
+            status = min(success)
 
     response_schema = None
     if isinstance(responses, dict):

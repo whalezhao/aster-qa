@@ -1,3 +1,4 @@
+from app.yamlcheck import validate
 from app.zentao import (
     ZentaoError,
     bug_id_of,
@@ -7,8 +8,6 @@ from app.zentao import (
     priority_of,
     yaml_of,
 )
-from app.yamlcheck import validate
-
 
 DETAIL = {
     "id": "35491",

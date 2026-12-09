@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Self
 
 import httpx
 import yaml
@@ -23,8 +23,7 @@ class ZentaoError(RuntimeError):
 
 def normalize_base_url(value: str) -> str:
     base = (value or "").strip().rstrip("/")
-    if base.endswith("/api.php/v1"):
-        base = base[: -len("/api.php/v1")]
+    base = base.removesuffix("/api.php/v1")
     if not base.startswith(("http://", "https://")):
         raise ZentaoError("禅道地址必须以 http:// 或 https:// 开头")
     return base
@@ -50,7 +49,7 @@ class ZentaoClient:
             timeout=TIMEOUT_SECONDS, follow_redirects=True
         )
 
-    async def __aenter__(self) -> "ZentaoClient":
+    async def __aenter__(self) -> Self:
         return self
 
     async def __aexit__(self, *_exc: object) -> None:

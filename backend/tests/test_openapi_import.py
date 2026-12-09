@@ -8,7 +8,6 @@ from app.openapi_import import (
     response_fields,
 )
 
-
 SPEC = """
 openapi: 3.0.0
 info:

@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import UTC, date, datetime
+from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import select
@@ -418,9 +419,10 @@ async def case_binding_context(
     case_id: uuid.UUID,
     user: CurrentUser,
     db: DbSession,
-    upstream_ids: list[uuid.UUID] = Query(default=[]),
+    upstream_ids: Annotated[list[uuid.UUID] | None, Query()] = None,
 ) -> BindingContextOut:
     """未保存的新编排没有 flow_id，前端直接传当前图里的上游用例 id。"""
+    upstream_ids = upstream_ids or []
     case = await require_case_access(db, case_id, user)
     project_id = (
         await db.execute(
