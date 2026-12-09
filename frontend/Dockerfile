@@ -1,4 +1,6 @@
-FROM node:20-alpine AS build
+# 静态产物与目标架构无关，构建阶段固定在原生平台；否则 arm64 会在 QEMU 里跑 npm ci，
+# 慢到超过 CI 的 90 分钟上限。
+FROM --platform=$BUILDPLATFORM node:20-alpine AS build
 
 WORKDIR /app
 
