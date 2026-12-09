@@ -390,6 +390,12 @@ class TestCaseOut(BaseModel):
     version_no: int | None = None
     created_by_name: str | None = None
     updated_by_name: str | None = None
+    # 由禅道导入时带出来源编号，前端用来显示标识和调试警告
+    zentao_case_id: str | None = None
+    zentao_ai_processed: bool = False
+    zentao_base_url: str | None = None
+    # web / api / mixed，派生值
+    runtime: str = "web"
 
 
 class TestCaseBrief(BaseModel):
@@ -1186,6 +1192,14 @@ class EnvironmentOut(BaseModel):
     health_message: str | None = None
 
 
+class EnvironmentProbeOut(BaseModel):
+    ok: bool
+    message: str
+    checked_at: datetime | None = None
+    http_status: int | None = None
+    title: str | None = None
+
+
 class EnvironmentIn(In):
     name: str = Field(min_length=1, max_length=64)
     base_url: str | None = Field(default=None, max_length=512)
@@ -1349,6 +1363,197 @@ class CiBatchOut(BaseModel):
     excluded_runs: int = 0
     environment_name: str | None = None
     gate: GateOut | None = None
+
+
+# ------------------------------------------------------------------- 禅道集成
+
+
+class ZentaoConfigIn(In):
+    base_url: str = Field(min_length=1, max_length=255)
+    account: str = Field(min_length=1, max_length=64)
+    # 留空表示沿用已保存的密码
+    password: str | None = None
+    product_id: str | None = Field(default=None, max_length=32)
+
+
+class ZentaoConfigOut(BaseModel):
+    base_url: str | None = None
+    account: str | None = None
+    password_set: bool = False
+    product_id: str | None = None
+    last_sync_at: datetime | None = None
+
+
+class ZentaoProductOut(BaseModel):
+    id: str
+    name: str
+    code: str | None = None
+    status: str | None = None
+
+
+class ZentaoModuleOut(BaseModel):
+    id: str
+    name: str
+    parent_id: str
+    path: str
+    grade: int
+    imported: bool = False
+
+
+class ZentaoPreviewIn(In):
+    product_id: str = Field(min_length=1, max_length=32)
+    module_ids: list[str] = Field(min_length=1, max_length=200)
+    # 只导入真正的用例；由 Bug 转成的用例默认跳过
+    skip_bug_cases: bool = True
+
+
+class ZentaoPreviewOut(BaseModel):
+    modules: int
+    cases: int
+    existing: int
+    new: int
+    sample: list[str] = []
+
+
+class ZentaoImportIn(ZentaoPreviewIn):
+    # 后台队列可以慢慢跑；这里只保留一个防止单次请求无限的保险上限
+    max_cases: int = Field(default=5000, ge=1, le=10000)
+    # 用项目配置的模型把手工步骤改写成可执行 YAML；本次最多处理 10 条
+    use_ai: bool = False
+
+
+class ZentaoImportOut(BaseModel):
+    features_created: int = 0
+    cases_created: int = 0
+    cases_updated: int = 0
+    cases_skipped: int = 0
+    cases_total: int = 0
+    truncated: bool = False
+    ai_job_id: uuid.UUID | None = None
+    ai_queued: int = 0
+
+
+class ZentaoAiJobOut(BaseModel):
+    id: uuid.UUID
+    status: str
+    total: int
+    converted: int
+    failed: int
+    error: str | None = None
+
+
+class ZentaoAiJobSummaryOut(ZentaoAiJobOut):
+    project_id: uuid.UUID
+    project_name: str
+    product_id: str
+    created_by: uuid.UUID | None = None
+    created_by_name: str | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class ZentaoAiJobItemOut(BaseModel):
+    external_id: str
+    case_id: uuid.UUID | None = None
+    case_name: str | None = None
+    feature_id: uuid.UUID | None = None
+    feature_name: str | None = None
+    ai_processed: bool = False
+
+
+# ------------------------------------------------------------------- OpenAPI 导入
+
+
+class OpenApiPreviewIn(In):
+    spec: str = Field(min_length=2, max_length=10_000_000)
+
+
+class OpenApiOperationOut(BaseModel):
+    id: str
+    method: str
+    path: str
+    summary: str | None = None
+    feature: str
+    existing: bool = False
+    changes: list[str] = []
+
+
+class OpenApiPreviewOut(BaseModel):
+    title: str
+    version: str | None = None
+    total: int
+    existing: int
+    operations: list[OpenApiOperationOut] = []
+
+
+class OpenApiImportIn(OpenApiPreviewIn):
+    operation_ids: list[str] | None = None
+    # 不传时自动在根级创建「openapi接口导入-日期」
+    feature_id: uuid.UUID | None = None
+    # 同时生成缺少必填参数的负向用例
+    generate_negative: bool = False
+
+
+class OpenApiImportOut(BaseModel):
+    feature_id: uuid.UUID | None = None
+    feature_name: str | None = None
+    features_created: int = 0
+    cases_created: int = 0
+    cases_updated: int = 0
+    cases_skipped: int = 0
+
+
+# --------------------------------------------------------------- 接口入参绑定
+
+
+class BindingTargetOut(BaseModel):
+    step: int
+    target: str
+    current: str | None = None
+    source: str | None = None
+
+
+class BindingFieldOut(BaseModel):
+    name: str
+    label: str
+    jsonpath: str | None = None
+    step: int = 0
+    existing: bool = False
+
+
+class BindingSourceOut(BaseModel):
+    case_id: uuid.UUID
+    project_id: uuid.UUID | None = None
+    case_name: str
+    variables: list[str] = []
+    fields: list[BindingFieldOut] = []
+    # 旧 OpenAPI 导入用例没有存响应 schema，需要重新导入
+    schema_missing: bool = False
+
+
+class BindingContextOut(BaseModel):
+    targets: list[BindingTargetOut] = []
+    sources: list[BindingSourceOut] = []
+
+
+class BindingIn(In):
+    step: int = Field(ge=0)
+    target: str = Field(min_length=1, max_length=200)
+    source: str = Field(min_length=1, max_length=64)
+    prefix: str | None = None
+    suffix: str | None = None
+
+
+class BindingCaptureIn(In):
+    case_id: uuid.UUID
+    step: int = Field(ge=0)
+    name: str = Field(min_length=1, max_length=64)
+    jsonpath: str = Field(min_length=1, max_length=500)
+
+
+class BindingsIn(In):
+    bindings: list[BindingIn] = []
+    captures: list[BindingCaptureIn] = []
 
 
 MeOut.model_rebuild()

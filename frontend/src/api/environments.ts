@@ -60,3 +60,19 @@ export async function setEnvironmentVariables(
   });
   return data;
 }
+
+export interface EnvironmentProbeResult {
+  ok: boolean;
+  message: string;
+  checked_at: string | null;
+  http_status: number | null;
+  title: string | null;
+}
+
+/** 手动触发一次环境探测；由执行器真实打开 Base URL，最多等 35 秒。 */
+export async function probeEnvironment(id: string): Promise<EnvironmentProbeResult> {
+  const { data } = await http.post<EnvironmentProbeResult>(
+    `/api/environments/${id}/probe`,
+  );
+  return data;
+}

@@ -171,6 +171,7 @@ export const pages: Record<string, string> = {
   '覆盖 {n} 个用例': 'Covers {n} case(s)',
   进行中的任务: 'Tasks in progress',
   '共 {n} 个任务': '{n} task(s) total',
+  '合计（共 {n} 个功能）': 'Total ({n} feature(s))',
   '最近 5 次执行通过率': 'Pass rate of last 5 runs',
   '有 {n} 次执行因模型额度/服务/网络问题被排除在通过率之外':
     '{n} run(s) excluded from the pass rate due to model quota/service/network issues',
@@ -734,6 +735,7 @@ export const pages: Record<string, string> = {
   厂商: 'Vendor',
   全部模型: 'All models',
   '已选 {n} / {total} 个模型': '{n} / {total} models selected',
+  立即测试: 'Test now',
   停止: 'Stop',
   继续: 'Resume',
   已停止: 'Stopped',

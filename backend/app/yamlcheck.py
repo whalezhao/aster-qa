@@ -39,6 +39,21 @@ _CAPTURE_KEYS = {
     "as",
     "timeoutMs",
 }
+_APIREQUEST_KEYS = {
+    "method",
+    "url",
+    "headers",
+    "query",
+    "json",
+    "form",
+    "body",
+    "bindings",
+    "expect",
+    "capture",
+    "timeoutMs",
+    "message",
+}
+_API_METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}
 _CAPTURE_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
 _DATASOURCE_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,31}$")
 _FORBIDDEN_SQL = re.compile(
@@ -190,6 +205,48 @@ def validate(text: str) -> tuple[list[str], int]:
                             errors.append(f"{where}的 download.trigger 不能为空")
                         if "options" in value:
                             errors.append(f"{where}的 download 不支持 options")
+                if node == "apiRequest":
+                    if not isinstance(value, dict):
+                        errors.append(
+                            f"{where}的 apiRequest 必须是对象，例如 "
+                            "apiRequest: {method: GET, url: /api/users}"
+                        )
+                    else:
+                        unknown = set(value) - _APIREQUEST_KEYS
+                        if unknown:
+                            errors.append(
+                                f"{where}的 apiRequest 包含未知字段："
+                                f"{'、'.join(sorted(str(key) for key in unknown))}"
+                            )
+                        method = str(value.get("method") or "").upper()
+                        if method not in _API_METHODS:
+                            errors.append(f"{where}的 apiRequest.method 不合法")
+                        url = value.get("url")
+                        if not isinstance(url, str) or not url.strip():
+                            errors.append(f"{where}的 apiRequest.url 不能为空")
+                        bindings = value.get("bindings")
+                        if bindings is not None:
+                            if not isinstance(bindings, list):
+                                errors.append(f"{where}的 apiRequest.bindings 必须是列表")
+                            else:
+                                for item in bindings:
+                                    if (
+                                        not isinstance(item, dict)
+                                        or not isinstance(item.get("target"), str)
+                                        or not item["target"].strip()
+                                        or not isinstance(item.get("source"), str)
+                                        or not _CAPTURE_NAME.match(item["source"].strip())
+                                    ):
+                                        errors.append(
+                                            f"{where}的 apiRequest.bindings 每项需要 "
+                                            "target 和合法 source"
+                                        )
+                                        break
+                        for field in ("expect", "capture"):
+                            if value.get(field) is not None and not isinstance(
+                                value[field], dict
+                            ):
+                                errors.append(f"{where}的 apiRequest.{field} 必须是对象")
                 if node == "dbAssert":
                     if not isinstance(value, dict):
                         errors.append(

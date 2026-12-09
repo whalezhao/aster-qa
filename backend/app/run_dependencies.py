@@ -200,8 +200,10 @@ async def _advance_dependent(
     predecessors = await _predecessors(db, dependent.id)
     merged = dict(dependent.flow_inputs or {})
     for predecessor in predecessors:
-        if predecessor.status == "succeeded" and predecessor.flow_outputs:
-            merged.update(predecessor.flow_outputs)
+        if predecessor.status == "succeeded":
+            # 祖先的变量也一起传下去，支持「前几步」而不只是直接前置
+            merged.update(predecessor.flow_inputs or {})
+            merged.update(predecessor.flow_outputs or {})
     if merged != (dependent.flow_inputs or {}):
         dependent.flow_inputs = merged
 

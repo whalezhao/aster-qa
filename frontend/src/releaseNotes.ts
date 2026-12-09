@@ -23,6 +23,168 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.23',
+    date: '2026-12-08',
+    items: [
+      {
+        category: 'improvement',
+        title: '功能列表支持分页与合计',
+        description:
+          '系统详情里的功能列表按行分页（默认 10 条/页，可切换每页条数），翻页会对当前展开的真实行生效；表尾新增合计，显示全部筛选结果的功能总数和用例总数，不受分页影响。展开或收起子功能后分页会同步更新。',
+      },
+    ],
+  },
+  {
+    version: '0.6.22',
+    date: '2026-12-08',
+    items: [
+      {
+        category: 'fix',
+        title: '修复内网自签证书导致执行失败',
+        description:
+          '被测地址使用 HTTPS 自签证书（例如按 IP 访问的内网系统）时，执行器会报 ERR_CERT_AUTHORITY_INVALID。现在正式执行、接口请求和调试台统一忽略证书校验，与环境探活的策略保持一致。',
+      },
+    ],
+  },
+  {
+    version: '0.6.21',
+    date: '2026-12-07',
+    items: [
+      {
+        category: 'feature',
+        title: 'OpenAPI 接口测试与接口编排',
+        description:
+          '支持导入 OpenAPI JSON/YAML，按 operation 生成接口用例；接口用例使用独立的 api 执行器，不启动 Chromium。编排节点新增「入参绑定」：按上游接口分组展示响应字段树，选中字段后自动生成 capture，并绑定到当前接口的 path、query、header 或 body。',
+      },
+      {
+        category: 'feature',
+        title: 'OpenAPI 导入功能选择与负向用例',
+        description:
+          '导入时可以选择目标功能；不选则自动创建「openapi接口导入-日期」根功能。支持同时生成缺少必填参数的负向用例，并显示接口契约字段变更。',
+      },
+      {
+        category: 'improvement',
+        title: '用例类型与 API 链路合并执行',
+        description:
+          '用例列表新增 Web / API / 混合类型标识与过滤；纯 API 的线性编排链会合并到同一个执行进程，减少 Node 启动开销。',
+      },
+      {
+        category: 'fix',
+        title: 'OpenAPI 导入稳定性修复',
+        description:
+          '修复长 operation 编号超出数据库字段、删除功能后旧映射导致误报「已存在」、旧导入用例缺少响应 schema 等问题。',
+      },
+    ],
+  },
+  {
+    version: '0.6.20',
+    date: '2026-12-07',
+    items: [
+      {
+        category: 'feature',
+        title: '禅道用例导入',
+        description:
+          '系统配置页新增「禅道导入」：管理员配置一次只读服务账号，选择禅道产品、模块后即可导入功能和测试用例。已导入的模块会显示「已导入」标识，并支持只看未导入；重新导入已有用例会生成新的 YAML 版本，旧版本可在版本历史回滚。',
+      },
+      {
+        category: 'feature',
+        title: '导入任务与 AI 加工',
+        description:
+          '新增「数据洞察 → 导入任务」：可查看团队所有导入任务的进度、导入人和导入系统，支持停止、恢复和跳转到具体用例/功能。导入后的用例由后台 AI 逐条加工成可执行 YAML，关掉页面或重启 API 也会继续处理。',
+      },
+      {
+        category: 'improvement',
+        title: '禅道用例标识与跳转',
+        description:
+          '禅道导入的用例显示「禅道」标识和来源编号，点击可直接跳回禅道用例详情；用例编辑页会提示步骤经过 AI 加工，需要人工调试确认后再纳入正式回归。',
+      },
+      {
+        category: 'improvement',
+        title: '工作台机器人完整显示并增加动画',
+        description:
+          '修复工作台 3D 机器人被画布裁掉一半的问题，机器人完整显示在欢迎区右侧，并增加默认的轻微浮动动画；系统开启「减少动态效果」时自动关闭动画。',
+      },
+    ],
+  },
+  {
+    version: '0.6.19',
+    date: '2026-12-07',
+    items: [
+      {
+        category: 'fix',
+        title: '修复列表「条/页」切换不生效',
+        description:
+          '0.6.17 换用新的表格组件后，分页的每页条数被固定为 20 条，选择 10/50/100 条都不会生效。现在切回表格自身的分页状态，页码和每页条数都能正常切换。',
+      },
+    ],
+  },
+  {
+    version: '0.6.18',
+    date: '2026-12-07',
+    items: [
+      {
+        category: 'improvement',
+        title: '工作台内容区与其它页面同宽',
+        description:
+          '去掉工作台主区域原有的 1440px 宽度限制，宽屏下和系统、任务等页面一样撑满内容区，不再左右留出多余空白。',
+      },
+      {
+        category: 'improvement',
+        title: '工作台欢迎区重新排布',
+        description:
+          '快捷入口从右上角移到左侧问候语下方，3D 机器人固定在右半区，减少整条卡片中间的大块空白，宽屏和窄屏都不会互相遮挡。',
+      },
+      {
+        category: 'fix',
+        title: '测试团队页恢复加载',
+        description:
+          '修复 0.6.17 部署后部分环境测试团队页打不开的问题：补齐团队头像字段的数据库迁移后，团队列表和详情可以正常访问。',
+      },
+    ],
+  },
+  {
+    version: '0.6.17',
+    date: '2026-12-07',
+    items: [
+      {
+        category: 'feature',
+        title: '全新界面风格',
+        description:
+          '整体界面重排为 shadcn 风格：统一中性配色、圆角与阴影，侧栏改为通顶布局并把团队切换移到顶部，列表页和表单页的工具栏、表头与选中态也一并统一；登录页换成流动极光背景和毛玻璃卡片。',
+      },
+      {
+        category: 'feature',
+        title: 'AI 形象升级为机器人',
+        description:
+          '侧栏 AI 形象换成会动的机器人，工作台欢迎区加入 3D 机器人；系统开启「减少动态效果」或设备不支持 WebGL 时自动回退为静态/2D 形象。',
+      },
+      {
+        category: 'improvement',
+        title: '首屏加载改用骨架屏',
+        description:
+          '进入系统时按页面布局显示骨架屏，替换原来的居中转圈，加载过程不再白屏或闪烁。',
+      },
+      {
+        category: 'feature',
+        title: '后台接口支持 OpenAPI YAML 导出',
+        description:
+          '平台接口在原有 /openapi.json 基础上新增 /openapi.yaml，内容和 JSON 完全一致，方便直接导入接口测试工具或生成客户端。',
+      },
+    ],
+  },
+  {
+    version: '0.6.16',
+    date: '2026-12-04',
+    items: [
+      {
+        category: 'feature',
+        title: '环境 Base URL 支持立即测试',
+        description:
+          '环境与变量列表的 Base URL 后面新增「立即测试」：手动让执行器真实打开被测地址，几秒内直接显示能否打开、HTTP 状态或失败原因，并同步刷新环境畅通状态灯。没有在线执行器时会立即提示，不会白等。',
+      },
+    ],
+  },
+  {
     version: '0.6.15',
     date: '2026-12-03',
     items: [

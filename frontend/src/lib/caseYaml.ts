@@ -41,6 +41,7 @@ export const STEP_KIND_LABELS: Record<string, string> = {
   download: '下载文件',
   dbAssert: '数据库比对',
   capture: '记录变量',
+  apiRequest: '接口请求',
 };
 
 export function stepKindLabel(kind: string): string {
@@ -79,6 +80,14 @@ export type StepOption = {
   tolerance?: number | null;
   selector?: string;
   ignoreCase?: boolean;
+  /** apiRequest 的方法/地址与请求配置 */
+  method?: string;
+  url?: string;
+  headers?: Record<string, unknown> | null;
+  query?: Record<string, unknown> | null;
+  json?: unknown;
+  expect?: Record<string, unknown> | null;
+  capture?: Record<string, unknown> | null;
 };
 
 export type YamlRow = {
@@ -341,6 +350,21 @@ export function optionSpec(
     if (kind === DOWNLOAD_KIND && o.saveAs !== undefined) {
       const text = o.saveAs.trim();
       stepKeys.saveAs = text ? JSON.stringify(text) : null;
+    }
+  }
+  if (kind === 'apiRequest') {
+    if (o.method !== undefined) {
+      const text = o.method.trim();
+      stepKeys.method = text ? text.toUpperCase() : null;
+    }
+    if (o.url !== undefined) {
+      const text = o.url.trim();
+      stepKeys.url = text ? JSON.stringify(text) : null;
+    }
+    for (const key of ['headers', 'query', 'json', 'expect', 'capture'] as const) {
+      if (o[key] === undefined) continue;
+      stepKeys[key] =
+        o[key] === null ? null : JSON.stringify(o[key]);
     }
   }
   if (kind === 'capture') {

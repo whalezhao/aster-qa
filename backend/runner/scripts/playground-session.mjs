@@ -69,7 +69,8 @@ try {
     args: ['--no-sandbox', '--disable-dev-shm-usage'],
     proxy: proxyConfig(proxy),
   });
-  const context = await browser.newContext();
+  // 与被测系统的内网自签证书共存：调试和正式执行用同一套证书策略
+  const context = await browser.newContext({ ignoreHTTPSErrors: true });
   const page = await context.newPage();
   if (baseUrl) {
     await page

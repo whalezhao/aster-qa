@@ -216,6 +216,96 @@ class ProjectModelHealth(Base):
     )
 
 
+class ZentaoIntegration(Timestamped, Base):
+    """系统级的禅道连接配置：一个系统绑定一个禅道产品。
+
+    密码是加密密文，接口只回 password_set；服务账号只在后台同步时使用，
+    不参与用户登录。
+    """
+
+    __tablename__ = "zentao_integrations"
+    __table_args__ = (
+        UniqueConstraint("project_id", name="uq_zentao_integrations_project"),
+    )
+
+    id: Mapped[uuid.UUID] = _pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False
+    )
+    base_url: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    account: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    password_enc: Mapped[str | None] = mapped_column(Text)
+    product_id: Mapped[str | None] = mapped_column(String(32))
+    last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ExternalLink(Timestamped, Base):
+    """外部系统对象和平台对象的稳定映射。
+
+    local_id 是多态的（project/feature/case），所以不建外键；删除本地对象时由
+    业务代码清理，外部对象改名/重复导入都靠这张表识别。
+    """
+
+    __tablename__ = "external_links"
+    __table_args__ = (
+        UniqueConstraint(
+            "project_id",
+            "provider",
+            "external_type",
+            "external_id",
+            name="uq_external_links_external",
+        ),
+        Index("ix_external_links_local", "local_type", "local_id"),
+    )
+
+    id: Mapped[uuid.UUID] = _pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False
+    )
+    provider: Mapped[str] = mapped_column(String(16), nullable=False)
+    external_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    # OpenAPI 的 operation id 可能是 "METHOD 很长的路径"，64 不够
+    external_id: Mapped[str] = mapped_column(String(512), nullable=False)
+    local_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    local_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    # provider 自己的元数据，例如 OpenAPI operation 的响应 schema
+    meta: Mapped[dict | None] = mapped_column(JSONB)
+    # 这条禅道用例是否已经用 LLM 加工成可执行 YAML
+    ai_processed: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+
+
+class ZentaoAiJob(Timestamped, Base):
+    """禅道导入后的 AI 加工队列：后台逐条改写，用户不用守着点继续。"""
+
+    __tablename__ = "zentao_ai_jobs"
+    __table_args__ = (
+        CheckConstraint(
+            _in("status", "queued", "running", "completed", "failed", "cancelled"),
+            name="ck_zentao_ai_jobs_status",
+        ),
+        Index("ix_zentao_ai_jobs_status", "status"),
+        Index("ix_zentao_ai_jobs_project", "project_id"),
+    )
+
+    id: Mapped[uuid.UUID] = _pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False
+    )
+    product_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    module_ids: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    external_ids: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="queued")
+    total: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    converted: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    failed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    error: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+
+
 class ProjectEnvironment(Timestamped, Base):
     """项目的一套测试环境（地址 + 变量）。
 
@@ -629,6 +719,13 @@ class TestCase(Timestamped, Base):
     def project_id(self) -> uuid.UUID | None:
         """用例本身不存系统，靠 feature 上溯。序列化需要它来判断所属系统的模型配置。"""
         return self.feature.project_id if self.feature else None
+
+    @property
+    def runtime(self) -> str:
+        """web / api / mixed，由 YAML 内容派生，永远和实际执行方式一致。"""
+        from .runner.modes import classify
+
+        return classify(self.yaml_content)
 
 
 class CaseAiDraft(Timestamped, Base):

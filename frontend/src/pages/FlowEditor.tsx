@@ -33,6 +33,7 @@ import {
 import { getProject } from '../api/projects';
 import CaseFlowEditor, { type FlowNodeView } from '../components/CaseFlowEditor';
 import FlowGraphEditor from '../components/FlowGraphEditor';
+import CaseBindingDrawer from '../components/CaseBindingDrawer';
 import FeatureTreeSelect from '../components/FeatureTreeSelect';
 import { t } from '../i18n';
 import { dagLayers } from '../lib/dag';
@@ -60,6 +61,25 @@ export default function FlowEditor() {
   const [edges, setEdges] = useState<CaseFlowEdge[]>([]);
   const [view, setView] = useState<'graph' | 'table'>('graph');
   const [versionOpen, setVersionOpen] = useState(false);
+  const [bindingCaseId, setBindingCaseId] = useState<string | null>(null);
+  const bindingUpstreamIds = useMemo(() => {
+    if (!bindingCaseId) return [];
+    const deps = new Map<string, Set<string>>();
+    for (const edge of edges) {
+      const set = deps.get(edge.case_id) ?? new Set<string>();
+      set.add(edge.depends_on_case_id);
+      deps.set(edge.case_id, set);
+    }
+    const result = new Set<string>();
+    const stack = [...(deps.get(bindingCaseId) ?? [])];
+    while (stack.length) {
+      const current = stack.pop()!;
+      if (result.has(current)) continue;
+      result.add(current);
+      stack.push(...(deps.get(current) ?? []));
+    }
+    return [...result];
+  }, [bindingCaseId, edges]);
 
   const { data: project } = useQuery({
     queryKey: ['project', pid],
@@ -317,6 +337,7 @@ export default function FlowEditor() {
             <FlowGraphEditor
               nodes={nodes}
               edges={edges}
+              onBind={setBindingCaseId}
               onChange={(nextNodes, nextEdges) => {
                 setNodes(nextNodes);
                 setEdges(nextEdges);
@@ -399,6 +420,15 @@ export default function FlowEditor() {
           </Space>
         )}
       </Drawer>
+
+      <CaseBindingDrawer
+        flowId={isNew ? undefined : fid}
+        upstreamIds={bindingUpstreamIds}
+        caseId={bindingCaseId}
+        caseName={caseMeta.get(bindingCaseId ?? '')?.name}
+        open={Boolean(bindingCaseId)}
+        onClose={() => setBindingCaseId(null)}
+      />
     </div>
   );
 }

@@ -4,15 +4,17 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 
+import yaml
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy import text
 
 from .ai_review import assess_loop
 from .api import (
     ai,
     ai_drafts,
+    api_testing,
     api_tokens,
     auth,
     batches,
@@ -40,6 +42,7 @@ from .api import (
     users,
     webhooks,
     workers,
+    zentao,
 )
 from .config import get_settings
 from .db import engine
@@ -48,6 +51,7 @@ from .model_health import model_health_loop
 from .retention import cleanup_loop
 from .scheduler import scheduler_loop
 from .webhook import deliver_loop
+from .zentao_ai import zentao_ai_loop
 
 log = logging.getLogger("api")
 # uvicorn 只配置自己的 logger，root 的级别/处理器不归我们管；直接给 api 这个
@@ -93,12 +97,15 @@ async def lifespan(app: FastAPI):
     scheduler = asyncio.create_task(scheduler_loop())
     # 模型健康巡检：默认 30 分钟一次，结果供项目列表与预检使用
     health = asyncio.create_task(model_health_loop())
+    # 禅道导入后的 AI 加工队列：逐条慢慢改，不阻塞导入请求
+    zentao_ai = asyncio.create_task(zentao_ai_loop())
     yield
     sender.cancel()
     assessor.cancel()
     janitor.cancel()
     scheduler.cancel()
     health.cancel()
+    zentao_ai.cancel()
     await engine.dispose()
 
 
@@ -143,6 +150,8 @@ app.include_router(playground.router)
 app.include_router(preflight.router)
 app.include_router(workers.router)
 app.include_router(schedules.router)
+app.include_router(zentao.router)
+app.include_router(api_testing.router)
 
 
 @app.middleware("http")
@@ -173,6 +182,15 @@ async def request_context(request: Request, call_next):
             request_id,
         )
     return response
+
+
+@app.get("/openapi.yaml", include_in_schema=False)
+async def openapi_yaml():
+    """YAML 版 OpenAPI；FastAPI 默认只给 /openapi.json。"""
+    return Response(
+        yaml.safe_dump(app.openapi(), allow_unicode=True, sort_keys=False),
+        media_type="application/yaml",
+    )
 
 
 @app.get("/health")

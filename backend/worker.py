@@ -143,6 +143,8 @@ def _build_env(
     session_save_path: Path | None = None,
     data_sources: dict[str, dict] | None = None,
     proxy_url: str | None = None,
+    flow_inputs: dict | None = None,
+    base_url: str | None = None,
 ) -> dict[str, str]:
     """组装子进程环境。
 
@@ -195,6 +197,12 @@ def _build_env(
     env["QA_DATASOURCES"] = json.dumps(data_sources or {}, ensure_ascii=False)
     # capture 节点把本次 run 的输出写到这个文件；工作进程在子进程结束后读取
     env["QA_FLOW_OUTPUT"] = str(staged.work_dir / "flow-outputs.json")
+    # 编排前置的 capture 输出：保留原始 JSON 类型，供 apiRequest 的 bindings 取值
+    env["QA_FLOW_INPUTS"] = json.dumps(flow_inputs or {}, ensure_ascii=False)
+    if base_url:
+        env["QA_BASE_URL"] = base_url
+    else:
+        env.pop("QA_BASE_URL", None)
     if proxy_url:
         env["QA_PROXY_SERVER"] = proxy_url
     else:
@@ -415,6 +423,7 @@ async def _run_session_case(
                 session_save_path=save_path,
                 data_sources=data_sources,
                 proxy_url=proxy_url,
+                base_url=base_url,
             ),
             timeout_ms=max(settings.case_timeout_ms * 2, 120_000),
         )
@@ -1146,6 +1155,8 @@ async def process(run_id: uuid.UUID) -> None:
             proxy_url=resolve_browser_proxy(
                 base_url, env_row.proxy_url if env_row is not None else None
             ),
+            flow_inputs=run.flow_inputs,
+            base_url=base_url,
         ),
         timeout_ms=timeout_ms,
         poll_cancel=poll_cancel,

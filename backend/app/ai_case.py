@@ -112,6 +112,16 @@ cases:
 - 测试文件按环境绑定：任务执行时使用所选环境下的同名 key；不同环境可以放不同文件。
 - 只有浏览器真的开始下载文件时才用 `download`；纯页面提示的“导出”不要用。
 
+接口请求（平台节点，不是 `aiAct`）：
+- `apiRequest`：直接发 HTTP 请求并断言响应；纯接口用例不需要 `beforeEach` 的 `gotoUrl`。
+  `apiRequest: { method: GET|POST|..., url: /api/users/{id}, headers: {...}, query: {...}, json: {...}, expect: { status: 200, body: { code: 0 } }, capture: { USER_ID: $.data.id } }`
+  - 地址优先使用环境变量 `${API_BASE_URL}` 或相对路径；不要在 YAML 里写死主机名。
+  - 认证头用环境变量引用，例如 `Authorization: "Bearer ${{API_TOKEN}}"`。
+  - `bindings` 由编排的「入参绑定」界面生成，AI 生成用例时可以先留空，不要编造上游变量。
+  - 需要把响应传给后续步骤/用例时，用 `capture: { 变量名: $.路径 }`。
+  - `expect` 支持 `status`、`headers`、`body`、`jsonpath`、`durationMsLte`；不要写没有依据的断言。
+  - 接口方法和路径必须来自用户描述或 OpenAPI，不要猜测。
+
 数据库比对（平台节点，不是 `aiAct`）：
 - `dbAssert`：从页面读一个值，到当前环境的数据库查一个值并比较。
   `dbAssert: { datasource: <数据源名>, sql: <单条 SELECT>, params: [...], column: <列名>, prompt: <页面取值描述>, as: number|string|boolean, tolerance: 0.01 }`
@@ -391,6 +401,8 @@ def steps_of(yaml_text: str) -> list[dict]:
                 text = prompt_value
             if not text and isinstance(value, dict):
                 text = value.get("trigger")
+            if node == "apiRequest" and isinstance(value, dict):
+                text = f"{value.get('method') or 'GET'} {value.get('url') or ''}".strip()
             if isinstance(value, str):
                 text = value
             detail = {}
@@ -415,6 +427,13 @@ def steps_of(yaml_text: str) -> list[dict]:
                     "tolerance",
                     "selector",
                     "ignoreCase",
+                    "method",
+                    "url",
+                    "headers",
+                    "query",
+                    "json",
+                    "expect",
+                    "capture",
                 ):
                     if key in value:
                         # prompt 是结构化对象时，界面仍展示文本部分
@@ -469,6 +488,16 @@ def _test_row(step: dict, *, phase: str | None = None) -> dict | None:
         filename = value.get("filename") if isinstance(value, dict) else None
         action = f"下载：{text}" if text else "下载文件"
         expected = f"下载文件：{filename}" if filename else "文件下载成功"
+    elif node == "apiRequest":
+        method = str(value.get("method") or "GET") if isinstance(value, dict) else "GET"
+        url = str(value.get("url") or "") if isinstance(value, dict) else ""
+        action = f"{method.upper()} {url}".strip()
+        status = (
+            (value.get("expect") or {}).get("status")
+            if isinstance(value, dict)
+            else None
+        )
+        expected = f"响应状态 {status}" if status is not None else "接口响应符合预期"
     elif node == "dbAssert":
         datasource = value.get("datasource") if isinstance(value, dict) else None
         column = value.get("column") if isinstance(value, dict) else None

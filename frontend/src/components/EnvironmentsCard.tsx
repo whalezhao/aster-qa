@@ -25,7 +25,9 @@ import {
   deleteEnvironment,
   getProjectEnvironments,
   getProxyOptions,
+  probeEnvironment,
   setEnvironmentVariables,
+  type EnvironmentProbeResult,
   updateEnvironment,
 } from '../api/environments';
 import { apiError } from '../api/client';
@@ -285,6 +287,10 @@ export default function EnvironmentsCard({ projectId }: { projectId: string }) {
   const [filesFor, setFilesFor] = useState<Environment | null>(null);
   const [dataSourcesFor, setDataSourcesFor] = useState<Environment | null>(null);
   const [sessionFor, setSessionFor] = useState<Environment | null>(null);
+  const [probingId, setProbingId] = useState<string | null>(null);
+  const [probeResults, setProbeResults] = useState<
+    Record<string, EnvironmentProbeResult | undefined>
+  >({});
 
   const { data: environments = [], isLoading, refetch, isFetching } = useQuery({
     queryKey: ['environments', projectId],
@@ -339,6 +345,30 @@ export default function EnvironmentsCard({ projectId }: { projectId: string }) {
     onError: (e) => message.error(apiError(e)),
   });
 
+  const probe = useMutation({
+    mutationFn: (id: string) => probeEnvironment(id),
+    onSuccess: (result, id) => {
+      setProbeResults((prev) => ({ ...prev, [id]: result }));
+      queryClient.invalidateQueries({ queryKey: ['environments', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['team-environments'] });
+    },
+    onError: (e, id) => {
+      const text = apiError(e);
+      message.error(text);
+      setProbeResults((prev) => ({
+        ...prev,
+        [id]: {
+          ok: false,
+          message: text,
+          checked_at: null,
+          http_status: null,
+          title: null,
+        },
+      }));
+    },
+    onSettled: () => setProbingId(null),
+  });
+
   const remove = useMutation({
     mutationFn: (id: string) => deleteEnvironment(id),
     onSuccess: () => {
@@ -381,7 +411,47 @@ export default function EnvironmentsCard({ projectId }: { projectId: string }) {
           {
             title: 'Base URL',
             dataIndex: 'base_url',
-            render: (value: string | null) => value || '-',
+            width: 360,
+            render: (value: string | null, row) => {
+              const result = probeResults[row.id];
+              return (
+                <div>
+                  <Space size={4}>
+                    <Typography.Text>{value || '-'}</Typography.Text>
+                    <Button
+                      size="small"
+                      type="link"
+                      style={{ padding: 0 }}
+                      loading={probingId === row.id}
+                      onClick={() => {
+                        setProbingId(row.id);
+                        probe.mutate(row.id);
+                      }}
+                    >
+                      {t('立即测试')}
+                    </Button>
+                  </Space>
+                  {result && (
+                    <Tooltip title={result.message}>
+                      <Typography.Text
+                        type={result.ok ? 'success' : 'danger'}
+                        style={{
+                          display: 'block',
+                          maxWidth: 340,
+                          overflow: 'hidden',
+                          whiteSpace: 'nowrap',
+                          textOverflow: 'ellipsis',
+                          fontSize: 11,
+                        }}
+                      >
+                        {result.ok ? '✓ ' : '✗ '}
+                        {result.message.split('\n')[0]}
+                      </Typography.Text>
+                    </Tooltip>
+                  )}
+                </div>
+              );
+            },
           },
           {
             title: t('网络出口'),

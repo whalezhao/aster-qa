@@ -26,6 +26,7 @@ from ..modelconfig import missing_fields
 from ..models import (
     CaseAiDraft,
     CaseResult,
+    ExternalLink,
     Feature,
     Iteration,
     Project,
@@ -36,6 +37,7 @@ from ..models import (
     Team,
     TestCase,
     TestCaseVersion,
+    ZentaoIntegration,
 )
 from ..quota import ensure_quota, record_usage
 from ..schemas import (
@@ -274,10 +276,45 @@ async def list_project_cases(
     return list((await db.execute(stmt)).scalars())
 
 
+async def _attach_zentao(db, outs: list[TestCaseOut]) -> None:
+    """给用例补上禅道来源，前端据此显示标识和调试警告。"""
+    ids = [item.id for item in outs]
+    if not ids:
+        return
+    rows = (
+        await db.execute(
+            select(ExternalLink).where(
+                ExternalLink.provider == "zentao",
+                ExternalLink.local_type == "case",
+                ExternalLink.local_id.in_(ids),
+            )
+        )
+    ).scalars()
+    links = {link.local_id: link for link in rows}
+    if not links:
+        return
+    project_id = outs[0].project_id
+    base_url = None
+    if project_id is not None:
+        base_url = (
+            await db.execute(
+                select(ZentaoIntegration.base_url).where(
+                    ZentaoIntegration.project_id == project_id
+                )
+            )
+        ).scalar_one_or_none()
+    for item in outs:
+        link = links.get(item.id)
+        if link is not None:
+            item.zentao_case_id = link.external_id
+            item.zentao_ai_processed = link.ai_processed
+            item.zentao_base_url = base_url
+
+
 @router.get("/api/features/{feature_id}/cases", response_model=list[TestCaseOut])
 async def list_cases(
     feature_id: uuid.UUID, user: CurrentUser, db: DbSession
-) -> list[TestCase]:
+) -> list[TestCaseOut]:
     await require_feature_access(db, feature_id, user)
     stmt = (
         select(TestCase)
@@ -287,7 +324,9 @@ async def list_cases(
     )
     cases = list((await db.execute(stmt)).scalars())
     await attach_user_names(db, cases)
-    return cases
+    outs = [TestCaseOut.model_validate(case) for case in cases]
+    await _attach_zentao(db, outs)
+    return outs
 
 
 @router.post(
@@ -355,6 +394,7 @@ async def get_case(case_id: uuid.UUID, user: CurrentUser, db: DbSession) -> Test
             )
         )
     ).scalar()
+    await _attach_zentao(db, [out])
     return out
 
 
@@ -416,6 +456,7 @@ async def update_case(
     await attach_user_names(db, [case])
     out = TestCaseOut.model_validate(case)
     out.version_no = version.version_no
+    await _attach_zentao(db, [out])
     return out
 
 

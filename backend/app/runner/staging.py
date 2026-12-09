@@ -34,6 +34,7 @@ from ..project_files import (
     substitute_asset_paths,
     validate_file_key,
 )
+from .modes import classify as classify_runtime
 
 _SAFE_RUN_ID = re.compile(r"[A-Za-z0-9._-]+")
 
@@ -47,7 +48,8 @@ import type { NodeExecutionContext } from '@midscene/test';
 import { defineProjectSetup, defineTestProject } from '@midscene/test/config';
 import { createMidsceneNodes } from '@midscene/test/midscene';
 import { PlaywrightAgent } from '@midscene/web/playwright/agent';
-import { type Page, chromium } from 'playwright';
+import { type APIRequestContext, type Page, chromium, request } from 'playwright';
+import { createApiNodes } from '../../scripts/api-nodes';
 import { createDbNodes } from '../../scripts/db-nodes';
 import { createFileNodes } from '../../scripts/file-nodes';
 
@@ -55,6 +57,22 @@ interface ProjectContext {
   page: Page;
   agent?: PlaywrightAgent;
 }
+
+interface ApiContext {
+  api: APIRequestContext;
+}
+
+const parseProxy = (proxyServer?: string) => {
+  if (!proxyServer) return undefined;
+  const u = new URL(proxyServer);
+  const auth = u.username
+    ? {
+        username: decodeURIComponent(u.username),
+        password: decodeURIComponent(u.password),
+      }
+    : {};
+  return { server: `${u.protocol}//${u.host}`, ...auth };
+};
 
 const getAgentFromContext = (context: ProjectContext) => {
   if (!context.agent) {
@@ -80,20 +98,7 @@ const setup = defineProjectSetup<ProjectContext>({
     const noSandbox = env.CHROMIUM_NO_SANDBOX === '1';
     // 环境级出站代理：只给浏览器设置，不注入进程级 HTTP_PROXY，
     // 否则模型请求和数据库连接也会被带进 VPN。
-    const proxyServer = process.env.QA_PROXY_SERVER;
-    // 代理地址可带凭证（socks5://user:****@host:port），Playwright 要拆成字段
-    const proxy = proxyServer
-      ? (() => {
-          const u = new URL(proxyServer);
-          const auth = u.username
-            ? {
-                username: decodeURIComponent(u.username),
-                password: decodeURIComponent(u.password),
-              }
-            : {};
-          return { server: `${u.protocol}//${u.host}`, ...auth };
-        })()
-      : undefined;
+    const proxy = parseProxy(process.env.QA_PROXY_SERVER);
     const browser = await chromium.launch({
       headless: env.HEADLESS !== 'false',
       proxy,
@@ -105,9 +110,12 @@ const setup = defineProjectSetup<ProjectContext>({
     // 跨 run 的登录会话：正常 run 注入 storageState 缓存；登录初始化 run
     // 通过 QA_SESSION_SAVE_PATH 把登录后的 cookie/localStorage 写回共享目录。
     const statePath = process.env.QA_SESSION_STATE;
-    const browserContext = await browser.newContext(
-      statePath && fs.existsSync(statePath) ? { storageState: statePath } : undefined,
-    );
+    // 内网被测系统多是自签证书（如海尔的 CN=www.haierdev.com），按 IP 访问时
+    // 浏览器会直接拦成 ERR_CERT_AUTHORITY_INVALID；探活早已放开，执行也要一致。
+    const browserContext = await browser.newContext({
+      ignoreHTTPSErrors: true,
+      ...(statePath && fs.existsSync(statePath) ? { storageState: statePath } : {}),
+    });
     const page = await browserContext.newPage();
     const context: ProjectContext = { page };
     onTeardown(async () => {
@@ -124,7 +132,23 @@ const setup = defineProjectSetup<ProjectContext>({
   },
 });
 
-export default defineTestProject<ProjectContext>({
+// 纯接口 project：不启动 Chromium，只创建 HTTP 请求上下文。
+// 有 UI 登录态时直接复用 storageState 里的 Cookie。
+const setupApi = defineProjectSetup<ApiContext>({
+  name: 'api',
+  async setup({ onTeardown }) {
+    const statePath = process.env.QA_SESSION_STATE;
+    const api = await request.newContext({
+      ignoreHTTPSErrors: true,
+      storageState: statePath && fs.existsSync(statePath) ? statePath : undefined,
+      proxy: parseProxy(process.env.QA_PROXY_SERVER),
+    });
+    onTeardown(() => api.dispose());
+    return { api };
+  },
+});
+
+export default defineTestProject<any>({
   projects: [
     {
       name: 'web',
@@ -136,11 +160,21 @@ export default defineTestProject<ProjectContext>({
       // 单个 run 里的用例文件串行跑：worker 已有副本级并发，这里再并发只会抢内存
       maxConcurrentFiles: 1,
     },
+    {
+      name: 'api',
+      setup: setupApi,
+      files: { include: ['__INCLUDE__'] },
+      tags: __TAGS__,
+      retry: __RETRY__,
+      variables: __VARIABLES__,
+      maxConcurrentFiles: 1,
+    },
   ],
   nodes: [
     ...createMidsceneNodes<ProjectContext>({ agentClass: PlaywrightAgent, getAgent }),
     ...createFileNodes<ProjectContext>(getAgentFromContext),
     ...createDbNodes(),
+    ...createApiNodes(),
   ],
   // bail: 0 —— 回归要跑完所有用例拿到完整分布，不能第一个失败就停
   test: {
@@ -163,6 +197,8 @@ class StagedRun:
     run_dir: Path  # MIDSCENE_RUN_DIR
     stdout_path: Path
     case_count: int
+    # web / api：由 YAML 内容派生，决定 midscene 用哪个 project
+    runtime: str
     files_dir: Path
     downloads_dir: Path
     files: dict[str, str]
@@ -364,6 +400,13 @@ def stage(
         encoding="utf-8",
     )
 
+    runtimes = [classify_runtime(yaml_text) for _, yaml_text in cases]
+    runtime = (
+        "api"
+        if runtimes and all(item == "api" for item in runtimes)
+        else "web"
+    )
+
     return StagedRun(
         run_id=run_id,
         work_dir=work_dir,
@@ -373,6 +416,7 @@ def stage(
         run_dir=run_dir,
         stdout_path=work_dir / "stdout.log",
         case_count=len(cases),
+        runtime=runtime,
         files_dir=files_dir,
         downloads_dir=downloads_dir,
         files=staged_files,
