@@ -389,6 +389,8 @@ Every option is available as an environment variable. The backend reads `backend
 | `WORKER_CONCURRENCY` | `4` | Slot limit per worker process; the global cap is configured in the UI |
 | `WORKER_REPLICAS` | `1` | Number of worker replicas (Compose scaling); still bounded by the global cap |
 | `WORKER_STALE_SECONDS` | `90` | Worker heartbeat timeout before its runs can be recovered by another worker |
+| `WORKER_NETWORK` | empty (Compose network) | Worker network mode; set `host` only when the worker must reach the host/LAN, and set `WORKER_DATABASE_URL` as well |
+| `WORKER_DATABASE_URL` | `postgresql+asyncpg://qa:qa@postgres:5432/qa_manage` | Worker database URL; use `127.0.0.1` when `WORKER_NETWORK=host` |
 | `ASSETS_DIR` | `assets` | Project test-file directory; the API and workers must share it (Compose mounts `test_assets`) |
 | `MAX_UPLOAD_BYTES` | `20971520` | Per-file upload limit (20 MB) |
 | `MAX_PROJECT_ASSETS_BYTES` | `104857600` | Per-project test-file quota (100 MB) |

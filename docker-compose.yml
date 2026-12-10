@@ -115,10 +115,11 @@ services:
         PLAYWRIGHT_DOWNLOAD_HOST: ${PLAYWRIGHT_DOWNLOAD_HOST:-}
         UV_INDEX_URL: ${UV_INDEX_URL:-}
     restart: unless-stopped
-    # Docker Desktop（Mac/Windows）里容器默认出不了宿主机网络，
-    # 模型/被测应用在宿主机或局域网时，把 .env 的 WORKER_NETWORK 设成 host，
-    # 并把 WORKER_DATABASE_URL 指向 127.0.0.1（postgres 已发布端口）。
-    network_mode: ${WORKER_NETWORK:-bridge}
+    # 默认与 postgres/api 同处 Compose 网络，DATABASE_URL 里的 postgres 才能解析。
+    # Docker Desktop（Mac/Windows）里容器默认出不了宿主机网络，模型/被测应用在
+    # 宿主机或局域网时，把 .env 的 WORKER_NETWORK 设成 host，并把
+    # WORKER_DATABASE_URL 指向 127.0.0.1（postgres 已发布端口）。
+    network_mode: ${WORKER_NETWORK:-}
     # 每秒并发受全局上限约束；这里只限制单个 worker 进程最多开几个槽位
     deploy:
       replicas: ${WORKER_REPLICAS:-1}

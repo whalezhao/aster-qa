@@ -310,6 +310,8 @@ cd backend && uv run python seed.py admin admin123 默认团队
 | `WORKER_CONCURRENCY` | `4` | 每个 worker 进程的槽位上限；全局并发在界面「全局执行并发」里配置 |
 | `WORKER_REPLICAS` | `1` | worker 副本数（compose 水平扩容）；总量还要受全局并发上限约束 |
 | `WORKER_STALE_SECONDS` | `90` | worker 心跳超时；超过后它名下的 run 才会被其他 worker 恢复 |
+| `WORKER_NETWORK` | 空（Compose 网络） | worker 的网络模式；只有 worker 要访问宿主机/局域网时才设 `host`，此时必须同时设置 `WORKER_DATABASE_URL` |
+| `WORKER_DATABASE_URL` | `postgresql+asyncpg://qa:qa@postgres:5432/qa_manage` | worker 的数据库连接串；`WORKER_NETWORK=host` 时要改成 `127.0.0.1` |
 | `ASSETS_DIR` | `assets` | 环境测试文件目录；API 与 worker 必须共享同一份目录（Compose 已挂 `test_assets` 卷） |
 | `MAX_UPLOAD_BYTES` | `20971520` | 单个测试文件上限（20 MB） |
 | `MAX_PROJECT_ASSETS_BYTES` | `104857600` | 单个项目测试文件总量上限（100 MB） |
