@@ -23,6 +23,30 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.26',
+    date: '2026-12-10',
+    items: [
+      {
+        category: 'feature',
+        title: '远程 MCP 接入：用自然语言操作 Aster QA',
+        description:
+          '支持标准的远程 MCP（Streamable HTTP + OAuth 2.1 授权码 + PKCE），在 Claude Code、DeepSeek Harness 等客户端里填上服务器地址即可用浏览器登录授权，无需单独发令牌。所有工具都按你的账号与团队角色鉴权，越权会直接报错。共开放 53 个工具：\n' +
+          '· 查看（27 个）：whoami、list_teams、list_team_members、list_projects、list_features、get_feature、list_cases、get_case、list_case_versions、list_tasks、get_task、list_task_cases、list_environments、run_preflight、list_runs、get_run_status、get_case_results、get_report_url、get_run_log、get_stats、list_batches、get_batch、list_flows、get_flow、get_schedule、list_iterations、list_tags。\n' +
+          '· 触发执行（6 个）：run_task、rerun_failed、cancel_run、cancel_batch、rerun_batch_failed、run_flow。\n' +
+          '· 任务与定时（7 个）：create_task、update_task、delete_task、set_task_cases、set_task_features、set_schedule、delete_schedule。\n' +
+          '· 功能与用例（9 个）：create_feature、update_feature、delete_feature、release_feature、reopen_feature、create_case、update_case、delete_case、rollback_case_version。\n' +
+          '· AI 辅助（2 个）：ai_fix_case（给出用例修复建议）、draft_cases_with_ai（按需求生成用例 YAML）。\n' +
+          '· 其他写入（2 个）：create_project、delete_batch。',
+      },
+      {
+        category: 'fix',
+        title: '调试台重放上传步骤仍可能失败',
+        description:
+          '上一版把测试文件交给了浏览器，但模型有时会改用另一种方式注册文件选择器，这种方式还需要一个允许上传的目录，没给就会报「模拟文件选择器注册因目录权限配置问题失败」。现在两种方式都补齐了，调试含文件上传的步骤不再必失败。',
+      },
+    ],
+  },
+  {
     version: '0.6.25',
     date: '2026-12-10',
     items: [
