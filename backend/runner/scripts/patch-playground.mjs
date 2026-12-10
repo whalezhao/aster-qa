@@ -243,6 +243,36 @@ if (!fs.existsSync(staticDir)) {
 }
 
 let changed = 0;
+
+// Playground 的 /execute 只把 params 交给结构化动作，aiAct 这类提示词接口拿不到
+// params，平台 upload 节点依赖的 fileChooserAccept 会被丢掉。这里给 /execute
+// 的 executeAction 调用补一个选项，调试台重放上传步骤时才能真的选中文件。
+const EXECUTE_ANCHOR =
+  /(await (?:\(0, [\w$.]+\)|[\w$.]+)\(agent, type, actionSpace, value, \{\n)(\s+requestId,\n)/;
+for (const file of [
+  path.resolve(staticDir, '../dist/lib/server.js'),
+  path.resolve(staticDir, '../dist/es/server.mjs'),
+]) {
+  if (!fs.existsSync(file)) continue;
+  const original = fs.readFileSync(file, 'utf8');
+  if (original.includes('fileChooserAccept: params')) continue;
+  if (!EXECUTE_ANCHOR.test(original)) {
+    throw new Error(`playground /execute 补丁锚点丢失，升级 midscene 后需更新补丁：${file}`);
+  }
+  fs.writeFileSync(
+    file,
+    original.replace(EXECUTE_ANCHOR, (_match, head, requestIdLine) => {
+      const indent = requestIdLine.match(/^\s*/)[0];
+      return (
+        head +
+        requestIdLine +
+        `${indent}fileChooserAccept: params && params.fileChooserAccept,\n`
+      );
+    }),
+  );
+  changed += 1;
+}
+
 const html = path.join(staticDir, 'index.html');
 if (fs.existsSync(html)) {
   const original = fs.readFileSync(html, 'utf8');
