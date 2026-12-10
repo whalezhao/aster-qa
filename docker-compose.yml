@@ -1,5 +1,17 @@
 name: aster-qa
 
+# 构建期代理：Docker Desktop 会给构建容器注入 HTTP_PROXY=127.0.0.1:7897（指向宿主代理，
+# 容器里连不通），必须在 build.args 里显式置空。写在这里而不是每次命令行传 --build-arg，
+# 否则 build-arg 一变，所有 RUN 层的缓存全部失效，整份依赖要重下一遍。
+x-build-proxy: &build-proxy
+  HTTP_PROXY: ${BUILD_HTTP_PROXY:-}
+  HTTPS_PROXY: ${BUILD_HTTPS_PROXY:-}
+  http_proxy: ${BUILD_HTTP_PROXY:-}
+  https_proxy: ${BUILD_HTTPS_PROXY:-}
+  NO_PROXY: ${BUILD_NO_PROXY:-}
+  no_proxy: ${BUILD_NO_PROXY:-}
+
+
 x-backend-env: &backend-env
   DATABASE_URL: postgresql+asyncpg://qa:${POSTGRES_PASSWORD:-qa}@postgres:5432/qa_manage
   SECRET_KEY: ${SECRET_KEY:-dev-only-change-me}
@@ -42,6 +54,7 @@ x-playground-base: &playground-base
     context: ./backend
     dockerfile: Dockerfile.worker
     args:
+      <<: *build-proxy
       DEBIAN_MIRROR: ${DEBIAN_MIRROR:-}
       PLAYWRIGHT_DOWNLOAD_HOST: ${PLAYWRIGHT_DOWNLOAD_HOST:-}
       UV_INDEX_URL: ${UV_INDEX_URL:-}
@@ -79,6 +92,7 @@ services:
     build:
       context: ./backend
       args:
+        <<: *build-proxy
         UV_INDEX_URL: ${UV_INDEX_URL:-}
     restart: unless-stopped
     environment:
@@ -115,6 +129,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile.worker
       args:
+        <<: *build-proxy
         DEBIAN_MIRROR: ${DEBIAN_MIRROR:-}
         PLAYWRIGHT_DOWNLOAD_HOST: ${PLAYWRIGHT_DOWNLOAD_HOST:-}
         UV_INDEX_URL: ${UV_INDEX_URL:-}
@@ -191,6 +206,7 @@ services:
     build:
       context: ./frontend
       args:
+        <<: *build-proxy
         NPM_REGISTRY: ${NPM_REGISTRY:-}
     restart: unless-stopped
     ports:
