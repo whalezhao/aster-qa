@@ -255,7 +255,17 @@ for (const file of [
 ]) {
   if (!fs.existsSync(file)) continue;
   const original = fs.readFileSync(file, 'utf8');
-  if (original.includes('fileChooserAccept: params')) continue;
+  const accepted = 'fileChooserAccept: params && params.fileChooserAccept,';
+  const allowed = 'fileChooserAllowedDir: params && params.fileChooserAllowedDir,';
+  // 已经打过补丁的镜像只补缺的那一行：0.6.25 只注入了 fileChooserAccept，
+  // 模型改走 registerFileChooserAccept 时需要文件白名单目录，否则上传必失败。
+  if (original.includes(accepted) && original.includes(allowed)) continue;
+  if (original.includes(accepted)) {
+    const existingIndent = original.match(/^[ \t]*(?=fileChooserAccept: params)/m)?.[0] ?? '';
+    fs.writeFileSync(file, original.replace(accepted, `${accepted}\n${existingIndent}${allowed}`));
+    changed += 1;
+    continue;
+  }
   if (!EXECUTE_ANCHOR.test(original)) {
     throw new Error(`playground /execute 补丁锚点丢失，升级 midscene 后需更新补丁：${file}`);
   }
@@ -266,7 +276,8 @@ for (const file of [
       return (
         head +
         requestIdLine +
-        `${indent}fileChooserAccept: params && params.fileChooserAccept,\n`
+        `${indent}${accepted}\n` +
+        `${indent}${allowed}\n`
       );
     }),
   );

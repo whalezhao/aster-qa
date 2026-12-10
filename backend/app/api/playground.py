@@ -12,9 +12,11 @@ import asyncio
 import base64
 import hashlib
 import hmac
+import os
 import re
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 from urllib.parse import quote
 
 import httpx
@@ -357,7 +359,15 @@ def _attach_staged_files(items: list[dict], staged: dict[str, str]) -> list[dict
                     "node": item.get("node") or "upload",
                     "type": "aiAct",
                     "prompt": item.get("prompt"),
-                    "params": {"fileChooserAccept": paths},
+                    # fileChooserAllowedDir 是 midscene 给「模型自己调 registerFileChooserAccept」
+                    # 这条兜底路径准备的目录白名单；不给的话模型一旦走那条路就会报
+                    # 「requires aiAct option fileChooserAllowedDir」，表现为调试台上传必失败。
+                    "params": {
+                        "fileChooserAccept": paths,
+                        "fileChooserAllowedDir": str(
+                            Path(os.path.commonpath([str(Path(p).parent) for p in paths]))
+                        ),
+                    },
                 }
             )
         else:
