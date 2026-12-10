@@ -23,6 +23,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.24',
+    date: '2026-12-10',
+    items: [
+      {
+        category: 'fix',
+        title: '默认部署下执行器连不上数据库',
+        description:
+          '修复全新部署且未设置 WORKER_NETWORK 时，执行器容器不在 Compose 网络里、解析不到数据库主机，任务一直停在「执行中」的问题。现在默认加入 Compose 网络；需要访问宿主机或局域网时仍可设置 WORKER_NETWORK=host。',
+      },
+    ],
+  },
+  {
     version: '0.6.23',
     date: '2026-12-08',
     items: [
