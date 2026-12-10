@@ -31,6 +31,7 @@ import { useTheme } from '../theme/ThemeContext';
 import UserAvatar from '../components/UserAvatar';
 import TeamMark from '../components/TeamMark';
 import ReleaseNotesButton from '../components/ReleaseNotesButton';
+import AccessTokensModal from '../components/AccessTokensModal';
 import LocaleSwitch from '../i18n/LocaleSwitch';
 import { getLocale, t } from '../i18n';
 
@@ -114,6 +115,7 @@ export default function AppShell() {
   const [menuWidth, setMenuWidth] = useState(0);
   const [activeTeam, setActiveTeam] = useState<string | null>(getActiveTeamId());
   const [pwdOpen, setPwdOpen] = useState(false);
+  const [tokensOpen, setTokensOpen] = useState(false);
   const [form] = Form.useForm<{ old_password: string; new_password: string }>();
 
   // 首次进入或当前测试团队失效时，落到第一个测试团队
@@ -265,11 +267,13 @@ export default function AppShell() {
                   { key: 'release-notes', label: <ReleaseNotesButton asMenuItem /> },
                   { type: 'divider' },
                   { key: 'pwd', label: t('修改密码') },
+                  { key: 'tokens', label: t('访问令牌') },
                   { type: 'divider' },
                   { key: 'logout', label: t('退出登录') },
                 ],
                 onClick: ({ key }) => {
                   if (key === 'pwd') setPwdOpen(true);
+                  else if (key === 'tokens') setTokensOpen(true);
                   else if (key === 'benchmark') navigate('/benchmark');
                   else if (key === 'logout') void logout();
                 },
@@ -339,6 +343,8 @@ export default function AppShell() {
           </Form.Item>
         </Form>
       </Modal>
+
+      <AccessTokensModal open={tokensOpen} onClose={() => setTokensOpen(false)} />
     </>
   );
 }

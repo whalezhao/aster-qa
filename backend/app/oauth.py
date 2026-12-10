@@ -40,7 +40,7 @@ from starlette.responses import HTMLResponse, RedirectResponse, Response
 from .api.auth import _clear, _hit
 from .config import get_settings
 from .db import SessionLocal
-from .models import OAuthAuthorization, OAuthClient, OAuthConsent, User
+from .models import OAuthAuthorization, OAuthClient, OAuthConsent, User, UserToken
 from .models import OAuthToken as OAuthTokenRow
 from .security import ALGORITHM, verify_password
 
@@ -300,20 +300,51 @@ async def verify_access_token(token: str) -> AccessToken | None:
                 select(OAuthTokenRow).where(OAuthTokenRow.access_hash == _hash(token))
             )
         ).scalar_one_or_none()
-        if row is None or row.revoked_at is not None or row.access_expires_at <= _now():
+        if row is not None:
+            if row.revoked_at is not None or row.access_expires_at <= _now():
+                return None
+            user = await db.get(User, row.user_id)
+            if user is None or not user.is_active:
+                return None
+            # 每个请求写一次 last_used_at：MCP 的调用频率不高，够用
+            row.last_used_at = _now()
+            await db.commit()
+            return AccessToken(
+                token=token,
+                client_id=row.client_id,
+                scopes=_split_scopes(row.scopes),
+                expires_at=int(row.access_expires_at.timestamp()),
+                resource=row.resource,
+                subject=str(row.user_id),
+            )
+    # 不是 OAuth 令牌，再看是不是人员页签的个人令牌
+    return await _verify_user_token(token)
+
+
+async def _verify_user_token(token: str) -> AccessToken | None:
+    """个人访问令牌（人员页自助签发）：不在 oauth_tokens 里，单独一批。
+
+    resource 固定成当前配置的 MCP 地址，这样 audience 校验和 OAuth 令牌走同一套。
+    """
+    async with SessionLocal() as db:
+        row = (
+            await db.execute(select(UserToken).where(UserToken.token_hash == _hash(token)))
+        ).scalar_one_or_none()
+        if row is None or row.revoked_at is not None:
+            return None
+        if row.expires_at is not None and row.expires_at <= _now():
             return None
         user = await db.get(User, row.user_id)
         if user is None or not user.is_active:
             return None
-        # 每个请求写一次 last_used_at：MCP 的调用频率不高，够用
         row.last_used_at = _now()
         await db.commit()
         return AccessToken(
             token=token,
-            client_id=row.client_id,
+            client_id="personal-token",
             scopes=_split_scopes(row.scopes),
-            expires_at=int(row.access_expires_at.timestamp()),
-            resource=row.resource,
+            expires_at=int(row.expires_at.timestamp()) if row.expires_at else 0,
+            resource=resource_url(),
             subject=str(row.user_id),
         )
 

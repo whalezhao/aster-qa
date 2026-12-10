@@ -39,6 +39,7 @@ from .api import (
     task_signoff,
     tasks,
     teams,
+    user_tokens,
     users,
     webhooks,
     workers,
@@ -128,6 +129,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(user_tokens.router)
 app.include_router(users.router)
 app.include_router(teams.router)
 app.include_router(projects.router)

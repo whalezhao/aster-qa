@@ -1808,3 +1808,34 @@ class OAuthConsent(Timestamped, Base):
     )
     client_id: Mapped[str] = mapped_column(String(128), primary_key=True)
     scopes: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+
+
+class UserToken(Base):
+    """个人访问令牌：给 MCP 客户端、脚本这类长期调用方用。
+
+    库里只存 SHA-256，明文只在创建时返回一次；和网页登录同权限口径
+    （令牌 scope ∩ 用户在团队里的角色），撤销就是置 revoked_at。
+    """
+
+    __tablename__ = "user_tokens"
+    __table_args__ = (
+        Index("ix_user_tokens_user", "user_id"),
+        CheckConstraint("length(token_hash) = 64", name="ck_user_tokens_hash"),
+    )
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    token_prefix: Mapped[str] = mapped_column(String(24), nullable=False)
+    scopes: Mapped[str] = mapped_column(
+        String(128), nullable=False, default="qa:read qa:run qa:write"
+    )
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

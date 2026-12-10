@@ -5,6 +5,35 @@
  * 漏翻的条目会原样回退中文，不会白屏。占位符与中文原文一致，形如 {name}。
  */
 export const common: Record<string, string> = {
+  // ---- 个人访问令牌 ----
+  访问令牌: 'Access tokens',
+  '令牌代表你本人，权限和你登录网页时一致。用于 MCP 客户端、脚本等长期调用；明文只在创建后显示一次。':
+    'A token acts as you, with the same permissions as your web login. Use it for MCP clients and scripts; the plaintext is shown only once.',
+  '名称，例如：Claude Code': 'Name, e.g. Claude Code',
+  有效期: 'Expires in',
+  '30 天': '30 days',
+  '90 天': '90 days',
+  '1 年': '1 year',
+  永久: 'Never',
+  新建令牌: 'New token',
+  '令牌已创建，请立即复制保存': 'Token created — copy it now',
+  '关闭这个窗口后就无法再查看，只能重新创建。':
+    'You will not be able to see it again after closing this dialog; create a new one instead.',
+  名称: 'Name',
+  令牌: 'Token',
+  失效时间: 'Expires at',
+  最后使用: 'Last used',
+  状态: 'Status',
+  '已撤销': 'Revoked',
+  '已过期': 'Expired',
+  '有效': 'Active',
+  撤销: 'Revoke',
+  '撤销后使用该令牌的客户端会立刻失效，确定？':
+    'Clients using this token will stop working immediately. Revoke it?',
+  令牌已撤销: 'Token revoked',
+  还没有令牌: 'No tokens yet',
+  关闭: 'Close',
+  请输入名称: 'Enter a name',
   // ---- 骨架 / 通用 ----
   'Aster QA · AI 测试管理平台': 'Aster QA · AI Test Management Platform',
   工作台: 'Dashboard',

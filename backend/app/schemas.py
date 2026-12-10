@@ -26,6 +26,31 @@ class TokenOut(BaseModel):
     token_type: str = "bearer"
 
 
+class UserTokenIn(In):
+    """个人访问令牌：名字只用于在列表里区分，到期天数留空表示长期有效。"""
+
+    name: str = Field(min_length=1, max_length=64)
+    expires_in_days: int | None = Field(default=365, ge=1, le=3650)
+
+
+class UserTokenOut(BaseModel):
+    model_config = ORM
+    id: uuid.UUID
+    name: str
+    token_prefix: str
+    scopes: str
+    expires_at: datetime | None = None
+    last_used_at: datetime | None = None
+    revoked_at: datetime | None = None
+    created_at: datetime
+
+
+class UserTokenCreated(UserTokenOut):
+    """创建响应：token 是明文，只在这里出现一次。"""
+
+    token: str
+
+
 class PasswordChangeIn(In):
     old_password: str
     new_password: str = Field(min_length=6)
