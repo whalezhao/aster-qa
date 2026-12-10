@@ -23,6 +23,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.25',
+    date: '2026-12-10',
+    items: [
+      {
+        category: 'fix',
+        title: '调试台重放上传步骤时不带文件',
+        description:
+          '在 AI 用例里调试含「文件上传」步骤的用例时，重放前序步骤只让模型点了上传按钮，并没有真的选中测试文件，上传会卡住或失败。现在重放会把项目里暂存的测试文件交给浏览器，上传步骤可以正常执行。',
+      },
+    ],
+  },
+  {
     version: '0.6.24',
     date: '2026-12-10',
     items: [
