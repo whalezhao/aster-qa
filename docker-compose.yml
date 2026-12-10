@@ -195,8 +195,12 @@ services:
     restart: unless-stopped
     ports:
       - "${WEB_PORT:-8080}:80"
+      # HTTPS：证书放在 ./certs，nginx 检测到 enable-tls.conf 才会真的监听 443
+      - "${WEB_TLS_PORT:-443}:443"
       # 调试台（独立端口，playground UI 的根路径资源不和平台冲突）
       - "${PLAYGROUND_WEB_PORT:-8081}:8081"
+    volumes:
+      - ./certs:/etc/nginx/certs:ro
     # 反代调试台（playground 在 host 网络）
     extra_hosts:
       - "host.docker.internal:host-gateway"

@@ -23,6 +23,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.27',
+    date: '2026-12-10',
+    items: [
+      {
+        category: 'improvement',
+        title: '支持 HTTPS 访问',
+        description:
+          '把证书放进部署目录的 certs/ 并加一个 enable-tls.conf，Web 容器就会同时监听 443；没放证书时仍旧只跑 80，不影响现有部署。这样远程 MCP 可以直接用 https 地址授权，客户端不必再为「明文 HTTP」勾风险确认。',
+      },
+    ],
+  },
+  {
     version: '0.6.26',
     date: '2026-12-10',
     items: [
