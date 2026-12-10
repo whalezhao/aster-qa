@@ -1698,3 +1698,113 @@ class WorkerHeartbeat(Base):
     heartbeat_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+# ----------------------------------------------------------------------- MCP / OAuth 域
+# 远程 MCP 客户端走标准 OAuth 2.1：授权码 + PKCE，令牌只是不透明随机串，
+# 库里只存 SHA-256，明文只在签发那一刻出现一次（和 team_api_tokens 同一套思路）。
+
+
+class OAuthClient(Timestamped, Base):
+    """动态注册的 MCP 客户端（RFC 7591）。
+
+    client_secret 存明文：SDK 的 ClientAuthenticator 要拿明文做 hmac.compare_digest，
+    而客户端密钥不像用户密码那样可重置 —— 泄露就重新注册一个。公开客户端（
+    token_endpoint_auth_method=none）没有密钥。
+    """
+
+    __tablename__ = "oauth_clients"
+
+    client_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    client_secret: Mapped[str | None] = mapped_column(String(128))
+    client_name: Mapped[str | None] = mapped_column(String(128))
+    redirect_uris: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    grant_types: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    token_endpoint_auth_method: Mapped[str | None] = mapped_column(String(32))
+    # 注册时允许申请的 scope，空格分隔
+    scopes: Mapped[str | None] = mapped_column(String(255))
+    disabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+
+
+class OAuthAuthorization(Timestamped, Base):
+    """一次授权请求，同时承载授权码。
+
+    pending（等用户登录/同意）→ approved（已发码，60 秒内可换令牌）→ used。
+    没经过用户同意就换不到令牌：exchange 只认 approved 且未使用的行。
+    """
+
+    __tablename__ = "oauth_authorizations"
+    __table_args__ = (
+        CheckConstraint(
+            _in("status", "pending", "approved", "used", "denied"),
+            name="ck_oauth_authorizations_status",
+        ),
+        Index("ix_oauth_authorizations_code", "code_hash"),
+        Index("ix_oauth_authorizations_expires", "expires_at"),
+    )
+
+    id: Mapped[uuid.UUID] = _pk()
+    client_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    # 同意之后才知道是谁，所以先可空
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE")
+    )
+    scopes: Mapped[str] = mapped_column(String(255), nullable=False)
+    redirect_uri: Mapped[str] = mapped_column(String(1024), nullable=False)
+    redirect_uri_provided_explicitly: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True
+    )
+    code_challenge: Mapped[str] = mapped_column(String(128), nullable=False)
+    # RFC 8707 的 resource indicator，签发令牌时原样带回去
+    resource: Mapped[str | None] = mapped_column(String(512))
+    state: Mapped[str | None] = mapped_column(String(512))
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="pending", server_default="pending"
+    )
+    code_hash: Mapped[str | None] = mapped_column(String(64))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class OAuthToken(Timestamped, Base):
+    """签发的令牌对。只存哈希。
+
+    family_id 用来做 refresh 轮换的重放检测：旧 refresh 再被使用一次，
+    整族（这次授权产生的所有令牌）一起撤销。
+    """
+
+    __tablename__ = "oauth_tokens"
+    __table_args__ = (
+        Index("ix_oauth_tokens_family", "family_id"),
+        Index("ix_oauth_tokens_user", "user_id"),
+    )
+
+    id: Mapped[uuid.UUID] = _pk()
+    family_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    client_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    scopes: Mapped[str] = mapped_column(String(255), nullable=False)
+    resource: Mapped[str | None] = mapped_column(String(512))
+    access_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    refresh_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    access_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    refresh_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    replaced_by: Mapped[uuid.UUID | None] = mapped_column(PGUUID(as_uuid=True))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class OAuthConsent(Timestamped, Base):
+    """记住「这个人同意过这个客户端的这些 scope」，下次直接跳过同意页。"""
+
+    __tablename__ = "oauth_consents"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    client_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    scopes: Mapped[str] = mapped_column(String(255), nullable=False, default="")

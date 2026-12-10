@@ -2,7 +2,7 @@ import asyncio
 import logging
 import time
 import uuid
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 import yaml
 from fastapi import FastAPI, Request
@@ -99,7 +99,13 @@ async def lifespan(app: FastAPI):
     health = asyncio.create_task(model_health_loop())
     # 禅道导入后的 AI 加工队列：逐条慢慢改，不阻塞导入请求
     zentao_ai = asyncio.create_task(zentao_ai_loop())
-    yield
+    # MCP 是挂载的子应用，它的 lifespan 不会自己跑；不启动 session_manager，
+    # Streamable HTTP 的会话初始化会直接报错。
+    async with AsyncExitStack() as stack:
+        sessions = getattr(app.state, "mcp_session_manager", None)
+        if sessions is not None:
+            await stack.enter_async_context(sessions.run())
+        yield
     sender.cancel()
     assessor.cancel()
     janitor.cancel()
@@ -203,3 +209,9 @@ async def health():
         log.exception("健康检查：数据库不可用")
         return JSONResponse({"status": "degraded", "db": "down"}, status_code=503)
     return {"status": "ok", "db": "ok"}
+
+
+# MCP 必须最后挂：mount("/") 会吃掉所有未匹配的路径，挂早了 /api 也进不去。
+from .mcp_server import mount as _mount_mcp
+
+_mount_mcp(app)

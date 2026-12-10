@@ -63,6 +63,18 @@ class Settings(BaseSettings):
     # 控制端口的共享令牌（部署时设置；为空则不校验，方便本地开发）
     playground_token: str = ""
 
+    # ---- MCP（远程 Model Context Protocol 接入）----
+    # 对外可访问的站点根地址，OAuth 的 issuer 和 MCP 的 resource 都由它拼出来。
+    # 必须和客户端实际访问的地址一致，否则 audience 校验会 401。
+    mcp_public_base_url: str = "http://127.0.0.1:8001"
+    mcp_enabled: bool = True
+    # access token 一小时，refresh 30 天；授权码 60 秒一次性
+    oauth_access_token_seconds: int = 3600
+    oauth_refresh_token_days: int = 30
+    oauth_code_seconds: int = 60
+    # 登录页到点同意页之间那张「已登录」凭据的有效期
+    oauth_login_ticket_seconds: int = 600
+
     # 浏览器出口代理的内置路由：主机或通配符=代理地址，逗号分隔。
     # 代理属于部署信息，客户不需要也不应该在环境里配。
     #   例：10.128.18.201=http://127.0.0.1:8889,*.corp.example=http://127.0.0.1:8890
