@@ -23,6 +23,24 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.28',
+    date: '2026-12-10',
+    items: [
+      {
+        category: 'feature',
+        title: '个人访问令牌',
+        description:
+          '右上角头像菜单新增「访问令牌」：可以自己创建长期令牌，用于 MCP 客户端、脚本等外部调用。创建时可选有效期（30 天 / 90 天 / 1 年 / 永久），明文只显示一次，之后可在列表里看到失效时间和最后使用时间，随时可撤销。令牌权限与你的网页登录一致。',
+      },
+      {
+        category: 'fix',
+        title: '没有证书目录时 Web 容器起不来',
+        description:
+          '0.6.27 的 Nginx 配置直接引用证书文件，未挂载证书的环境会启动失败。改为按目录通配加载，没有证书时照常以 HTTP 提供服务。',
+      },
+    ],
+  },
+  {
     version: '0.6.27',
     date: '2026-12-10',
     items: [
