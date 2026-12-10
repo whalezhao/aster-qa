@@ -34,6 +34,13 @@ export const common: Record<string, string> = {
   还没有令牌: 'No tokens yet',
   关闭: 'Close',
   请输入名称: 'Enter a name',
+  '在 MCP 客户端里怎么填': 'How to configure your MCP client',
+  'MCP 地址': 'MCP URL',
+  '额外 Headers（把下面的令牌换成你自己的）':
+    'Extra headers (replace the token below with your own)',
+  '客户端若要求勾选「可信局域网私有 IP」才能用 HTTP，勾上即可；走令牌不依赖 OAuth 自动发现。':
+    'If the client requires the "trusted private-network IP" checkbox for plain HTTP, tick it — token auth does not rely on OAuth discovery.',
+  '粘贴到客户端的「额外 Headers」里': 'Paste this into the client\'s extra headers',
   // ---- 骨架 / 通用 ----
   'Aster QA · AI 测试管理平台': 'Aster QA · AI Test Management Platform',
   工作台: 'Dashboard',

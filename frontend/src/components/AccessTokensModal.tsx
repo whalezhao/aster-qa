@@ -31,6 +31,9 @@ const EXPIRY_OPTIONS = [
   { value: 0, label: t('永久') },
 ];
 
+// 客户端「额外 Headers」里要填的 JSON，占位符是给人看的
+const HEADER_TEMPLATE = '{"Authorization": "Bearer 您创建的令牌"}';
+
 interface Props {
   open: boolean;
   onClose: () => void;
@@ -92,6 +95,36 @@ export default function AccessTokensModal({ open, onClose }: Props) {
         )}
       </Typography.Paragraph>
 
+      <Alert
+        type="info"
+        showIcon
+        style={{ marginBottom: 16 }}
+        message={t('在 MCP 客户端里怎么填')}
+        description={
+          <Space direction="vertical" size={4} style={{ width: '100%' }}>
+            <div>
+              <Typography.Text type="secondary">{t('MCP 地址')}：</Typography.Text>
+              <Typography.Text code copyable>
+                {`${window.location.origin}/mcp`}
+              </Typography.Text>
+            </div>
+            <div>
+              <Typography.Text type="secondary">
+                {t('额外 Headers（把下面的令牌换成你自己的）')}：
+              </Typography.Text>
+              <Typography.Text code copyable={{ text: HEADER_TEMPLATE }}>
+                {HEADER_TEMPLATE}
+              </Typography.Text>
+            </div>
+            <Typography.Text type="secondary">
+              {t(
+                '客户端若要求勾选「可信局域网私有 IP」才能用 HTTP，勾上即可；走令牌不依赖 OAuth 自动发现。',
+              )}
+            </Typography.Text>
+          </Space>
+        }
+      />
+
       <Form
         form={form}
         layout="inline"
@@ -127,6 +160,17 @@ export default function AccessTokensModal({ open, onClose }: Props) {
               <Typography.Text copyable={{ text: created }} code>
                 {created}
               </Typography.Text>
+              <div>
+                <Typography.Text type="secondary">
+                  {t('粘贴到客户端的「额外 Headers」里')}：
+                </Typography.Text>
+                <Typography.Text
+                  code
+                  copyable={{ text: `{"Authorization": "Bearer ${created}"}` }}
+                >
+                  {`{"Authorization": "Bearer ${created}"}`}
+                </Typography.Text>
+              </div>
               <Typography.Text type="secondary">
                 {t('关闭这个窗口后就无法再查看，只能重新创建。')}
               </Typography.Text>
