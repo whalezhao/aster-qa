@@ -23,6 +23,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.29',
+    date: '2026-12-10',
+    items: [
+      {
+        category: 'improvement',
+        title: '「访问令牌」里直接给出客户端配置方式',
+        description:
+          '令牌弹窗顶部新增 MCP 地址与额外 Headers 的填写说明，都用可一键复制的形式给出；创建令牌后还会再给一行填好令牌的 Header，粘贴到 MCP 客户端即可。',
+      },
+    ],
+  },
+  {
     version: '0.6.28',
     date: '2026-12-10',
     items: [
