@@ -238,11 +238,8 @@ remote_images_present() {
 pull_images() {
   local target=$1
   if [[ "${DEPLOY_SKIP_PULL:-0}" == 1 ]]; then
-    if [[ $DRY_RUN -eq 0 ]]; then
-      note "DEPLOY_SKIP_PULL=1：跳过拉取；远端必须已有所需 $target 的 api / web / worker 镜像。"
-      return 0
-    fi
-    note "DEPLOY_SKIP_PULL=1：实际部署会跳过下面的拉取命令，使用远端已有镜像。"
+    note "DEPLOY_SKIP_PULL=1：跳过拉取；远端必须已有所需 $target 的 api / web / worker 镜像。"
+    return 0
   fi
   if run_remote "ASTER_QA_VERSION='$target' $DC pull --quiet api web worker"; then
     return 0
