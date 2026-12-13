@@ -217,8 +217,40 @@ sync_sources() {
   rsync -az -e "ssh -o BatchMode=yes" scripts/roll-workers.sh "${dest}scripts/"
 }
 
+# 远端是否已有 api / web / worker 的目标版本镜像（tag 与 pull 一致，靠 ASTER_QA_VERSION 注入）。
+remote_images_present() {
+  local target=$1 imgs img missing=""
+  imgs=$(capture_remote "ASTER_QA_VERSION='$target' $DC config --images" 2>/dev/null \
+    | grep -E '/aster-qa-(api|web|worker):' | sort -u || true)
+  [[ -n "$imgs" ]] || return 1
+  while IFS= read -r img; do
+    [[ -n "$img" ]] || continue
+    capture_remote "docker image inspect '$img'" >/dev/null 2>&1 || missing="$missing $img"
+  done <<< "$imgs"
+  if [[ -n "$missing" ]]; then
+    note "远端缺少目标镜像：${missing# }"
+    return 1
+  fi
+  return 0
+}
+
+# DEPLOY_SKIP_PULL=1 完全跳过拉取；默认拉取，失败时若远端已齐备目标镜像则继续。
 pull_images() {
-  run_remote "ASTER_QA_VERSION='$1' $DC pull --quiet api web worker"
+  local target=$1
+  if [[ "${DEPLOY_SKIP_PULL:-0}" == 1 ]]; then
+    note "DEPLOY_SKIP_PULL=1：跳过拉取；远端必须已有所需 $target 的 api / web / worker 镜像。"
+    return 0
+  fi
+  if run_remote "ASTER_QA_VERSION='$target' $DC pull --quiet api web worker"; then
+    return 0
+  fi
+  # dry-run 下 run_remote 不会失败，这里只处理真实拉取失败。
+  if [[ $DRY_RUN -eq 0 ]] && remote_images_present "$target"; then
+    note "拉取失败，但远端已有所需 $target 镜像，继续部署（未拉取任何东西）。"
+    return 0
+  fi
+  note "拉取失败，且远端没有完整的 $target 镜像。可先在目标机导入镜像（见 deploy/README.md「离线 / 无法拉镜像」），或设置 DEPLOY_SKIP_PULL=1。"
+  exit 1
 }
 
 # 历史格式：<版本> <ISO 时间>，版本固定在第一个字段。

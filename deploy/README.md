@@ -29,6 +29,7 @@ $EDITOR ~/.config/aster-qa/remote.env
 | `DEPLOY_URL` | 是 | web 入口；根路径 200 视为 web 健康，api 默认在同一入口下查 `/health` |
 | `DEPLOY_API_URL` | 否 | api 独立入口，默认复用 `DEPLOY_URL` |
 | `DEPLOY_EXPECTED_WORKERS` | 否 | 期望心跳数，默认读远端 `.env` 的 `WORKER_REPLICAS`，再缺省 1 |
+| `DEPLOY_SKIP_PULL` | 否 | `1` 时完全跳过拉取，直接用目标机已有镜像；默认拉取，失败时会尝试自动改用本地镜像（见「离线 / 无法拉镜像」） |
 
 也可用同名环境变量覆盖，或 `DEPLOY_CONF=/path/to/file` 指定配置文件。
 缺配置时脚本直接报错并提示本文件，不会带着空值往下跑。
@@ -53,13 +54,32 @@ bash deploy/remote.sh --rollback 0.6.28 --yes   # 回滚到指定版本
 1. 预检 ssh、远端目录、`.env`、`docker compose`。
 2. 只同步 `docker-compose.yml`、`docker-compose.roll.yml`、`scripts/roll-workers.sh`（`rsync -az`，不带 `--delete`）。
 3. `docker compose config --quiet` 校验远端配置。
-4. 先 `docker compose pull api web worker`，拉取失败就停，不动线上版本。
+4. 先 `docker compose pull api web worker`。拉取失败时，若远端已有目标版本的 api / web / worker 镜像则提示并继续，否则停，不动线上版本；`DEPLOY_SKIP_PULL=1` 可完全跳过拉取（见「离线 / 无法拉镜像」）。
 5. 把「旧版本 + 时间」追加到远端 `.deploy-history`，备份 `.env` 为 `.env.bak-<时间>-<旧版本>`，再改 `.env` 的 `ASTER_QA_VERSION`。
 6. `docker compose up -d --no-deps api web`。
 7. `bash scripts/roll-workers.sh` 滚动替换 worker（不直接 `up worker`）。
 8. 健康检查：web `/` 200（≤180s）、api `/health` 200（≤120s）、worker 心跳达到期望数（≤120s），再核对运行镜像 tag 是否等于目标版本。
 
 任何一步失败即停并提示回滚命令。
+
+## 离线 / 无法拉镜像
+
+目标机访问镜像仓库受限（`docker compose pull` 卡在 registry、403 或超时）时，有两条路径：
+
+- **自动兜底（默认）**：拉取失败后，脚本用目标版本 tag 检查远端是否已有所需的 `api`、`web`、`worker` 镜像（镜像名同样经 `ASTER_QA_VERSION` 注入解析，和 pull 会拉的一致）。三个都在则提示一次并继续部署；缺任何一个就报错退出。确认镜像齐备前不会切换线上版本。
+- **完全跳过拉取**：在 `remote.env` 或环境变量里设 `DEPLOY_SKIP_PULL=1`，脚本不执行 pull，直接把远端已有镜像当作目标版本上线。适合固定走「本机导入镜像」的部署机。
+
+远端镜像不全时，在本机构建后导出、传到目标机导入：
+
+```bash
+V=0.6.30   # 目标版本，需与 backend/pyproject.toml 一致
+bash scripts/docker-build.sh
+docker save whalezhao/aster-qa-api:$V whalezhao/aster-qa-web:$V whalezhao/aster-qa-worker:$V -o aster-qa-$V.tar
+scp aster-qa-$V.tar user@deploy-host:/tmp/
+ssh user@deploy-host "docker load -i /tmp/aster-qa-$V.tar"
+```
+
+长期方案是修目标机的镜像加速：在 `/etc/docker/daemon.json` 配好 `registry-mirrors` 后重启 docker（见下方常见问题）。
 
 ## 回滚
 
