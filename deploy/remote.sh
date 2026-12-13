@@ -1,0 +1,398 @@
+#!/usr/bin/env bash
+# 远程部署脚本：本机构建并推送镜像后，远端拉取、滚动升级、健康检查。
+#
+# 用法（默认 dry-run，只打印命令）：
+#   bash deploy/remote.sh                       # 预演部署，目标版本取 backend/pyproject.toml
+#   bash deploy/remote.sh --yes                 # 真正部署
+#   bash deploy/remote.sh --check               # 只读健康检查（不修改任何东西）
+#   bash deploy/remote.sh --rollback            # 预演回滚到上一次部署前的版本
+#   bash deploy/remote.sh --rollback 0.6.28 --yes   # 回滚到指定版本
+#
+# 配置：复制 deploy/remote.env.example 到 ~/.config/aster-qa/remote.env 并填写，
+# 或直接设置同名环境变量；缺失会报错并指向 deploy/README.md。
+#   DEPLOY_SSH               ssh 目标，需免密（BatchMode）
+#   DEPLOY_DIR               远端项目目录（绝对路径，已放好 .env）
+#   DEPLOY_URL               web 入口地址；api 默认经同一入口的 /health 检查
+#   DEPLOY_API_URL           可选，api 独立入口（默认复用 DEPLOY_URL）
+#   DEPLOY_EXPECTED_WORKERS  可选，期望心跳数（默认读远端 .env 的 WORKER_REPLICAS）
+#
+# 部署前提：本机已 docker login，并执行 bash scripts/docker-release.sh 推送目标版本。
+#
+# 安全约束：
+# - 所有 compose 命令点名服务并带 --no-deps，绝不重建数据库容器和调试容器池。
+# - worker 不走 up，统一用 scripts/roll-workers.sh 蓝绿切换。
+# - 不 sudo、不写密码、只操作本仓库的 api / web / worker。
+
+set -Eeuo pipefail
+
+CONFIG_FILE="${DEPLOY_CONF:-$HOME/.config/aster-qa/remote.env}"
+if [[ -f "$CONFIG_FILE" ]]; then
+  set -a
+  # shellcheck disable=SC1090
+  . "$CONFIG_FILE"
+  set +a
+fi
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+DC="docker compose -f docker-compose.yml -f docker-compose.roll.yml"
+HISTORY_FILE=".deploy-history"
+
+ACTION=deploy
+ASSUME_YES=0
+TARGET_VERSION=""
+
+usage() {
+  cat <<'EOF'
+用法（默认 dry-run，只打印命令）：
+  bash deploy/remote.sh                       预演部署，目标版本取 backend/pyproject.toml
+  bash deploy/remote.sh --yes                 真正部署
+  bash deploy/remote.sh --check               只读健康检查（不修改任何东西）
+  bash deploy/remote.sh --rollback            预演回滚到上一次部署前的版本
+  bash deploy/remote.sh --rollback <版本> --yes   回滚到指定版本
+
+配置：复制 deploy/remote.env.example 到 ~/.config/aster-qa/remote.env 并填写，
+或用 DEPLOY_* 环境变量覆盖；说明见 deploy/README.md。
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --check)    ACTION=check; shift ;;
+    --rollback) ACTION=rollback; shift ;;
+    --yes|-y)   ASSUME_YES=1; shift ;;
+    -h|--help)  usage; exit 0 ;;
+    [0-9]*)
+      if [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        TARGET_VERSION="$1"; shift
+      else
+        echo "版本号不合法：$1" >&2; exit 2
+      fi
+      ;;
+    *) echo "未知参数：$1" >&2; usage >&2; exit 2 ;;
+  esac
+done
+
+# --check 只读，直接执行；部署/回滚默认 dry-run，--yes 才动手。
+DRY_RUN=1
+if [[ $ACTION == check || $ASSUME_YES -eq 1 ]]; then DRY_RUN=0; fi
+
+step() { printf '\n== %s ==\n' "$*"; }
+note() { printf '   %s\n' "$*"; }
+
+require_config() {
+  local missing=""
+  [[ -n "${DEPLOY_SSH:-}" ]] || missing="$missing DEPLOY_SSH"
+  [[ -n "${DEPLOY_DIR:-}" ]] || missing="$missing DEPLOY_DIR"
+  [[ -n "${DEPLOY_URL:-}" ]] || missing="$missing DEPLOY_URL"
+  if [[ -n "$missing" ]]; then
+    echo "缺少部署配置：${missing# }" >&2
+    echo "复制 deploy/remote.env.example 到 $CONFIG_FILE 并填写，或设置同名环境变量；说明见 deploy/README.md" >&2
+    exit 2
+  fi
+  if [[ "$DEPLOY_DIR" != /* ]]; then
+    echo "DEPLOY_DIR 必须是绝对路径：$DEPLOY_DIR" >&2
+    exit 2
+  fi
+  API_BASE="${DEPLOY_API_URL:-$DEPLOY_URL}"
+}
+
+validate_version() {
+  [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "版本号不合法：$1" >&2; exit 2; }
+}
+
+local_version() {
+  sed -n 's/^version = "\([^"]*\)"/\1/p' "$ROOT/backend/pyproject.toml" | head -1
+}
+
+remote_cmd() { printf 'cd %q && %s' "$DEPLOY_DIR" "$1"; }
+
+# 执行并打印；dry-run 只打印远端命令。
+run_remote() {
+  local cmd
+  cmd=$(remote_cmd "$1")
+  if [[ $DRY_RUN -eq 1 ]]; then
+    printf '  [dry-run] %s\n' "$cmd"
+    return 0
+  fi
+  printf '  + %s\n' "$cmd"
+  ssh -o BatchMode=yes -o ConnectTimeout=10 "$DEPLOY_SSH" "$cmd"
+}
+
+# 只读采集（不打印、不 dry-run）。
+capture_remote() {
+  ssh -o BatchMode=yes -o ConnectTimeout=10 "$DEPLOY_SSH" "$(remote_cmd "$1")"
+}
+
+service_tag() {
+  local svc=$1
+  capture_remote "id=\$($DC ps -q $svc | head -n1); [[ -n \"\$id\" ]] && docker inspect -f '{{.Config.Image}}' \"\$id\" | sed 's/.*://'" 2>/dev/null || true
+}
+
+worker_tags() {
+  capture_remote "ids=\$($DC ps -q worker worker-a worker-b); [[ -n \"\$ids\" ]] && docker inspect -f '{{.Config.Image}}' \$ids | sed 's/.*://' | sort -u" 2>/dev/null || true
+}
+
+workers_at_target() {
+  local target=$1 tags
+  tags=$(worker_tags)
+  [[ -n "$tags" ]] || return 1
+  ! printf '%s\n' "$tags" | grep -qvx "$target"
+}
+
+remote_env_version() {
+  capture_remote "sed -n 's/^ASTER_QA_VERSION=//p' .env | head -1" 2>/dev/null || true
+}
+
+heartbeats() {
+  capture_remote "$DC exec -T postgres psql -U qa -d qa_manage -t -A -c \"select count(*) from worker_heartbeats where heartbeat_at > now() - interval '30 seconds'\"" 2>/dev/null | tr -dc '0-9'
+}
+
+expected_workers() {
+  local n="${DEPLOY_EXPECTED_WORKERS:-}"
+  if [[ -z "$n" ]]; then
+    n=$(capture_remote "sed -n 's/^WORKER_REPLICAS=//p' .env | head -1" 2>/dev/null || true)
+  fi
+  if [[ ! "$n" =~ ^[0-9]+$ ]] || (( n < 1 )); then n=1; fi
+  printf '%s' "$n"
+}
+
+http_code() { curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$1" 2>/dev/null || true; }
+
+wait_http_200() {
+  local name=$1 url=$2 timeout=${3:-180} waited=0 code=''
+  while (( waited < timeout )); do
+    code=$(http_code "$url")
+    if [[ "$code" == 200 ]]; then
+      note "$name HTTP 200"
+      return 0
+    fi
+    sleep 3
+    waited=$((waited + 3))
+  done
+  note "$name 未在 ${timeout}s 内返回 200（最后：${code:-无响应}）"
+  return 1
+}
+
+wait_heartbeats() {
+  local expected=$1 timeout=${2:-120} waited=0 n=''
+  while (( waited < timeout )); do
+    n=$(heartbeats || true)
+    if [[ -n "$n" ]] && (( n >= expected )); then
+      note "worker 心跳 $n/$expected"
+      return 0
+    fi
+    sleep 3
+    waited=$((waited + 3))
+  done
+  note "worker 心跳未达标（${n:-0}/${expected}，30s 窗口）"
+  return 1
+}
+
+preflight() {
+  step "预检"
+  command -v rsync >/dev/null || { note "本机缺少 rsync"; exit 1; }
+  ssh -o BatchMode=yes -o ConnectTimeout=5 "$DEPLOY_SSH" true \
+    || { note "无法免密 ssh $DEPLOY_SSH"; exit 1; }
+  capture_remote "test -d . && test -f .env" \
+    || { note "远端项目目录或 .env 不存在，检查 DEPLOY_DIR（见 deploy/README.md）"; exit 1; }
+  capture_remote "docker compose version" >/dev/null \
+    || { note "远端 docker compose 不可用"; exit 1; }
+  note "ssh 与远端 docker compose 正常"
+}
+
+# 只同步运行所需的 compose 文件与滚动脚本；不 --delete，不碰 .env 与产物目录。
+sync_sources() {
+  step "同步 compose 与滚动脚本"
+  local dest="$DEPLOY_SSH:$DEPLOY_DIR/"
+  if [[ $DRY_RUN -eq 1 ]]; then
+    printf '  [dry-run] rsync docker-compose.yml docker-compose.roll.yml -> %s\n' "$dest"
+    printf '  [dry-run] rsync scripts/roll-workers.sh -> %sscripts/\n' "$dest"
+    return 0
+  fi
+  printf '  + rsync compose 文件 -> %s\n' "$dest"
+  rsync -az -e "ssh -o BatchMode=yes" docker-compose.yml docker-compose.roll.yml "$dest"
+  printf '  + rsync scripts/roll-workers.sh -> %sscripts/\n' "$dest"
+  rsync -az -e "ssh -o BatchMode=yes" scripts/roll-workers.sh "${dest}scripts/"
+}
+
+pull_images() {
+  run_remote "ASTER_QA_VERSION='$1' $DC pull --quiet api web worker"
+}
+
+# 历史格式：<版本> <ISO 时间>，版本固定在第一个字段。
+record_history() {
+  [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 0
+  run_remote "echo '$1' \"\$(date -Iseconds)\" >> $HISTORY_FILE"
+}
+
+backup_env() {
+  run_remote "cp -p .env .env.bak-\$(date +%Y%m%d-%H%M%S)-${1:-unknown}"
+}
+
+set_remote_version() {
+  local v=$1
+  run_remote "if grep -q '^ASTER_QA_VERSION=' .env; then sed -i 's/^ASTER_QA_VERSION=.*/ASTER_QA_VERSION=$v/' .env; else echo 'ASTER_QA_VERSION=$v' >> .env; fi"
+}
+
+last_history_version() {
+  capture_remote "tail -n1 $HISTORY_FILE 2>/dev/null | cut -d' ' -f1" 2>/dev/null || true
+}
+
+pop_history() {
+  run_remote "sed -i '\$d' $HISTORY_FILE"
+}
+
+# 切版本后起 api/web（--no-deps 不连带 postgres），worker 走蓝绿滚动。
+switch_release() {
+  local target=$1 from=$2
+  step "拉取 $target 镜像（api / web / worker）"
+  pull_images "$target"
+
+  step "记录回滚点并切换版本（${from:-未知} -> ${target}）"
+  record_history "$from"
+  backup_env "$from"
+  set_remote_version "$target"
+
+  step "启动 api / web（--no-deps，不碰 postgres 与 playground）"
+  run_remote "$DC up -d --no-deps api web"
+
+  step "滚动升级 worker（scripts/roll-workers.sh）"
+  run_remote "bash scripts/roll-workers.sh"
+}
+
+verify_release() {
+  local target=$1 expected api_tag web_tag w_tags t bad=0
+  step "健康检查（目标版本 ${target}）"
+  if [[ $DRY_RUN -eq 1 ]]; then
+    note "[dry-run] 部署后检查：web / 与 api /health 返回 200；worker 心跳达标；运行镜像 tag = $target"
+    return 0
+  fi
+  wait_http_200 web "${DEPLOY_URL%/}/" 180 || return 1
+  wait_http_200 api "${API_BASE%/}/health" 120 || return 1
+
+  expected=$(expected_workers)
+  wait_heartbeats "$expected" 120 || return 1
+
+  api_tag=$(service_tag api)
+  web_tag=$(service_tag web)
+  w_tags=$(worker_tags | paste -sd, -)
+  note "运行版本 api=${api_tag:-未知} web=${web_tag:-未知} worker=${w_tags:-未知}"
+  [[ "$api_tag" == "$target" ]] || { note "api 镜像 tag 不是 $target"; bad=1; }
+  [[ "$web_tag" == "$target" ]] || { note "web 镜像 tag 不是 $target"; bad=1; }
+  for t in ${w_tags//,/ }; do
+    [[ "$t" == "$target" ]] || { note "worker 镜像 tag $t 不是 $target"; bad=1; }
+  done
+  return $bad
+}
+
+deploy() {
+  local target=$1 from
+  from=$(remote_env_version)
+  [[ -n "$from" ]] || from=$(service_tag api)
+
+  preflight
+  if [[ $DRY_RUN -eq 0 && "$from" == "$target" ]] \
+    && [[ "$(service_tag api)" == "$target" ]] \
+    && [[ "$(service_tag web)" == "$target" ]] \
+    && workers_at_target "$target"; then
+    note "当前已是 ${target}，无需部署"
+    return 0
+  fi
+
+  sync_sources
+  capture_remote "$DC config --quiet" || { note "远端 compose 配置校验失败"; exit 1; }
+  switch_release "$target" "$from"
+  if ! verify_release "$target"; then
+    note "健康检查未通过。回滚：bash deploy/remote.sh --rollback --yes"
+    exit 1
+  fi
+  if [[ $DRY_RUN -eq 1 ]]; then note "dry-run 结束：未做任何改动，加 --yes 才会真正部署。"; else note "完成：$target 已上线。"; fi
+}
+
+check() {
+  local web api n expected api_tag web_tag w_tags rc=0
+  step "容器状态"
+  capture_remote "$DC ps --format 'table {{.Name}}\t{{.Image}}\t{{.Status}}'" || { note "读取容器状态失败"; rc=1; }
+
+  expected=$(expected_workers)
+  web=$(http_code "${DEPLOY_URL%/}/")
+  api=$(http_code "${API_BASE%/}/health")
+  n=$(heartbeats || true)
+  api_tag=$(service_tag api)
+  web_tag=$(service_tag web)
+  w_tags=$(worker_tags | paste -sd, -)
+
+  step "健康检查"
+  printf '   %-10s %s\n' web "HTTP ${web:-无响应}"
+  printf '   %-10s %s\n' api "HTTP ${api:-无响应}（/health，含数据库）"
+  printf '   %-10s %s\n' worker "心跳 ${n:-0}/${expected}（30s 窗口）"
+  printf '   %-10s api=%s web=%s worker=%s\n' 版本 "${api_tag:-未知}" "${web_tag:-未知}" "${w_tags:-未知}"
+
+  [[ "$web" == 200 ]] || { note "web 非 200"; rc=1; }
+  [[ "$api" == 200 ]] || { note "api /health 非 200"; rc=1; }
+  if [[ -z "$n" ]] || (( n < expected )); then
+    note "worker 心跳不足（${n:-0}/${expected}）"; rc=1
+  fi
+  return $rc
+}
+
+rollback() {
+  local target=$1 from used_history=0
+  from=$(remote_env_version)
+  [[ -n "$from" ]] || from=$(service_tag api)
+
+  if [[ -z "$target" ]]; then
+    target=$(last_history_version)
+    used_history=1
+    if [[ -z "$target" ]]; then
+      note "没有部署历史（远端 $HISTORY_FILE 为空）。指定版本：bash deploy/remote.sh --rollback <版本> --yes"
+      exit 1
+    fi
+  fi
+  validate_version "$target"
+
+  preflight
+  if [[ $DRY_RUN -eq 0 && "$from" == "$target" ]] \
+    && [[ "$(service_tag api)" == "$target" ]] \
+    && [[ "$(service_tag web)" == "$target" ]] \
+    && workers_at_target "$target"; then
+    note "当前已是 ${target}，无需回滚"
+    if [[ $used_history -eq 1 ]]; then pop_history; fi
+    return 0
+  fi
+
+  sync_sources
+  capture_remote "$DC config --quiet" || { note "远端 compose 配置校验失败"; exit 1; }
+  switch_release "$target" "$from"
+  if ! verify_release "$target"; then
+    note "回滚后健康检查未通过，查看 docker compose logs api。"
+    exit 1
+  fi
+  if [[ $used_history -eq 1 ]]; then pop_history; fi
+  if [[ $DRY_RUN -eq 1 ]]; then note "dry-run 结束：未做任何改动，加 --yes 才会真正回滚。"; else note "完成：已回滚到 ${target}。"; fi
+}
+
+trap 'rc=$?; echo "[失败] 退出码 ${rc}（第 ${BASH_LINENO[0]:-$LINENO} 行）。" >&2; if [[ $ACTION != check ]]; then echo "已做的改动不会自动撤销；修复后可 bash deploy/remote.sh --rollback --yes，或重新 --yes 部署。" >&2; fi' ERR
+
+if [[ $DRY_RUN -eq 1 && $ACTION != check ]]; then
+  note "dry-run：只打印命令，不执行。确认后加 --yes。"
+fi
+
+case "$ACTION" in
+  deploy)
+    require_config
+    TARGET_VERSION="${TARGET_VERSION:-$(local_version)}"
+    validate_version "$TARGET_VERSION"
+    deploy "$TARGET_VERSION"
+    ;;
+  rollback)
+    require_config
+    rollback "$TARGET_VERSION"
+    ;;
+  check)
+    require_config
+    check
+    ;;
+esac
