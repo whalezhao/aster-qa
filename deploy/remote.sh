@@ -1,31 +1,31 @@
 #!/usr/bin/env bash
-# Aster QA 服务器部署脚本：本机构建并推送镜像后，远端拉取、滚动升级、健康检查。
+# 远程部署脚本：本机构建并推送镜像后，远端拉取、滚动升级、健康检查。
 #
 # 用法（默认 dry-run，只打印命令）：
-#   bash deploy/246.sh                       # 预演部署，目标版本取 backend/pyproject.toml
-#   bash deploy/246.sh --yes                 # 真正部署
-#   bash deploy/246.sh --check               # 只读健康检查（不修改任何东西）
-#   bash deploy/246.sh --rollback            # 预演回滚到上一次部署前的版本
-#   bash deploy/246.sh --rollback 0.6.28 --yes   # 回滚到指定版本
+#   bash deploy/remote.sh                       # 预演部署，目标版本取 backend/pyproject.toml
+#   bash deploy/remote.sh --yes                 # 真正部署
+#   bash deploy/remote.sh --check               # 只读健康检查（不修改任何东西）
+#   bash deploy/remote.sh --rollback            # 预演回滚到上一次部署前的版本
+#   bash deploy/remote.sh --rollback 0.6.28 --yes   # 回滚到指定版本
 #
-# 配置：复制 deploy/246.env.example 到 ~/.config/aster-qa/246.env 并填写，
+# 配置：复制 deploy/remote.env.example 到 ~/.config/aster-qa/remote.env 并填写，
 # 或直接设置同名环境变量；缺失会报错并指向 deploy/README.md。
 #   DEPLOY_SSH               ssh 目标，需免密（BatchMode）
-#   DEPLOY_REMOTE_DIR        远端项目目录（绝对路径，已放好 .env）
-#   DEPLOY_WEB_URL           web 入口地址；api 默认经同一入口的 /health 检查
-#   DEPLOY_API_URL           可选，api 独立入口（默认复用 DEPLOY_WEB_URL）
+#   DEPLOY_DIR               远端项目目录（绝对路径，已放好 .env）
+#   DEPLOY_URL               web 入口地址；api 默认经同一入口的 /health 检查
+#   DEPLOY_API_URL           可选，api 独立入口（默认复用 DEPLOY_URL）
 #   DEPLOY_EXPECTED_WORKERS  可选，期望心跳数（默认读远端 .env 的 WORKER_REPLICAS）
 #
 # 部署前提：本机已 docker login，并执行 bash scripts/docker-release.sh 推送目标版本。
 #
 # 安全约束：
-# - 所有 compose 命令点名服务并带 --no-deps，绝不重建 postgres（生产库）和 playground 池。
+# - 所有 compose 命令点名服务并带 --no-deps，绝不重建数据库容器和调试容器池。
 # - worker 不走 up，统一用 scripts/roll-workers.sh 蓝绿切换。
-# - 不 sudo、不写密码、只操作本项目的 api / web / worker。
+# - 不 sudo、不写密码、只操作本仓库的 api / web / worker。
 
 set -Eeuo pipefail
 
-CONFIG_FILE="${ASTER_QA_DEPLOY_CONFIG:-$HOME/.config/aster-qa/246.env}"
+CONFIG_FILE="${DEPLOY_CONF:-$HOME/.config/aster-qa/remote.env}"
 if [[ -f "$CONFIG_FILE" ]]; then
   set -a
   # shellcheck disable=SC1090
@@ -37,7 +37,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 DC="docker compose -f docker-compose.yml -f docker-compose.roll.yml"
-HISTORY_FILE=".deploy-246-history"
+HISTORY_FILE=".deploy-history"
 
 ACTION=deploy
 ASSUME_YES=0
@@ -46,13 +46,13 @@ TARGET_VERSION=""
 usage() {
   cat <<'EOF'
 用法（默认 dry-run，只打印命令）：
-  bash deploy/246.sh                       预演部署，目标版本取 backend/pyproject.toml
-  bash deploy/246.sh --yes                 真正部署
-  bash deploy/246.sh --check               只读健康检查（不修改任何东西）
-  bash deploy/246.sh --rollback            预演回滚到上一次部署前的版本
-  bash deploy/246.sh --rollback <版本> --yes   回滚到指定版本
+  bash deploy/remote.sh                       预演部署，目标版本取 backend/pyproject.toml
+  bash deploy/remote.sh --yes                 真正部署
+  bash deploy/remote.sh --check               只读健康检查（不修改任何东西）
+  bash deploy/remote.sh --rollback            预演回滚到上一次部署前的版本
+  bash deploy/remote.sh --rollback <版本> --yes   回滚到指定版本
 
-配置：复制 deploy/246.env.example 到 ~/.config/aster-qa/246.env 并填写，
+配置：复制 deploy/remote.env.example 到 ~/.config/aster-qa/remote.env 并填写，
 或用 DEPLOY_* 环境变量覆盖；说明见 deploy/README.md。
 EOF
 }
@@ -84,18 +84,18 @@ note() { printf '   %s\n' "$*"; }
 require_config() {
   local missing=""
   [[ -n "${DEPLOY_SSH:-}" ]] || missing="$missing DEPLOY_SSH"
-  [[ -n "${DEPLOY_REMOTE_DIR:-}" ]] || missing="$missing DEPLOY_REMOTE_DIR"
-  [[ -n "${DEPLOY_WEB_URL:-}" ]] || missing="$missing DEPLOY_WEB_URL"
+  [[ -n "${DEPLOY_DIR:-}" ]] || missing="$missing DEPLOY_DIR"
+  [[ -n "${DEPLOY_URL:-}" ]] || missing="$missing DEPLOY_URL"
   if [[ -n "$missing" ]]; then
     echo "缺少部署配置：${missing# }" >&2
-    echo "复制 deploy/246.env.example 到 $CONFIG_FILE 并填写，或设置同名环境变量；说明见 deploy/README.md" >&2
+    echo "复制 deploy/remote.env.example 到 $CONFIG_FILE 并填写，或设置同名环境变量；说明见 deploy/README.md" >&2
     exit 2
   fi
-  if [[ "$DEPLOY_REMOTE_DIR" != /* ]]; then
-    echo "DEPLOY_REMOTE_DIR 必须是绝对路径：$DEPLOY_REMOTE_DIR" >&2
+  if [[ "$DEPLOY_DIR" != /* ]]; then
+    echo "DEPLOY_DIR 必须是绝对路径：$DEPLOY_DIR" >&2
     exit 2
   fi
-  API_BASE="${DEPLOY_API_URL:-$DEPLOY_WEB_URL}"
+  API_BASE="${DEPLOY_API_URL:-$DEPLOY_URL}"
 }
 
 validate_version() {
@@ -106,7 +106,7 @@ local_version() {
   sed -n 's/^version = "\([^"]*\)"/\1/p' "$ROOT/backend/pyproject.toml" | head -1
 }
 
-remote_cmd() { printf 'cd %q && %s' "$DEPLOY_REMOTE_DIR" "$1"; }
+remote_cmd() { printf 'cd %q && %s' "$DEPLOY_DIR" "$1"; }
 
 # 执行并打印；dry-run 只打印远端命令。
 run_remote() {
@@ -196,7 +196,7 @@ preflight() {
   ssh -o BatchMode=yes -o ConnectTimeout=5 "$DEPLOY_SSH" true \
     || { note "无法免密 ssh $DEPLOY_SSH"; exit 1; }
   capture_remote "test -d . && test -f .env" \
-    || { note "远端项目目录或 .env 不存在，检查 DEPLOY_REMOTE_DIR（见 deploy/README.md）"; exit 1; }
+    || { note "远端项目目录或 .env 不存在，检查 DEPLOY_DIR（见 deploy/README.md）"; exit 1; }
   capture_remote "docker compose version" >/dev/null \
     || { note "远端 docker compose 不可用"; exit 1; }
   note "ssh 与远端 docker compose 正常"
@@ -205,7 +205,7 @@ preflight() {
 # 只同步运行所需的 compose 文件与滚动脚本；不 --delete，不碰 .env 与产物目录。
 sync_sources() {
   step "同步 compose 与滚动脚本"
-  local dest="$DEPLOY_SSH:$DEPLOY_REMOTE_DIR/"
+  local dest="$DEPLOY_SSH:$DEPLOY_DIR/"
   if [[ $DRY_RUN -eq 1 ]]; then
     printf '  [dry-run] rsync docker-compose.yml docker-compose.roll.yml -> %s\n' "$dest"
     printf '  [dry-run] rsync scripts/roll-workers.sh -> %sscripts/\n' "$dest"
@@ -221,8 +221,10 @@ pull_images() {
   run_remote "ASTER_QA_VERSION='$1' $DC pull --quiet api web worker"
 }
 
+# 历史格式：<版本> <ISO 时间>，版本固定在第一个字段。
 record_history() {
-  run_remote "echo '${1:-unknown}' \"\$(date -Iseconds)\" >> $HISTORY_FILE"
+  [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 0
+  run_remote "echo '$1' \"\$(date -Iseconds)\" >> $HISTORY_FILE"
 }
 
 backup_env() {
@@ -235,7 +237,7 @@ set_remote_version() {
 }
 
 last_history_version() {
-  capture_remote "tail -n1 $HISTORY_FILE 2>/dev/null | cut -d' ' -f2" 2>/dev/null || true
+  capture_remote "tail -n1 $HISTORY_FILE 2>/dev/null | cut -d' ' -f1" 2>/dev/null || true
 }
 
 pop_history() {
@@ -267,7 +269,7 @@ verify_release() {
     note "[dry-run] 部署后检查：web / 与 api /health 返回 200；worker 心跳达标；运行镜像 tag = $target"
     return 0
   fi
-  wait_http_200 web "${DEPLOY_WEB_URL%/}/" 180 || return 1
+  wait_http_200 web "${DEPLOY_URL%/}/" 180 || return 1
   wait_http_200 api "${API_BASE%/}/health" 120 || return 1
 
   expected=$(expected_workers)
@@ -303,7 +305,7 @@ deploy() {
   capture_remote "$DC config --quiet" || { note "远端 compose 配置校验失败"; exit 1; }
   switch_release "$target" "$from"
   if ! verify_release "$target"; then
-    note "健康检查未通过。回滚：bash deploy/246.sh --rollback --yes"
+    note "健康检查未通过。回滚：bash deploy/remote.sh --rollback --yes"
     exit 1
   fi
   if [[ $DRY_RUN -eq 1 ]]; then note "dry-run 结束：未做任何改动，加 --yes 才会真正部署。"; else note "完成：$target 已上线。"; fi
@@ -315,7 +317,7 @@ check() {
   capture_remote "$DC ps --format 'table {{.Name}}\t{{.Image}}\t{{.Status}}'" || { note "读取容器状态失败"; rc=1; }
 
   expected=$(expected_workers)
-  web=$(http_code "${DEPLOY_WEB_URL%/}/")
+  web=$(http_code "${DEPLOY_URL%/}/")
   api=$(http_code "${API_BASE%/}/health")
   n=$(heartbeats || true)
   api_tag=$(service_tag api)
@@ -345,7 +347,7 @@ rollback() {
     target=$(last_history_version)
     used_history=1
     if [[ -z "$target" ]]; then
-      note "没有部署历史（远端 $HISTORY_FILE 为空）。指定版本：bash deploy/246.sh --rollback <版本> --yes"
+      note "没有部署历史（远端 $HISTORY_FILE 为空）。指定版本：bash deploy/remote.sh --rollback <版本> --yes"
       exit 1
     fi
   fi
@@ -372,7 +374,7 @@ rollback() {
   if [[ $DRY_RUN -eq 1 ]]; then note "dry-run 结束：未做任何改动，加 --yes 才会真正回滚。"; else note "完成：已回滚到 ${target}。"; fi
 }
 
-trap 'rc=$?; echo "[失败] 退出码 ${rc}（第 ${BASH_LINENO[0]:-$LINENO} 行）。" >&2; if [[ $ACTION != check ]]; then echo "已做的改动不会自动撤销；修复后可 bash deploy/246.sh --rollback --yes，或重新 --yes 部署。" >&2; fi' ERR
+trap 'rc=$?; echo "[失败] 退出码 ${rc}（第 ${BASH_LINENO[0]:-$LINENO} 行）。" >&2; if [[ $ACTION != check ]]; then echo "已做的改动不会自动撤销；修复后可 bash deploy/remote.sh --rollback --yes，或重新 --yes 部署。" >&2; fi' ERR
 
 if [[ $DRY_RUN -eq 1 && $ACTION != check ]]; then
   note "dry-run：只打印命令，不执行。确认后加 --yes。"

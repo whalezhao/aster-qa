@@ -1,13 +1,13 @@
-# 部署脚本
+# 远程部署（SSH + Docker）
 
-`deploy/246.sh` 从本机通过 ssh 部署到远端服务器：本机构建并推送镜像，远端拉取、滚动升级、健康检查。
+`deploy/remote.sh` 从本机通过 ssh 部署到任意 Docker 主机：本机构建并推送镜像，远端拉取、升级服务、健康检查。
 默认 dry-run，只打印将要执行的命令。
 
 ## 前提
 
 1. 本机能免密 ssh 到目标机（脚本用 `BatchMode=yes`，不会提示输密码）。
-2. 目标机已装 docker + docker compose v2，项目目录里已有填好的 `.env`（含数据库密码、`WORKER_REPLICAS` 等）。
-3. 本机已 `docker login`，并已执行 `bash scripts/docker-release.sh` 把目标版本镜像推到 Docker Hub。
+2. 目标机已装 docker + docker compose v2，项目目录里已有填好的 `.env`（数据库连接、副本数等）。
+3. 本机已 `docker login`，并已执行 `bash scripts/docker-release.sh` 把目标版本镜像推到镜像仓库。
 4. 本机有 `rsync` 和 `curl`。
 
 ## 配置
@@ -16,31 +16,33 @@
 
 ```bash
 mkdir -p ~/.config/aster-qa
-cp deploy/246.env.example ~/.config/aster-qa/246.env
-$EDITOR ~/.config/aster-qa/246.env
+cp deploy/remote.env.example ~/.config/aster-qa/remote.env
+$EDITOR ~/.config/aster-qa/remote.env
 ```
+
+目录名 `aster-qa` 只是本项目的本地配置目录，可换成任意名字，并用 `DEPLOY_CONF` 指向实际文件。
 
 | 变量 | 必填 | 说明 |
 | --- | --- | --- |
 | `DEPLOY_SSH` | 是 | ssh 目标，如 `user@host` |
-| `DEPLOY_REMOTE_DIR` | 是 | 目标机上的项目目录（绝对路径，目录内有 `.env`） |
-| `DEPLOY_WEB_URL` | 是 | web 入口；根路径 200 视为 web 健康，api 默认在同一入口下查 `/health` |
-| `DEPLOY_API_URL` | 否 | api 独立入口，默认复用 `DEPLOY_WEB_URL` |
+| `DEPLOY_DIR` | 是 | 目标机上的项目目录（绝对路径，目录内有 `.env`） |
+| `DEPLOY_URL` | 是 | web 入口；根路径 200 视为 web 健康，api 默认在同一入口下查 `/health` |
+| `DEPLOY_API_URL` | 否 | api 独立入口，默认复用 `DEPLOY_URL` |
 | `DEPLOY_EXPECTED_WORKERS` | 否 | 期望心跳数，默认读远端 `.env` 的 `WORKER_REPLICAS`，再缺省 1 |
 
-也可用同名环境变量覆盖，或 `ASTER_QA_DEPLOY_CONFIG=/path/to/file` 指定配置文件。
+也可用同名环境变量覆盖，或 `DEPLOY_CONF=/path/to/file` 指定配置文件。
 缺配置时脚本直接报错并提示本文件，不会带着空值往下跑。
 
 ## 用法
 
 ```bash
-bash deploy/246.sh --check              # 只读健康检查，不改任何东西
-bash deploy/246.sh                      # 预演部署，版本取 backend/pyproject.toml
-bash deploy/246.sh --yes                # 真正部署
-bash deploy/246.sh 0.6.30 --yes         # 部署指定版本
-bash deploy/246.sh --rollback           # 预演回滚到上次部署前的版本
-bash deploy/246.sh --rollback --yes     # 执行回滚
-bash deploy/246.sh --rollback 0.6.28 --yes   # 回滚到指定版本
+bash deploy/remote.sh --check              # 只读健康检查，不改任何东西
+bash deploy/remote.sh                      # 预演部署，版本取 backend/pyproject.toml
+bash deploy/remote.sh --yes                # 真正部署
+bash deploy/remote.sh 0.6.30 --yes         # 部署指定版本
+bash deploy/remote.sh --rollback           # 预演回滚到上次部署前的版本
+bash deploy/remote.sh --rollback --yes     # 执行回滚
+bash deploy/remote.sh --rollback 0.6.28 --yes   # 回滚到指定版本
 ```
 
 `--check` 输出容器状态、web/api 的 HTTP 码、worker 心跳数、各服务运行镜像 tag；失败返回 1。
@@ -52,9 +54,9 @@ bash deploy/246.sh --rollback 0.6.28 --yes   # 回滚到指定版本
 2. 只同步 `docker-compose.yml`、`docker-compose.roll.yml`、`scripts/roll-workers.sh`（`rsync -az`，不带 `--delete`）。
 3. `docker compose config --quiet` 校验远端配置。
 4. 先 `docker compose pull api web worker`，拉取失败就停，不动线上版本。
-5. 把「旧版本 + 时间」追加到远端 `.deploy-246-history`，备份 `.env` 为 `.env.bak-<时间>-<旧版本>`，再改 `.env` 的 `ASTER_QA_VERSION`。
+5. 把「旧版本 + 时间」追加到远端 `.deploy-history`，备份 `.env` 为 `.env.bak-<时间>-<旧版本>`，再改 `.env` 的 `ASTER_QA_VERSION`。
 6. `docker compose up -d --no-deps api web`。
-7. `bash scripts/roll-workers.sh` 蓝绿滚动 worker（不直接 `up worker`）。
+7. `bash scripts/roll-workers.sh` 滚动替换 worker（不直接 `up worker`）。
 8. 健康检查：web `/` 200（≤180s）、api `/health` 200（≤120s）、worker 心跳达到期望数（≤120s），再核对运行镜像 tag 是否等于目标版本。
 
 任何一步失败即停并提示回滚命令。
@@ -62,23 +64,24 @@ bash deploy/246.sh --rollback 0.6.28 --yes   # 回滚到指定版本
 ## 回滚
 
 ```bash
-bash deploy/246.sh --rollback --yes
+bash deploy/remote.sh --rollback --yes
 ```
 
-读取远端 `.deploy-246-history` 最后一条记录里的旧版本，重新拉取并切回去；成功后弹掉该条记录。
-没有历史时（例如手工部署过）需要显式给版本号：`bash deploy/246.sh --rollback <版本> --yes`。
+读取远端 `.deploy-history` 最后一条记录里的旧版本，重新拉取并切回去；成功后弹掉该条记录。
+没有历史时（例如手工部署过）需要显式给版本号：`bash deploy/remote.sh --rollback <版本> --yes`。
 回滚只切镜像 tag，不改 compose；数据库、卷、`.env` 的其他内容都不动。
 
 ## 边界
 
-- 脚本只操作本项目的 `api`、`web`、`worker` 服务；所有 `up` 都带 `--no-deps` 并点名服务，**不会重建 postgres 生产库**。
-- `playground` / `playground-2` / `playground-3` 不在部署范围内，部署后仍跑旧镜像；需要更新时单独处理，且会影响正在调试的会话。
+- 脚本只操作本仓库 compose 里的 `api`、`web`、`worker` 服务；所有 `up` 都带 `--no-deps` 并点名服务，**不会重建数据库容器**（数据卷和实例都保持原样）。
+- worker 由仓库里的滚动脚本按蓝绿方式分组替换，等新组心跳就绪后再停旧组，避免中断正在执行的任务。
+- 调试容器池（`playground` 系列）不在部署范围内，部署后仍跑旧镜像；需要更新时单独处理，且会影响正在调试的会话。
 - 不 `sudo`、不写密码、不删远端文件；`.env` 只改 `ASTER_QA_VERSION` 一行（没有则追加）。
-- 目标机 `docker pull` 走镜像加速，网络慢时 pull 可能很久；脚本失败会停在第 4 步，线上版本不受影响。
+- 目标机 `docker pull` 走镜像加速，网络慢时 pull 可能很久；脚本失败会停在拉取步骤，线上版本不受影响。
 
 ## 常见问题
 
-- **拉取超时/403**：目标机访问 Docker Hub 受限，检查 `/etc/docker/daemon.json` 的 `registry-mirrors`，或先在目标机手动 `docker pull` 目标镜像确认网络。
+- **拉取超时/403**：目标机访问镜像仓库受限，检查 `/etc/docker/daemon.json` 的 `registry-mirrors`，或先在目标机手动 `docker pull` 目标镜像确认网络。
 - **心跳不达标**：`docker compose ps` 看 worker 容器是否在跑，`docker compose logs --tail=100 worker-a` 看启动错误；确认远端 `.env` 的 `WORKER_REPLICAS` 与实际一致。
-- **web 200 但 api 不健康**：`/health` 会检查数据库，看 postgres 日志和 `WORKER_DATABASE_URL`。
-- **上次部署中途失败**：直接 `bash deploy/246.sh --rollback --yes`；如果还没有历史记录，用 `--rollback <上一个版本> --yes`。
+- **web 200 但 api 不健康**：`/health` 会检查数据库，看数据库容器日志和 `WORKER_DATABASE_URL`。
+- **上次部署中途失败**：直接 `bash deploy/remote.sh --rollback --yes`；如果还没有历史记录，用 `--rollback <上一个版本> --yes`。
