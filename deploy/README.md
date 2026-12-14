@@ -58,7 +58,7 @@ bash deploy/remote.sh --rollback --yes     # 执行回滚
 bash deploy/remote.sh --rollback 0.6.28 --yes   # 回滚到指定版本
 ```
 
-`--check` 输出容器状态、web/api 的 HTTP 码、worker 心跳数、各服务运行镜像 tag；失败返回 1。
+`--check` 输出容器状态、web/api 的 HTTP 码、worker 心跳数、各服务（含 playground 三池）运行镜像 tag；失败返回 1。
 它不回显 URL、IP 和远程路径，输出可以直接贴到 PR 或工单。
 
 ## 部署做了什么
@@ -66,11 +66,12 @@ bash deploy/remote.sh --rollback 0.6.28 --yes   # 回滚到指定版本
 1. 预检 ssh、远端目录、`.env`、`docker compose`。
 2. 只同步 `docker-compose.yml`、`docker-compose.roll.yml`、`scripts/roll-workers.sh`（`rsync -az`，不带 `--delete`）。
 3. `docker compose config --quiet` 校验远端配置。
-4. 先 `docker compose pull api web worker`。拉取失败时，若远端已有目标版本的 api / web / worker 镜像则提示并继续，否则停，不动线上版本；`DEPLOY_SKIP_PULL=1` 可完全跳过拉取（见「离线 / 无法拉镜像」）。
+4. 先 `docker compose pull api web worker playground playground-2 playground-3`（playground 与 worker 共用同一镜像，不产生额外下载）。拉取失败时，若远端已有目标版本的 api / web / worker 镜像则提示并继续，否则停，不动线上版本；`DEPLOY_SKIP_PULL=1` 可完全跳过拉取（见「离线 / 无法拉镜像」）。
 5. 把「旧版本 + 时间」追加到远端 `.deploy-history`，备份 `.env` 为 `.env.bak-<时间>-<旧版本>`，再改 `.env` 的 `ASTER_QA_VERSION`。
 6. `docker compose up -d --no-deps api web`。
-7. `bash scripts/roll-workers.sh` 滚动替换 worker（不直接 `up worker`）。
-8. 健康检查：web `/` 200（≤180s）、api `/health` 200（≤120s）、worker 心跳达到期望数（≤120s），再核对运行镜像 tag 是否等于目标版本。
+7. 等 api `/health` 返回 200 后，`docker compose up -d --no-deps playground playground-2 playground-3` 重建调试容器池。顺序固定在 api/web 之后、worker 滚动之前：playground 池启动依赖 api 已就绪。**重建会终止正在进行的调试会话**，请安排在无调试会话的运维窗口（见「边界」）。
+8. `bash scripts/roll-workers.sh` 滚动替换 worker（不直接 `up worker`）。
+9. 健康检查：web `/` 200（≤180s）、api `/health` 200（≤120s）、worker 心跳达到期望数（≤120s），再核对 api / web / worker / playground 三池的运行镜像 tag 是否等于目标版本。
 
 任何一步失败即停并提示回滚命令。
 
@@ -84,7 +85,7 @@ docker login registry.cn-hangzhou.aliyuncs.com
 
 如果 `docker compose pull` 仍然卡在 registry、403 或超时，说明目标机连镜像仓库本身都不通，有两条路径：
 
-- **自动兜底（默认）**：拉取失败后，脚本用目标版本 tag 检查远端是否已有所需的 `api`、`web`、`worker` 镜像（镜像名同样经 `ASTER_QA_VERSION` 注入解析，和 pull 会拉的一致）。三个都在则提示一次并继续部署；缺任何一个就报错退出。确认镜像齐备前不会切换线上版本。
+- **自动兜底（默认）**：拉取失败后，脚本用目标版本 tag 检查远端是否已有所需的 `api`、`web`、`worker` 镜像（镜像名同样经 `ASTER_QA_VERSION` 注入解析，和 pull 会拉的一致；playground 三池与 worker 共用镜像，无需单独准备）。三个都在则提示一次并继续部署；缺任何一个就报错退出。确认镜像齐备前不会切换线上版本。
 - **完全跳过拉取**：在 `remote.env` 或环境变量里设 `DEPLOY_SKIP_PULL=1`，脚本不执行 pull，直接把远端已有镜像当作目标版本上线。适合固定走「本机导入镜像」的部署机。
 
 远端镜像不全时，在能访问 ACR 的本机拉取或构建后导出、传到目标机导入：
@@ -109,13 +110,14 @@ bash deploy/remote.sh --rollback --yes
 
 读取远端 `.deploy-history` 最后一条记录里的旧版本，重新拉取并切回去；成功后弹掉该条记录。
 没有历史时（例如手工部署过）需要显式给版本号：`bash deploy/remote.sh --rollback <版本> --yes`。
+回滚与部署走同一条切换流程：api / web、playground 三池、worker 都会切回旧版本（playground 三池同样会被重建，正在进行的调试会话会中断）。
 回滚只切镜像 tag，不改 compose；数据库、卷、`.env` 的其他内容都不动。
 
 ## 边界
 
-- 脚本只操作本仓库 compose 里的 `api`、`web`、`worker` 服务；所有 `up` 都带 `--no-deps` 并点名服务，**不会重建数据库容器**（数据卷和实例都保持原样）。
+- 脚本只操作本仓库 compose 里的 `api`、`web`、`worker`、`playground` 系列服务；所有 `up` 都带 `--no-deps` 并点名服务，**不会重建数据库容器**（数据卷和实例都保持原样），也不会对 `postgres` 执行任何操作。
 - worker 由仓库里的滚动脚本按蓝绿方式分组替换，等新组心跳就绪后再停旧组，避免中断正在执行的任务。
-- 调试容器池（`playground` 系列）不在部署范围内，部署后仍跑旧镜像；需要更新时单独处理，且会影响正在调试的会话。
+- 部署与回滚都会重建调试容器池（`playground`、`playground-2`、`playground-3`）。**重建会终止这三个池里正在进行的调试会话**（容器内会话状态不保留，调试记录以平台已保存的内容为准）。请把部署/回滚安排在无调试会话的运维窗口；新池在 api 就绪后才重建，排在 worker 滚动之前。
 - 不 `sudo`、不写密码、不删远端文件；`.env` 只改 `ASTER_QA_VERSION` 一行（没有则追加）。
 - 目标机网络慢时 `docker pull` 可能很久；脚本失败会停在拉取步骤，线上版本不受影响。
 
