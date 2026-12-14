@@ -23,6 +23,42 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.31',
+    date: '2026-12-14',
+    items: [
+      {
+        category: 'improvement',
+        title: '报告与执行记录同生命周期',
+        description:
+          '执行记录还在，报告就必须在；删除执行记录时产物一并删除，不再出现「记录在、报告缺」。',
+      },
+      {
+        category: 'improvement',
+        title: '全部用例通过的执行永久保留',
+        description:
+          '满足「执行成功且无失败、无未跑用例、用例总数大于 0」的执行，记录与产物长期保留，不按数量清理。',
+      },
+      {
+        category: 'improvement',
+        title: '非成功执行每任务保留最新 10 次',
+        description:
+          '跑完但有失败用例、执行失败、取消、超时的执行，每个测试任务只保留最新 10 次（按批次计），超出时执行记录与产物一起删除。',
+      },
+      {
+        category: 'improvement',
+        title: '历史报告状态可区分',
+        description:
+          '被旧保留策略清掉报告的执行记录，界面上标注「已清理」，与「没有生成报告」分开显示。',
+      },
+      {
+        category: 'improvement',
+        title: '无任务归属的执行仍保留 30 天',
+        description:
+          '不属于任何测试任务的执行记录不受上述任务级规则影响，仍按 30 天保留。',
+      },
+    ],
+  },
+  {
     version: '0.6.30',
     date: '2026-12-14',
     items: [
