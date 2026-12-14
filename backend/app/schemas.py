@@ -817,6 +817,9 @@ class RunDetailOut(RunOut):
 
     work_dir: str | None = None
     report_available: bool = False
+    # 记录还在、报告文件在旧保留策略下已被清理（历史数据）。用于区分
+    # 「已清理」和「本来就没有生成报告」。
+    report_purged_at: datetime | None = None
     # 调试试跑的逐步结果（含通过）：[{case_index, step, status, reason?}]
     step_results: list[dict] = []
     ai_calls: int = 0

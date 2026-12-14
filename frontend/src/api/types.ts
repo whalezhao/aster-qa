@@ -476,6 +476,8 @@ export interface RunStepResult {
 export interface RunDetail extends Run {
   work_dir: string;
   report_available: boolean;
+  /** 报告文件在旧保留策略下已被清理（记录还在）。用来区分「已清理」和「本来没有报告」 */
+  report_purged_at: string | null;
   step_results: RunStepResult[];
   ai_calls: number;
   ai_total_tokens: number;

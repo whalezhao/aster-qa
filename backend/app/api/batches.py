@@ -624,7 +624,8 @@ async def get_batch(batch_id: uuid.UUID, user: CurrentUser, db: DbSession) -> Ba
                 "model_name": run.model_name,
                 "failure_kind": run.failure_kind,
                 "environment_name": run.environment_name,
-                "report_available": bool(run.report_html_path),
+                "report_available": bool(run.report_html_path)
+                and run.report_purged_at is None,
                 "started_at": run.started_at,
                 "shard_index": run.shard_index,
                 "shard_count": run.shard_count,

@@ -661,7 +661,8 @@ async def case_history(
             "failure_kind": run.failure_kind,
             "model_name": run.model_name,
             "duration_ms": run.duration_ms,
-            "report_available": bool(run.report_html_path),
+            "report_available": bool(run.report_html_path)
+            and run.report_purged_at is None,
             "started_at": run.started_at.isoformat() if run.started_at else None,
         }
         for (

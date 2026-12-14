@@ -305,7 +305,13 @@ export default function RunDetail() {
           {
             key: 'report',
             label: t('报告'),
-            children: <RunReportView runId={rid} available={run.report_available} />,
+            children: (
+              <RunReportView
+                runId={rid}
+                available={run.report_available}
+                purged={!!run.report_purged_at && !run.report_available}
+              />
+            ),
           },
         ]}
       />
