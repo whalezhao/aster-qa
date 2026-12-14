@@ -85,6 +85,9 @@ jobs:
           file: ${{ matrix.file }}
           platforms: ${{ inputs.platforms || 'linux/amd64,linux/arm64' }}
           push: true
+          # ACR 不支持 buildx 默认附加的 provenance 证明清单（application/vnd.oci.empty.v1+json），
+          # 复制 manifest 时会 403，因此关闭 attestation。
+          provenance: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.image }}
