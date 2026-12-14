@@ -1,19 +1,19 @@
-"""清理执行产物与残留记录。
+"""清理执行记录、产物与残留记录。
 
 每次执行会在 runner/.runs/<run_id>/ 下留一份完整产物（截图内联的 HTML 报告有几 MB）。
-数据库里的指标不受影响 —— 这是刻意的设计：产物只是原始凭证，统计全走 SQL。
+记录与产物同生命周期：超期时数据库行和目录一起删。成功记录永久保留，
+非成功终态每个任务只留最近 N 个批次（同后台协程的保留策略）。
 
     # 预演，只列出会删什么
-    uv run python scripts/cleanup_runs.py --days 30 --keep-per-task 5
-    # 真删
-    uv run python scripts/cleanup_runs.py --days 30 --keep-per-task 5 --apply
+    uv run python scripts/cleanup_runs.py --days 30 --keep-per-task 10
+    # 真删（记录 + 产物）
+    uv run python scripts/cleanup_runs.py --days 30 --keep-per-task 10 --apply
     # 清掉没有任务归属的残留执行记录（数据库行 + 产物）
     uv run python scripts/cleanup_runs.py --orphans
 """
 
 import argparse
 import asyncio
-import shutil
 import sys
 from pathlib import Path
 
@@ -21,20 +21,30 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sqlalchemy import delete, select
 
+from app import retention
 from app.config import get_settings
 from app.db import SessionLocal, engine
 from app.models import AiCheck, Run, RunBatch
-from app.retention import collect_artifacts
 from app.runner.staging import purge_run_artifacts
 
 
-async def collect(keep_days: int, keep_per_task: int) -> list[tuple[Path, str]]:
+async def collect(
+    keep_days: int, keep_per_task: int
+) -> tuple[list[Run], list[tuple[Run, str]]]:
     """复用执行进程里的同一套保留策略，避免脚本和后台清理各写一份。"""
     settings = get_settings()
     async with SessionLocal() as db:
-        return await collect_artifacts(
-            db, settings.runner_path, keep_days, keep_per_task
+        runs = list(
+            (await db.execute(select(Run).order_by(Run.started_at.desc()))).scalars()
         )
+        victims = retention.select_victims(
+            runs,
+            keep_days=keep_days,
+            keep_per_task=keep_per_task,
+            debug_hours=settings.artifact_debug_retention_hours,
+            succeeded_only_passed=settings.artifact_keep_succeeded_only_passed,
+        )
+        return runs, victims
 
 
 async def purge_orphans(apply: bool) -> None:
@@ -79,7 +89,9 @@ async def purge_orphans(apply: bool) -> None:
 async def main() -> None:
     parser = argparse.ArgumentParser(description="清理 midscene 执行产物")
     parser.add_argument("--days", type=int, default=30, help="保留最近多少天（无任务的 run）")
-    parser.add_argument("--keep-per-task", type=int, default=5, help="每个任务保留最近几次")
+    parser.add_argument(
+        "--keep-per-task", type=int, default=10, help="每个任务保留最近几个非成功批次"
+    )
     parser.add_argument("--orphans", action="store_true", help="只清理无任务归属的残留记录")
     parser.add_argument("--apply", action="store_true", help="真正删除；不加则只预演")
     args = parser.parse_args()
@@ -89,21 +101,45 @@ async def main() -> None:
         await engine.dispose()
         return
 
-    victims = await collect(args.days, args.keep_per_task)
-    total_bytes = sum(
-        f.stat().st_size for path, _ in victims for f in path.rglob("*") if f.is_file()
+    runs, victims = await collect(args.days, args.keep_per_task)
+    settings = get_settings()
+    report = retention.retention_report(
+        runs,
+        keep_days=args.days,
+        keep_per_task=args.keep_per_task,
+        debug_hours=settings.artifact_debug_retention_hours,
+        succeeded_only_passed=settings.artifact_keep_succeeded_only_passed,
     )
-    print(f"待清理 {len(victims)} 个执行目录，约 {total_bytes / 1024 / 1024:.1f} MB")
+    for line in report.lines():
+        print(line)
 
-    for path, reason in victims:
-        print(f"  {path.name}  <- {reason}")
+    total_bytes = 0
+    for run, reason in victims:
+        work_dir = retention._work_dir(run, settings.runner_path)
+        if work_dir is not None:
+            total_bytes += sum(
+                f.stat().st_size for f in work_dir.rglob("*") if f.is_file()
+            )
+    print(
+        f"\n待清理明细 {len(victims)} 条（最多列 50 条），"
+        f"约 {total_bytes / 1024 / 1024:.1f} MB 产物"
+    )
+    for run, reason in victims[:50]:
+        print(f"  {run.id}  {run.status:<10}  <- {reason}")
 
     if not args.apply:
-        print("\n（预演模式。加 --apply 才会真正删除）")
+        print("\n（预演模式。加 --apply 才会真正删除记录与产物）")
     else:
-        for path, _ in victims:
-            shutil.rmtree(path, ignore_errors=True)
-        print(f"\n已删除 {len(victims)} 个目录")
+        async with SessionLocal() as db:
+            stats = await retention.purge_once(
+                db,
+                settings.runner_path,
+                keep_days=args.days,
+                keep_per_task=args.keep_per_task,
+                debug_hours=settings.artifact_debug_retention_hours,
+                succeeded_only_passed=settings.artifact_keep_succeeded_only_passed,
+            )
+        print(f"\n{stats.log_line()}")
 
     await engine.dispose()
 

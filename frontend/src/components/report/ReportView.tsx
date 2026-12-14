@@ -105,11 +105,20 @@ function stepMatches(step: ReportStep, q: string): boolean {
 }
 
 /** 单份执行的报告：结构化可用就用 v2，否则退回 Markdown。 */
-export function RunReportView({ runId, available = true }: { runId: string; available?: boolean }) {
+export function RunReportView({
+  runId,
+  available = true,
+  purged = false,
+}: {
+  runId: string;
+  available?: boolean;
+  /** 记录还在、报告文件在旧保留策略下被清理过（历史数据） */
+  purged?: boolean;
+}) {
   const structured = useQuery({
     queryKey: ['run-report', runId],
     queryFn: () => getRunReportStructured(runId),
-    enabled: available,
+    enabled: available && !purged,
     retry: false,
     staleTime: 60_000,
     // 报告转录在 run 收尾后才跑（大报告要 1~2 分钟），这期间接口返回 available=false。
@@ -120,6 +129,9 @@ export function RunReportView({ runId, available = true }: { runId: string; avai
         : false,
   });
 
+  if (purged) {
+    return <Empty description={t('该执行的报告已在旧保留策略下清理，执行记录仍保留')} />;
+  }
   if (!available) return <Empty description={t('本次执行没有可用报告')} />;
   if (structured.isLoading) {
     return (

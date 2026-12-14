@@ -219,6 +219,10 @@ async def list_run_cases(
 @router.get("/api/runs/{run_id}/report-url")
 async def get_report_url(run_id: uuid.UUID, user: CurrentUser, db: DbSession) -> dict[str, str]:
     run = await _require_run(db, run_id, user)
+    if run.report_purged_at is not None:
+        raise HTTPException(
+            status.HTTP_410_GONE, "报告已在旧保留策略下被清理，执行记录仍保留"
+        )
     resolved = _resolve_data_path(run.report_html_path)
     if resolved is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "该执行没有生成报告")

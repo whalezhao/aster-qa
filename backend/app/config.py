@@ -30,7 +30,11 @@ class Settings(BaseSettings):
     # 执行产物清理：后台协程每 24 小时跑一次
     artifact_cleanup_enabled: bool = True
     artifact_retention_days: int = 30
-    artifact_keep_per_task: int = 5
+    artifact_keep_per_task: int = 10
+    # 「成功」是否要求全部用例通过。默认 True：succeeded 且 failed=0、not_run=0、
+    # total>0 才永久保留；total 为空的历史 run 归入非成功。改成 False 则按字面
+    # status == succeeded 永久保留。
+    artifact_keep_succeeded_only_passed: bool = True
     # 试跑是临时调试，产物和 run 行只留一小段时间
     artifact_debug_retention_hours: int = 24
 

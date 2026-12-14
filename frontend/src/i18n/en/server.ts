@@ -82,6 +82,8 @@ export const server: Record<string, string> = {
   '这次执行还没结束，不能重跑': 'This execution has not finished; cannot rerun',
   '该执行没有生成报告': 'This execution did not generate a report',
   '报告文件已被清理': 'The report file has been cleaned up',
+  '报告已在旧保留策略下被清理，执行记录仍保留':
+    'The report was cleaned up under the old retention policy; the execution record is still kept',
   '报告不存在': 'Report not found',
   '该执行已经结束，无法取消': 'This execution has already ended; cannot cancel',
   '该执行没有可解析的产物目录':

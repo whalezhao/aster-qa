@@ -302,6 +302,8 @@ export const cases: Record<string, string> = {
   // ---- 报告视图 ----
   需留意: 'Needs attention',
   本次执行没有可用报告: 'No report is available for this run',
+  '该执行的报告已在旧保留策略下清理，执行记录仍保留':
+    'This run’s report was cleaned up under the old retention policy; the execution record is still kept',
   '报告不可用（可能已被清理）': 'Report unavailable (it may have been cleaned up)',
   执行报告: 'Run report',
   '搜索用例、步骤、断言、报错…': 'Search test cases, steps, assertions, errors…',

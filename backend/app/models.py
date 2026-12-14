@@ -1307,6 +1307,9 @@ class Run(Timestamped, Base):
     work_dir: Mapped[str | None] = mapped_column(Text)
     result_dir: Mapped[str | None] = mapped_column(Text)
     report_html_path: Mapped[str | None] = mapped_column(Text)
+    # 记录还在、但报告文件在旧保留策略下已被单独清掉。新策略记录与产物同生共死，
+    # 所以这个字段只用于历史数据对账：前端据此把「已清理」和「本来没有报告」分开。
+    report_purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     # 模型漂移归因：通过率跳变时用来判断是不是换了模型/配置
     model_name: Mapped[str | None] = mapped_column(String(128))
