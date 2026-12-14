@@ -16,7 +16,6 @@ import asyncio
 import json
 import logging
 import os
-import shutil
 import signal
 import socket
 import time
@@ -53,7 +52,6 @@ from app.models import (
     ProjectFile,
     ProjectModelConfig,
     ProjectSessionConfig,
-    ProjectSessionState,
     Run,
     RunBatch,
     RunDependency,
@@ -73,7 +71,9 @@ from app.run_dependencies import (
 )
 from app.runner import execute as exec_mod
 from app.runner import parsers, persist, staging
-from app.runner import session as session_mod
+from app.runner.env import build_env
+from app.runner.session_exec import run_session_case
+from app.session_prepare import ensure_session
 from app.taskstatus import ACTIVE_RUN_STATUSES, refresh_task_status
 from app.webhook import enqueue
 
@@ -87,10 +87,6 @@ WORKER_ID = uuid.uuid4().hex
 HEARTBEAT_SECONDS = 10
 # 超过这个时间没心跳就认为 worker 失联；留出 3 个心跳周期的余量
 WORKER_STALE_SECONDS = max(30, int(os.environ.get("WORKER_STALE_SECONDS", "90")))
-# 编排节点一个用例一个 run；同一批次里已经检查过会话时，短时间内不再重复跑检查用例
-SESSION_CHECK_GRACE_SECONDS = max(
-    0, int(os.environ.get("SESSION_CHECK_GRACE_SECONDS", "120"))
-)
 # 环境列表的畅通状态：这么久没有新结果就再探一次
 PROBE_REFRESH_SECONDS = max(60, int(os.environ.get("PROBE_REFRESH_SECONDS", "300")))
 # 探测认领后没回写（worker 中途挂了）就允许别人重领
@@ -128,98 +124,6 @@ def project_model_overrides(config: ProjectModelConfig | None) -> dict[str, str]
             "true" if config.reasoning_enabled else "false"
         )
     return overrides
-
-
-def _build_env(
-    runner_env: dict[str, str],
-    staged: staging.StagedRun,
-    runner_root: Path,
-    project_overrides: dict[str, str] | None = None,
-    secret_env: dict[str, str] | None = None,
-    project_id: uuid.UUID | None = None,
-    cache: bool = True,
-    max_download_bytes: int = 50 * 1024 * 1024,
-    session_state: Path | None = None,
-    session_save_path: Path | None = None,
-    data_sources: dict[str, dict] | None = None,
-    proxy_url: str | None = None,
-    flow_inputs: dict | None = None,
-    base_url: str | None = None,
-) -> dict[str, str]:
-    """组装子进程环境。
-
-    顺序很重要，后面的赢：
-        父进程环境（node 需要 PATH/HOME）
-      → runner/.env（全局默认）
-      → 项目级模型配置（本次执行所属项目的覆盖）
-      → 环境密钥（YAML 里用 ${{KEY}} 引用）
-      → 本次执行的固定值（RUN_DIR / HEADLESS）
-
-    必须显式注入：实测 `midscene-test` 根本不加载 .env，不注入连模型都调不通。
-    """
-    env = dict(os.environ)
-    env.update(runner_env)
-    # 执行器/浏览器不需要这些；别把数据库密码和平台签名密钥带进子进程
-    for secret_key in (
-        "DATABASE_URL",
-        "SECRET_KEY",
-        "ENVIRONMENT_SECRET_KEY",
-        "POSTGRES_PASSWORD",
-    ):
-        env.pop(secret_key, None)
-    env.update(project_overrides or {})
-    env.update(secret_env or {})
-    # 每个 run 一个独立的 MIDSCENE_RUN_DIR —— log 因此天然只含本次执行，
-    # token 统计不需要记 offset、也不用按时间窗猜归属
-    env["MIDSCENE_RUN_DIR"] = staging.runner_relative_run_dir(staged)
-    # 缓存目录不能跟着 MIDSCENE_RUN_DIR 走，否则每次执行都是冷缓存。
-    # 调试试跑可以按次关掉：读不到就既不读旧结果，也不会写坏共享缓存。
-    if cache:
-        env["QA_CACHE_DIR"] = str(staging.shared_cache_dir(runner_root, project_id))
-    else:
-        env.pop("QA_CACHE_DIR", None)
-    env.setdefault("HEADLESS", "true")
-    # 测试文件与下载产物都放在本次 run 的私有目录；路径以 JSON map 交给执行器，
-    # YAML 里只出现逻辑 key，不出现宿主机路径。
-    env["QA_FILES"] = json.dumps(staged.files, ensure_ascii=False)
-    env["QA_FILES_DIR"] = str(staged.files_dir)
-    env["QA_DOWNLOADS_DIR"] = str(staged.downloads_dir)
-    env["QA_MAX_DOWNLOAD_BYTES"] = str(max_download_bytes)
-    if session_state is not None:
-        env["QA_SESSION_STATE"] = str(session_state)
-    else:
-        env.pop("QA_SESSION_STATE", None)
-    if session_save_path is not None:
-        env["QA_SESSION_SAVE_PATH"] = str(session_save_path)
-    else:
-        env.pop("QA_SESSION_SAVE_PATH", None)
-    # 数据库密码只走子进程环境，不写进生成的 config / YAML / 报告。
-    env["QA_DATASOURCES"] = json.dumps(data_sources or {}, ensure_ascii=False)
-    # capture 节点把本次 run 的输出写到这个文件；工作进程在子进程结束后读取
-    env["QA_FLOW_OUTPUT"] = str(staged.work_dir / "flow-outputs.json")
-    # 编排前置的 capture 输出：保留原始 JSON 类型，供 apiRequest 的 bindings 取值
-    env["QA_FLOW_INPUTS"] = json.dumps(flow_inputs or {}, ensure_ascii=False)
-    if base_url:
-        env["QA_BASE_URL"] = base_url
-    else:
-        env.pop("QA_BASE_URL", None)
-    if proxy_url:
-        env["QA_PROXY_SERVER"] = proxy_url
-    else:
-        env.pop("QA_PROXY_SERVER", None)
-
-    # 复刻参考实现的做法：每次执行换一个上游会话头，避免所有 run 挤在同一个会话里
-    raw = env.get("MIDSCENE_MODEL_INIT_CONFIG_JSON")
-    if raw:
-        try:
-            config = json.loads(raw)
-            headers = config.setdefault("defaultHeaders", {})
-            headers["x-opencode-session"] = f"ses_{uuid.uuid4().hex[:13]}"
-            env["MIDSCENE_MODEL_INIT_CONFIG_JSON"] = json.dumps(config, ensure_ascii=False)
-        except (json.JSONDecodeError, AttributeError):
-            # 用户手写的 init config 不是合法 JSON，保持原样别搞坏
-            log.warning("MIDSCENE_MODEL_INIT_CONFIG_JSON 不是合法 JSON，按原样传递")
-    return env
 
 
 OCCUPYING_STATUSES = ("preparing", "running", "parsing")
@@ -362,91 +266,6 @@ async def bind_case_versions(
     return mapping
 
 
-async def _latest_case_version(db, case_id: uuid.UUID) -> TestCaseVersion | None:
-    return (
-        await db.execute(
-            select(TestCaseVersion)
-            .where(TestCaseVersion.case_id == case_id)
-            .order_by(TestCaseVersion.version_no.desc())
-            .limit(1)
-        )
-    ).scalar_one_or_none()
-
-
-async def _run_session_case(
-    *,
-    case: TestCase,
-    runner_root: Path,
-    runner_env: dict[str, str],
-    project_overrides: dict[str, str],
-    secret_vars: dict[str, str],
-    variables: dict[str, str],
-    base_url: str | None,
-    project_id: uuid.UUID,
-    settings,
-    cache: bool,
-    session_state: Path | None,
-    save_path: Path | None,
-    data_sources: dict[str, dict] | None = None,
-    proxy_url: str | None = None,
-) -> tuple[bool, str | None]:
-    """跑一次登录/检查用例，不创建用户可见的 Run。"""
-    run_id = uuid.uuid4()
-    try:
-        staged = staging.stage(
-            runner_root=runner_root,
-            run_id=run_id,
-            cases=[(case.id, case.yaml_content)],
-            base_url=base_url,
-            retry=0,
-            timeout_ms=settings.case_timeout_ms,
-            variables=variables,
-            files=[],
-        )
-    except (OSError, ValueError) as exc:
-        return False, f"准备会话用例失败：{exc}"
-
-    try:
-        outcome = await exec_mod.execute(
-            runner_root=runner_root,
-            staged=staged,
-            env=_build_env(
-                runner_env,
-                staged,
-                runner_root,
-                project_overrides,
-                secret_vars,
-                project_id=project_id,
-                cache=cache,
-                max_download_bytes=settings.max_download_bytes,
-                session_state=session_state,
-                session_save_path=save_path,
-                data_sources=data_sources,
-                proxy_url=proxy_url,
-                base_url=base_url,
-            ),
-            timeout_ms=max(settings.case_timeout_ms * 2, 120_000),
-        )
-        summary = parsers.parse_summary(staged.result_dir)
-        status, error = parsers.run_outcome(
-            summary, cancelled=outcome.cancelled, timed_out=outcome.timed_out
-        )
-        if outcome.spawn_error:
-            return False, outcome.spawn_error
-        if status != "succeeded" or (summary.failed or 0) > 0:
-            errors_text = "；".join(summary.errors) if summary.errors else ""
-            detail = error or errors_text or "用例未通过"
-            tail = (outcome.stdout_tail or "").strip()[-800:]
-            return False, f"{detail}" + (f"\n{tail}" if tail else "")
-        if (summary.total or 0) < 1:
-            return False, "会话用例没有产出结果"
-        if save_path is not None and not session_mod.is_readable_storage_state(save_path):
-            return False, "登录用例执行了，但没有生成可用的 storageState"
-        return True, None
-    finally:
-        shutil.rmtree(staged.work_dir, ignore_errors=True)
-
-
 async def prepare_session(
     *,
     db,
@@ -463,213 +282,41 @@ async def prepare_session(
     force_refresh: bool = False,
     data_sources: dict[str, dict] | None = None,
 ) -> tuple[Path | None, bool, str | None]:
-    """确保当前环境有可用会话。返回 (缓存路径, 是否刷新, 错误)。"""
+    """确保当前环境有可用会话。返回 (缓存路径, 是否刷新, 错误)。
+
+    判定、刷新、加锁都在 app.session_prepare；这里只负责用本机执行器跑用例。
+    """
     if run.project_id is None:
         return None, False, None
-    config = await db.get(ProjectSessionConfig, env_row.id)
-    if config is None or not config.enabled or config.login_case_id is None:
-        return None, False, None
-    login_case = await db.get(TestCase, config.login_case_id)
-    if login_case is None:
-        return None, False, "登录会话用例不存在，请重新配置"
-    check_case = (
-        await db.get(TestCase, config.check_case_id) if config.check_case_id else None
-    )
-    latest = await _latest_case_version(db, login_case.id)
-    version_id = latest.id if latest else None
-    url_hash = session_mod.base_url_hash(base_url)
-    cache_path = session_mod.storage_state_path(
-        runner_root, config.project_id, env_row.id
-    )
-    storage_path = session_mod.storage_relative_path(config.project_id, env_row.id)
 
-    async def current_state() -> ProjectSessionState | None:
-        return (
-            await db.execute(
-                select(ProjectSessionState).where(
-                    ProjectSessionState.project_id == config.project_id,
-                    ProjectSessionState.environment_id == env_row.id,
-                )
-            )
-        ).scalar_one_or_none()
-
-    def valid(state: ProjectSessionState | None) -> bool:
-        if state is None or not cache_path.is_file():
-            return False
-        if not session_mod.is_readable_storage_state(cache_path):
-            return False
-        if state.login_case_id != login_case.id:
-            return False
-        if state.login_case_version_id != version_id:
-            return False
-        if state.base_url_hash != url_hash:
-            return False
-        age = datetime.now(UTC) - state.refreshed_at
-        return age.total_seconds() <= config.ttl_seconds
-
-    async def refresh(*, allow_partial: bool) -> tuple[bool, str | None]:
-        state = await current_state()
-        if state is None:
-            state = ProjectSessionState(
-                project_id=config.project_id,
-                environment_id=env_row.id,
-                login_case_id=login_case.id,
-                login_case_version_id=version_id,
-                storage_path=storage_path,
-                base_url_hash=url_hash,
-            )
-            db.add(state)
-        temp = cache_path.with_name(f".storage.{uuid.uuid4().hex}.tmp")
-        temp.parent.mkdir(parents=True, exist_ok=True)
-        ok, error = await _run_session_case(
-            case=login_case,
+    async def runner(*, case, session_state, save_path):
+        return await run_session_case(
+            case=case,
             runner_root=runner_root,
             runner_env=runner_env,
             project_overrides=project_overrides,
             secret_vars=secret_vars,
             variables=plain_vars,
             base_url=base_url,
-            project_id=config.project_id,
-            settings=settings,
+            project_id=run.project_id,
+            case_timeout_ms=settings.case_timeout_ms,
+            max_download_bytes=settings.max_download_bytes,
             cache=cache,
-            session_state=None,
-            save_path=temp,
-            data_sources=data_sources,
-            proxy_url=resolve_browser_proxy(base_url, env_row.proxy_url),
-        )
-        # 登录动作可能已经成功，只是落地页不符合登录用例的最后一条断言（例如门户首页
-        # 404）。有检查用例时先保留这份 storageState，交给检查用例判断能否使用。
-        if not ok and not session_mod.keep_partial_login_state(
-            allow_partial=allow_partial,
-            state_readable=session_mod.is_readable_storage_state(temp),
-        ):
-            temp.unlink(missing_ok=True)
-            state.last_error = error
-            await db.flush()
-            return False, error
-        session_mod.install_storage_state(temp, cache_path)
-        state.login_case_id = login_case.id
-        state.login_case_version_id = version_id
-        state.storage_path = storage_path
-        state.base_url_hash = url_hash
-        state.refreshed_at = datetime.now(UTC)
-        state.last_used_at = datetime.now(UTC)
-        state.last_checked_at = datetime.now(UTC)
-        state.last_error = error
-        await db.flush()
-        return True, None
-
-    def check_is_fresh(current: ProjectSessionState | None) -> bool:
-        if current is None or current.last_checked_at is None:
-            return False
-        age = datetime.now(UTC) - current.last_checked_at
-        return age.total_seconds() <= SESSION_CHECK_GRACE_SECONDS
-
-    async def run_check() -> tuple[bool, str | None]:
-        assert check_case is not None
-        return await _run_session_case(
-            case=check_case,
-            runner_root=runner_root,
-            runner_env=runner_env,
-            project_overrides=project_overrides,
-            secret_vars=secret_vars,
-            variables=plain_vars,
-            base_url=base_url,
-            project_id=config.project_id,
-            settings=settings,
-            cache=cache,
-            session_state=cache_path,
-            save_path=None,
+            session_state=session_state,
+            save_path=save_path,
             data_sources=data_sources,
             proxy_url=resolve_browser_proxy(base_url, env_row.proxy_url),
         )
 
-    state = await current_state()
-    if not force_refresh and valid(state):
-        if check_case is None:
-            if state is not None:
-                state.last_used_at = datetime.now(UTC)
-                state.last_error = None
-                await db.flush()
-            return cache_path, False, None
-        if check_is_fresh(state):
-            if state is not None:
-                state.last_used_at = datetime.now(UTC)
-                state.last_error = None
-                await db.flush()
-            return cache_path, False, None
-        check_ok, _check_error = await run_check()
-        if check_ok:
-            if state is not None:
-                state.last_used_at = datetime.now(UTC)
-                state.last_checked_at = datetime.now(UTC)
-                state.last_error = None
-                await db.flush()
-            return cache_path, False, None
-        # 缓存看起来有效，但登录后页面打不开：进入刷新流程
-
-    try:
-        async with session_mod.session_lock(runner_root, config.project_id, env_row.id):
-            state = await current_state()
-            if not force_refresh and valid(state) and check_case is None:
-                if state is not None:
-                    state.last_used_at = datetime.now(UTC)
-                    state.last_error = None
-                    await db.flush()
-                return cache_path, False, None
-            ok, error = await refresh(
-                allow_partial=check_case is not None and not force_refresh
-            )
-            if not ok:
-                return None, False, error or "登录会话初始化失败"
-
-            if check_case is not None and not force_refresh:
-                check_ok, check_error = await _run_session_case(
-                    case=check_case,
-                    runner_root=runner_root,
-                    runner_env=runner_env,
-                    project_overrides=project_overrides,
-                    secret_vars=secret_vars,
-                    variables=plain_vars,
-                    base_url=base_url,
-                    project_id=config.project_id,
-                    settings=settings,
-                    cache=cache,
-                    session_state=cache_path,
-                    save_path=None,
-                    data_sources=data_sources,
-                    proxy_url=resolve_browser_proxy(base_url, env_row.proxy_url),
-                )
-                if not check_ok:
-                    ok, error = await refresh(allow_partial=False)
-                    if not ok:
-                        return None, False, error or "登录会话刷新失败"
-                    check_ok, check_error = await _run_session_case(
-                        case=check_case,
-                        runner_root=runner_root,
-                        runner_env=runner_env,
-                        project_overrides=project_overrides,
-                        secret_vars=secret_vars,
-                        variables=plain_vars,
-                        base_url=base_url,
-                        project_id=config.project_id,
-                        settings=settings,
-                        cache=cache,
-                        session_state=cache_path,
-                        save_path=None,
-                        data_sources=data_sources,
-                    )
-                    if not check_ok:
-                        return None, False, check_error or "登录会话检查失败"
-            state = await current_state()
-            if state is not None:
-                state.last_used_at = datetime.now(UTC)
-                state.last_checked_at = datetime.now(UTC)
-                state.last_error = None
-                await db.flush()
-            return cache_path, True, None
-    except OSError as exc:
-        return None, False, f"登录会话缓存不可用：{exc}"
+    return await ensure_session(
+        db=db,
+        project_id=run.project_id,
+        env_row=env_row,
+        base_url=base_url,
+        runner=runner,
+        runner_root=runner_root,
+        force_refresh=force_refresh,
+    )
 
 
 async def notify_batch_finished(db, run: Run) -> None:
@@ -1141,7 +788,7 @@ async def process(run_id: uuid.UUID) -> None:
     outcome = await exec_mod.execute(
         runner_root=runner_root,
         staged=staged,
-        env=_build_env(
+        env=build_env(
             runner_env,
             staged,
             runner_root,
