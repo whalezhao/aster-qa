@@ -1,5 +1,7 @@
 name: aster-qa
 
+# DOCKERHUB_NAMESPACE 是镜像前缀：Docker Hub 用户名，或带 registry 的完整前缀
+# （生产常用 registry.cn-hangzhou.aliyuncs.com/han_private）。未配置时回退到 Docker Hub 的 whalezhao。
 # 构建期代理：Docker Desktop 会给构建容器注入 HTTP_PROXY=127.0.0.1:7897（指向宿主代理，
 # 容器里连不通），必须在 build.args 里显式置空。写在这里而不是每次命令行传 --build-arg，
 # 否则 build-arg 一变，所有 RUN 层的缓存全部失效，整份依赖要重下一遍。
