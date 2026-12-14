@@ -52,6 +52,7 @@ const PATTERNS: { re: RegExp; en: string }[] = [
   { re: /^(\d+) 个用例不存在$/, en: '$1 case(s) not found' },
   { re: /^(\d+) 个功能不存在或不属于该测试团队$/, en: '$1 feature(s) not found in this test team' },
   { re: /^(\d+) 个用例不存在或不属于该测试团队$/, en: '$1 case(s) not found in this test team' },
+  { re: /^登录会话准备失败：(.+)$/, en: 'Failed to prepare the login session: $1' },
   { re: /^未知事件：(.+)$/, en: 'Unknown event: $1' },
 ];
 

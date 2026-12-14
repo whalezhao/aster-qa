@@ -70,7 +70,13 @@ try {
     proxy: proxyConfig(proxy),
   });
   // 与被测系统的内网自签证书共存：调试和正式执行用同一套证书策略
-  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  // 环境开了登录会话保持时，API 会把登录用例产出的 storageState 落在这里，
+  // 调试浏览器一开始就是登录态（内容随请求传来，不依赖宿主机路径共享）。
+  const storageState = process.env.PLAYGROUND_STORAGE_STATE;
+  const context = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    ...(storageState ? { storageState } : {}),
+  });
   const page = await context.newPage();
   if (baseUrl) {
     await page

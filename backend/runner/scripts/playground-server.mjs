@@ -32,6 +32,15 @@ const MAX_SESSION_MS = Number(
   process.env.PLAYGROUND_MAX_SESSION_MS || 2 * 60 * 60 * 1000,
 );
 const STALE_DIR_AGE_MS = 60 * 60 * 1000;
+// 登录用例在调试容器里跑（容器有 Node/Chromium，API 镜像没有）。
+// 同一时刻最多跑几个，避免一次调试把容器的内存打满。
+const LOGIN_CONCURRENCY = Math.max(
+  1,
+  Number(process.env.PLAYGROUND_LOGIN_CONCURRENCY || 2),
+);
+const loginRuns = new Set();
+// backend 根目录：`python -m app.runner.session_cli` 的 cwd
+const backendRoot = path.resolve(runnerRoot, '..');
 
 const slots = Array.from({ length: SLOTS }, (_, slot) => ({
   slot,
@@ -163,7 +172,9 @@ function cleanupStaleDirs() {
     return;
   }
   for (const name of names) {
-    if (!name.startsWith('qa-playground-')) continue;
+    if (!name.startsWith('qa-playground-') && !name.startsWith('qa-login-')) {
+      continue;
+    }
     const target = path.join(base, name);
     try {
       if (Date.now() - fs.statSync(target).mtimeMs < STALE_DIR_AGE_MS) continue;
@@ -308,6 +319,13 @@ function spawnSession(payload) {
   );
   record.tmpDir = tmpDir;
   const staged = writeFiles(record, payload.files);
+  // 登录会话内容随 payload 传来，落成文件再交给浏览器进程：API 与调试容器
+  // 不保证共享同一个路径，传内容比传路径可靠。
+  let storageStatePath = null;
+  if (payload.storageState && typeof payload.storageState === 'object') {
+    storageStatePath = path.join(tmpDir, 'storage.json');
+    fs.writeFileSync(storageStatePath, JSON.stringify(payload.storageState));
+  }
 
   const env = { ...process.env, ...(payload.env || {}) };
   for (const key of [
@@ -325,6 +343,11 @@ function spawnSession(payload) {
   env.PLAYGROUND_PROXY = payload.proxy || '';
   env.MIDSCENE_PLAYGROUND_HOST = '127.0.0.1';
   env.MIDSCENE_RUN_DIR = path.join(tmpDir, 'midscene_run');
+  if (storageStatePath) {
+    env.PLAYGROUND_STORAGE_STATE = storageStatePath;
+  } else {
+    delete env.PLAYGROUND_STORAGE_STATE;
+  }
   if (payload.cacheDir) {
     env.QA_CACHE_DIR = payload.cacheDir;
   } else {
@@ -409,6 +432,155 @@ function spawnSession(payload) {
   };
 }
 
+// ---- 登录会话：在容器里跑一次登录/检查用例，返回 storageState 内容 ----
+
+function killGroup(proc, signal) {
+  try {
+    process.kill(-proc.pid, signal);
+  } catch {
+    try {
+      proc.kill(signal);
+    } catch {
+      /* 进程已经退出 */
+    }
+  }
+}
+
+function runLoginCase(payload) {
+  if (loginRuns.size >= LOGIN_CONCURRENCY) return null;
+  const timeoutMs = Math.min(
+    20 * 60 * 1000,
+    Math.max(30_000, Number(payload.timeoutMs || 240_000)),
+  );
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qa-login-'));
+  const savePath = path.join(tmpDir, 'storage-out.json');
+  let storageStatePath = null;
+  if (payload.storageState) {
+    storageStatePath = path.join(tmpDir, 'storage-in.json');
+    fs.writeFileSync(storageStatePath, JSON.stringify(payload.storageState));
+  }
+  const input = {
+    caseYaml: payload.caseYaml,
+    caseId: payload.caseId || null,
+    baseUrl: payload.baseUrl || null,
+    variables: payload.variables || {},
+    secretEnv: payload.secretEnv || {},
+    modelEnv: payload.modelEnv || {},
+    dataSources: payload.dataSources || {},
+    proxy: payload.proxy || null,
+    projectId: payload.projectId || null,
+    storageStatePath,
+    savePath: payload.wantStorage ? savePath : null,
+    wantStorage: Boolean(payload.wantStorage),
+    timeoutMs,
+  };
+
+  const env = { ...process.env };
+  for (const key of [
+    'HTTP_PROXY',
+    'HTTPS_PROXY',
+    'ALL_PROXY',
+    'http_proxy',
+    'https_proxy',
+    'all_proxy',
+  ]) {
+    delete env[key];
+  }
+  env.PYTHONUNBUFFERED = '1';
+  env.PYTHONPATH = backendRoot;
+
+  const proc = spawn(
+    process.env.PLAYGROUND_PYTHON || 'python',
+    ['-m', 'app.runner.session_cli'],
+    {
+      cwd: backendRoot,
+      env,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      // 独立进程组：超时时要连 midscene/Chromium 一起杀
+      detached: true,
+    },
+  );
+  loginRuns.add(proc);
+  proc.stdin.on('error', () => {});
+  proc.stdin.end(JSON.stringify(input));
+
+  return new Promise((resolve) => {
+    const chunks = [];
+    let stderrTail = '';
+    let timedOut = false;
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      loginRuns.delete(proc);
+      try {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      } catch (error) {
+        console.error('cleanup login dir failed:', error?.message ?? error);
+      }
+      resolve(result);
+    };
+    const timer = setTimeout(() => {
+      timedOut = true;
+      killGroup(proc, 'SIGKILL');
+    }, timeoutMs);
+
+    proc.stdout.on('data', (chunk) => chunks.push(chunk));
+    proc.stderr.on('data', (chunk) => {
+      process.stderr.write(chunk);
+      stderrTail = (stderrTail + String(chunk)).slice(-2000);
+    });
+    proc.once('error', (error) => {
+      finish({
+        ok: false,
+        error: `登录进程启动失败：${error?.message ?? error}`,
+        storageState: null,
+      });
+    });
+    proc.once('close', (code) => {
+      if (timedOut) {
+        finish({
+          ok: false,
+          error: `登录用例执行超时（超过 ${Math.round(timeoutMs / 1000)} 秒）`,
+          storageState: null,
+        });
+        return;
+      }
+      let result = null;
+      const text = Buffer.concat(chunks).toString('utf8');
+      for (const line of text.split('\n').reverse()) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        try {
+          const parsed = JSON.parse(trimmed);
+          if (parsed && typeof parsed.ok === 'boolean') {
+            result = parsed;
+            break;
+          }
+        } catch {
+          /* 不是结果行 */
+        }
+      }
+      if (!result) {
+        finish({
+          ok: false,
+          error:
+            `登录进程异常退出（${code}）` +
+            (stderrTail.trim() ? `：${stderrTail.trim()}` : ''),
+          storageState: null,
+        });
+        return;
+      }
+      finish({
+        ok: Boolean(result.ok),
+        error: result.error || null,
+        storageState: result.storageState || null,
+      });
+    });
+  });
+}
+
 function findById(id) {
   return slots.find((record) => record.id === id) ?? null;
 }
@@ -455,6 +627,22 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && req.url === '/history') {
       res.end(JSON.stringify({ history }));
+      return;
+    }
+    if (req.method === 'POST' && req.url === '/login-session') {
+      const body = await readJson(req);
+      if (!body.caseYaml) {
+        res.statusCode = 400;
+        res.end(JSON.stringify({ error: '缺少登录用例内容' }));
+        return;
+      }
+      const result = await runLoginCase(body);
+      if (!result) {
+        res.statusCode = 429;
+        res.end(JSON.stringify({ error: '登录用例正在准备中，请稍后再试' }));
+        return;
+      }
+      res.end(JSON.stringify(result));
       return;
     }
     if (req.method === 'POST' && req.url === '/sessions') {

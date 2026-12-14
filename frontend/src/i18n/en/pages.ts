@@ -54,6 +54,8 @@ export const pages: Record<string, string> = {
   '选择系统和环境后点「打开调试台」；关闭后会话立即释放。':
     'Choose a system and environment, then click “Open playground”; closing releases the session immediately.',
   '正在准备调试台…': 'Preparing the playground…',
+  '若该环境开启了登录会话保持，会先执行登录用例，可能需要一两分钟。':
+    'If this environment keeps a login session, the login case runs first and may take a minute or two.',
   步骤会由调试台依次执行: 'Steps run in the playground in order',
   '从第一步到目标步骤会按顺序执行，可能消耗模型调用。':
     'Steps from the first one through the target run in order; this may consume model calls.',

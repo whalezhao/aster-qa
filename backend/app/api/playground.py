@@ -12,8 +12,10 @@ import asyncio
 import base64
 import hashlib
 import hmac
+import json
 import os
 import re
+import time
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -27,6 +29,7 @@ from sqlalchemy import select
 
 from ..browser_proxy import resolve_browser_proxy
 from ..config import get_settings
+from ..datasources import load_environment_data_sources
 from ..deps import CurrentUser, DbSession, require_project_access
 from ..environments import load_environment_variables
 from ..models import (
@@ -34,10 +37,13 @@ from ..models import (
     ProjectEnvironment,
     ProjectFile,
     ProjectModelConfig,
+    ProjectSessionConfig,
     TeamMember,
 )
 from ..project_files import resolve_storage_path
+from ..runner import session as session_mod
 from ..runner import staging
+from ..session_prepare import ensure_session
 
 router = APIRouter(tags=["playground"])
 
@@ -121,7 +127,11 @@ def _pool_members() -> list[tuple[int, int]]:
 
 
 async def _call_control(
-    port: int, method: str, path: str, payload: dict | None = None
+    port: int,
+    method: str,
+    path: str,
+    payload: dict | None = None,
+    timeout: float = 60,
 ) -> dict:
     settings = get_settings()
     url = f"http://{settings.playground_host}:{port}{path}"
@@ -133,7 +143,7 @@ async def _call_control(
     try:
         # 内网调用不走环境代理：容器里的 HTTP_PROXY/NO_PROXY 可能指向
         # 不可达的地址，httpx 解析 NO_PROXY 里的 IPv6 写法还会直接抛错
-        async with httpx.AsyncClient(timeout=60, trust_env=False) as client:
+        async with httpx.AsyncClient(timeout=timeout, trust_env=False) as client:
             response = await client.request(
                 method, url, json=payload, headers=headers
             )
@@ -144,6 +154,115 @@ async def _call_control(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             f"调试台服务不可用：{exc}",
         ) from exc
+
+
+async def _pool_states() -> list[tuple[int, int, list[dict]]]:
+    """(容器下标, 控制端口, 槽位列表)。连不上的容器直接跳过。"""
+    states: list[tuple[int, int, list[dict]]] = []
+    for index, (port, _) in enumerate(_pool_members()):
+        try:
+            data = await _call_control(port, "GET", "/sessions")
+        except HTTPException:
+            continue
+        states.append((index, port, data.get("slots") or []))
+    return states
+
+
+class _LoginRunner:
+    """把「跑一条会话用例」转发给调试容器。
+
+    API 镜像里没有 Node/Chromium，登录用例只能在调试容器里跑；容器的控制服务
+    起一个无数据库依赖的 Python 进程，复用 worker 的 staging/execute/parsers。
+    storageState 走响应内容回传，不依赖 API 与容器共享路径。
+    """
+
+    def __init__(
+        self,
+        *,
+        project_id: uuid.UUID,
+        base_url: str | None,
+        proxy: str | None,
+        plain_vars: dict[str, str],
+        secret_vars: dict[str, str],
+        model_env: dict[str, str],
+        data_sources: dict[str, dict],
+        timeout_seconds: float,
+    ) -> None:
+        self.project_id = project_id
+        self.base_url = base_url
+        self.proxy = proxy
+        self.plain_vars = plain_vars
+        self.secret_vars = secret_vars
+        self.model_env = model_env
+        self.data_sources = data_sources
+        self.timeout_seconds = timeout_seconds
+        # 整个「确保会话可用」是一次 HTTP 请求（反向代理 300 秒就断），
+        # 登录用例 + 检查用例 + 重试共享同一个预算，不能每条用例各给一份。
+        self.deadline = time.monotonic() + timeout_seconds
+
+    async def __call__(
+        self, *, case, session_state: Path | None, save_path: Path | None
+    ) -> tuple[bool, str | None]:
+        remaining = self.deadline - time.monotonic()
+        if remaining <= 5:
+            return False, f"登录会话准备超时（超过 {int(self.timeout_seconds)} 秒）"
+        body = {
+            "caseId": str(case.id),
+            "caseYaml": case.yaml_content,
+            "projectId": str(self.project_id),
+            "baseUrl": self.base_url,
+            "variables": self.plain_vars,
+            "secretEnv": self.secret_vars,
+            "modelEnv": self.model_env,
+            "dataSources": self.data_sources,
+            "proxy": self.proxy,
+            "wantStorage": save_path is not None,
+            "timeoutMs": int(remaining * 1000),
+        }
+        if session_state is not None:
+            try:
+                body["storageState"] = json.loads(
+                    session_state.read_text(encoding="utf-8")
+                )
+            except (OSError, json.JSONDecodeError) as exc:
+                return False, f"读取登录会话缓存失败：{exc}"
+
+        last_error = "没有可用的调试容器"
+        for port, _ in _pool_members():
+            remaining = self.deadline - time.monotonic()
+            if remaining <= 5:
+                break
+            body["timeoutMs"] = int(remaining * 1000)
+            try:
+                data = await _call_control(
+                    port,
+                    "POST",
+                    "/login-session",
+                    body,
+                    # 容器到点会自己杀掉用例并回一行 JSON，这里多留一点读响应的时间
+                    timeout=remaining + 15,
+                )
+            except HTTPException as exc:
+                # 容器可能在忙/重启，换下一个；都不行时把最后一个原因带回去
+                last_error = str(exc.detail)
+                continue
+            if save_path is not None and data.get("storageState"):
+                try:
+                    save_path.parent.mkdir(parents=True, exist_ok=True)
+                    save_path.write_text(
+                        json.dumps(data["storageState"], ensure_ascii=False),
+                        encoding="utf-8",
+                    )
+                except OSError as exc:
+                    return False, f"写入登录会话缓存失败：{exc}"
+            if not data.get("ok"):
+                return False, data.get("error") or "登录用例执行失败"
+            if save_path is not None and not session_mod.is_readable_storage_state(
+                save_path
+            ):
+                return False, "登录用例执行了，但没有生成可用的 storageState"
+            return True, None
+        return False, f"调试容器不可用，无法准备登录会话：{last_error}"
 
 
 def _signature(user_id: uuid.UUID, control_id: str) -> str:
@@ -460,6 +579,67 @@ def _debugger_state(slots: list[dict]) -> list[dict]:
     return result
 
 
+async def _prepare_storage_state(
+    *,
+    db,
+    project: Project,
+    env_row: ProjectEnvironment | None,
+    base_url: str | None,
+    proxy: str | None,
+    plain_vars: dict[str, str],
+    secret_vars: dict[str, str],
+    model_config: ProjectModelConfig | None,
+    settings,
+) -> dict | None:
+    """环境开了登录会话保持时，先确保 storageState 可用。
+
+    返回内容直接随调试会话 payload 传给浏览器；没开就返回 None（行为完全不变）。
+    登录失败要抛错 —— 不能静默开一个未登录的调试浏览器。
+    """
+    if env_row is None:
+        return None
+    session_config = await db.get(ProjectSessionConfig, env_row.id)
+    if (
+        session_config is None
+        or not session_config.enabled
+        or session_config.login_case_id is None
+    ):
+        return None
+    runner = _LoginRunner(
+        project_id=project.id,
+        base_url=base_url,
+        proxy=proxy,
+        plain_vars=plain_vars,
+        secret_vars=secret_vars,
+        model_env=_model_env(model_config),
+        data_sources=await load_environment_data_sources(db, env_row.id),
+        timeout_seconds=settings.playground_session_prepare_seconds,
+    )
+    path, _refreshed, error = await ensure_session(
+        db=db,
+        project_id=project.id,
+        env_row=env_row,
+        base_url=base_url,
+        runner=runner,
+        runner_root=settings.runner_path,
+    )
+    # 登录已经花掉了时间，会话状态要独立于后面「有没有空闲槽位」的结果
+    await db.commit()
+    if error:
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY, f"登录会话准备失败：{error}"
+        )
+    if path is None:
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise HTTPException(
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
+            f"登录会话缓存不可读：{exc}",
+        ) from exc
+
+
 @router.post("/api/playground/sessions")
 async def create_playground_session(
     body: PlaygroundSessionIn, request: Request, user: CurrentUser, db: DbSession
@@ -483,6 +663,11 @@ async def create_playground_session(
     proxy = resolve_browser_proxy(
         base_url, env_row.proxy_url if env_row else None
     )
+    # 登录会话的缓存 key 必须和正式执行一致：用环境/项目 base_url，不能用调试页面 URL
+    session_base_url = (env_row.base_url if env_row else None) or project.base_url
+    session_proxy = resolve_browser_proxy(
+        session_base_url, env_row.proxy_url if env_row else None
+    )
     config = await db.get(ProjectModelConfig, project.id)
 
     prompts: list[dict] = []
@@ -494,10 +679,12 @@ async def create_playground_session(
         prompts = _replay_prompts(body.prefix_yaml, body.case_index, body.step_no)
 
     variables: dict[str, str] = {}
+    plain_vars: dict[str, str] = {}
+    secret_vars: dict[str, str] = {}
     if env_row is not None:
-        plain, secret = await load_environment_variables(db, env_row.id)
-        variables.update(plain)
-        variables.update(secret)
+        plain_vars, secret_vars = await load_environment_variables(db, env_row.id)
+        variables.update(plain_vars)
+        variables.update(secret_vars)
     env_base = (env_row.base_url if env_row else None) or project.base_url
     if env_base:
         variables["BASE_URL"] = env_base
@@ -528,13 +715,7 @@ async def create_playground_session(
     public_host = _public_host(request)
     settings = get_settings()
     async with _pool_lock:
-        states: list[tuple[int, int, list[dict]]] = []
-        for index, (port, _) in enumerate(_pool_members()):
-            try:
-                data = await _call_control(port, "GET", "/sessions")
-            except HTTPException:
-                continue
-            states.append((index, port, data.get("slots") or []))
+        states = await _pool_states()
 
         reusable = _find_reusable_session(states, user.id, body.context_key)
         if reusable is not None:
@@ -579,6 +760,24 @@ async def create_playground_session(
                 + "，请先关闭后再试",
             )
 
+    # 开新浏览器之前先确保登录会话可用。登录用例可能跑几十秒到几分钟，
+    # 放在池锁外面，别把别人开调试也堵住。
+    storage_state = await _prepare_storage_state(
+        db=db,
+        project=project,
+        env_row=env_row,
+        base_url=session_base_url,
+        proxy=session_proxy,
+        plain_vars=plain_vars,
+        secret_vars=secret_vars,
+        model_config=config,
+        settings=settings,
+    )
+    if storage_state is not None:
+        payload["storageState"] = storage_state
+
+    async with _pool_lock:
+        states = await _pool_states()
         # 先挑空闲槽位最多的容器，避免所有人堆在第一个容器
         states.sort(
             key=lambda item: -sum(

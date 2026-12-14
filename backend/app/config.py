@@ -62,6 +62,8 @@ class Settings(BaseSettings):
     playground_public_host: str = ""
     # 控制端口的共享令牌（部署时设置；为空则不校验，方便本地开发）
     playground_token: str = ""
+    # 调试会话先准备登录会话的上限。必须短于 nginx 的 300s，否则用户只会看到网关超时
+    playground_session_prepare_seconds: int = 240
 
     # ---- MCP（远程 Model Context Protocol 接入）----
     # 对外可访问的站点根地址，OAuth 的 issuer 和 MCP 的 resource 都由它拼出来。
