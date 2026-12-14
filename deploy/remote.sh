@@ -19,9 +19,11 @@
 # 部署前提：本机已 docker login，并执行 bash scripts/docker-release.sh 推送目标版本。
 #
 # 安全约束：
-# - 所有 compose 命令点名服务并带 --no-deps，绝不重建数据库容器和调试容器池。
+# - 所有 compose 命令点名服务并带 --no-deps，绝不重建数据库容器。
 # - worker 不走 up，统一用 scripts/roll-workers.sh 蓝绿切换。
-# - 不 sudo、不写密码、只操作本仓库的 api / web / worker。
+# - 调试容器池（playground 系列）随版本一起重建，会终止正在进行的调试会话；
+#   顺序固定为 api/web -> playground -> worker 滚动。
+# - 不 sudo、不写密码、只操作本仓库的 api / web / worker / playground。
 
 set -Eeuo pipefail
 
@@ -39,6 +41,8 @@ cd "$ROOT"
 DC="docker compose -f docker-compose.yml -f docker-compose.roll.yml"
 EXTRA_COMPOSE=""
 HISTORY_FILE=".deploy-history"
+# 调试容器池：与 worker 共用镜像，pull 不产生额外下载，但必须跟着版本重建。
+PLAYGROUND_SERVICES="playground playground-2 playground-3"
 
 ACTION=deploy
 ASSUME_YES=0
@@ -156,6 +160,15 @@ workers_at_target() {
   ! printf '%s\n' "$tags" | grep -qvx "$target"
 }
 
+# playground 三池与 worker 共用镜像，逐个核对运行 tag。
+playgrounds_at_target() {
+  local target=$1 svc
+  for svc in $PLAYGROUND_SERVICES; do
+    [[ "$(service_tag "$svc")" == "$target" ]] || return 1
+  done
+  return 0
+}
+
 remote_env_version() {
   capture_remote "sed -n 's/^ASTER_QA_VERSION=//p' .env | head -1" 2>/dev/null || true
 }
@@ -253,10 +266,10 @@ remote_images_present() {
 pull_images() {
   local target=$1
   if [[ "${DEPLOY_SKIP_PULL:-0}" == 1 ]]; then
-    note "DEPLOY_SKIP_PULL=1：跳过拉取；远端必须已有所需 $target 的 api / web / worker 镜像。"
+    note "DEPLOY_SKIP_PULL=1：跳过拉取；远端必须已有所需 $target 的 api / web / worker 镜像（playground 共用 worker 镜像）。"
     return 0
   fi
-  if run_remote "ASTER_QA_VERSION='$target' $DC pull --quiet api web worker"; then
+  if run_remote "ASTER_QA_VERSION='$target' $DC pull --quiet api web worker $PLAYGROUND_SERVICES"; then
     return 0
   fi
   # dry-run 下 run_remote 不会失败，这里只处理真实拉取失败。
@@ -291,10 +304,11 @@ pop_history() {
   run_remote "sed -i '\$d' $HISTORY_FILE"
 }
 
-# 切版本后起 api/web（--no-deps 不连带 postgres），worker 走蓝绿滚动。
+# 切版本后起 api/web（--no-deps 不连带 postgres），再重建 playground 池，
+# 最后 worker 走蓝绿滚动；playground 依赖 api 已就绪，必须排在 worker 之前。
 switch_release() {
   local target=$1 from=$2
-  step "拉取 $target 镜像（api / web / worker）"
+  step "拉取 $target 镜像（api / web / worker，playground 共用 worker 镜像）"
   pull_images "$target"
 
   step "记录回滚点并切换版本（${from:-未知} -> ${target}）"
@@ -305,6 +319,16 @@ switch_release() {
   step "启动 api / web（--no-deps，不碰 postgres 与 playground）"
   run_remote "$DC up -d --no-deps api web"
 
+  step "重建调试容器池（${PLAYGROUND_SERVICES}，--no-deps）"
+  if [[ $DRY_RUN -eq 1 ]]; then
+    note "[dry-run] api 就绪后重建 playground；会终止正在进行的调试会话"
+  else
+    note "重建 playground 会终止正在进行的调试会话。"
+    wait_http_200 api "${API_BASE%/}/health" 120 \
+      || { note "api 未就绪，停止部署（playground 重建依赖 api）"; exit 1; }
+  fi
+  run_remote "$DC up -d --no-deps $PLAYGROUND_SERVICES"
+
   step "滚动升级 worker（scripts/roll-workers.sh）"
   local extra_env=""
   if [[ -n "$EXTRA_COMPOSE" ]]; then
@@ -314,10 +338,10 @@ switch_release() {
 }
 
 verify_release() {
-  local target=$1 expected api_tag web_tag w_tags t bad=0
+  local target=$1 expected api_tag web_tag w_tags t bad=0 svc pg_list="" pg_tag
   step "健康检查（目标版本 ${target}）"
   if [[ $DRY_RUN -eq 1 ]]; then
-    note "[dry-run] 部署后检查：web / 与 api /health 返回 200；worker 心跳达标；运行镜像 tag = $target"
+    note "[dry-run] 部署后检查：web / 与 api /health 返回 200；worker 心跳达标；api / web / worker / playground 运行镜像 tag = $target"
     return 0
   fi
   wait_http_200 web "${DEPLOY_URL%/}/" 180 || return 1
@@ -329,7 +353,12 @@ verify_release() {
   api_tag=$(service_tag api)
   web_tag=$(service_tag web)
   w_tags=$(worker_tags | paste -sd, -)
-  note "运行版本 api=${api_tag:-未知} web=${web_tag:-未知} worker=${w_tags:-未知}"
+  for svc in $PLAYGROUND_SERVICES; do
+    pg_tag=$(service_tag "$svc")
+    pg_list="${pg_list:+$pg_list,}${pg_tag:-未知}"
+    [[ "$pg_tag" == "$target" ]] || { note "$svc 镜像 tag ${pg_tag:-未知} 不是 $target"; bad=1; }
+  done
+  note "运行版本 api=${api_tag:-未知} web=${web_tag:-未知} worker=${w_tags:-未知} playground=${pg_list}"
   [[ "$api_tag" == "$target" ]] || { note "api 镜像 tag 不是 $target"; bad=1; }
   [[ "$web_tag" == "$target" ]] || { note "web 镜像 tag 不是 $target"; bad=1; }
   for t in ${w_tags//,/ }; do
@@ -348,7 +377,8 @@ deploy() {
   if [[ $DRY_RUN -eq 0 && "$from" == "$target" ]] \
     && [[ "$(service_tag api)" == "$target" ]] \
     && [[ "$(service_tag web)" == "$target" ]] \
-    && workers_at_target "$target"; then
+    && workers_at_target "$target" \
+    && playgrounds_at_target "$target"; then
     note "当前已是 ${target}，无需部署"
     return 0
   fi
@@ -364,7 +394,7 @@ deploy() {
 }
 
 check() {
-  local web api n expected api_tag web_tag w_tags rc=0
+  local web api n expected api_tag web_tag w_tags rc=0 svc pg_list="" pg_tag
   resolve_extra_compose
   step "容器状态"
   capture_remote "$DC ps --format 'table {{.Name}}\t{{.Image}}\t{{.Status}}'" || { note "读取容器状态失败"; rc=1; }
@@ -376,12 +406,16 @@ check() {
   api_tag=$(service_tag api)
   web_tag=$(service_tag web)
   w_tags=$(worker_tags | paste -sd, -)
+  for svc in $PLAYGROUND_SERVICES; do
+    pg_tag=$(service_tag "$svc")
+    pg_list="${pg_list:+$pg_list,}${pg_tag:-未知}"
+  done
 
   step "健康检查"
   printf '   %-10s %s\n' web "HTTP ${web:-无响应}"
   printf '   %-10s %s\n' api "HTTP ${api:-无响应}（/health，含数据库）"
   printf '   %-10s %s\n' worker "心跳 ${n:-0}/${expected}（30s 窗口）"
-  printf '   %-10s api=%s web=%s worker=%s\n' 版本 "${api_tag:-未知}" "${web_tag:-未知}" "${w_tags:-未知}"
+  printf '   %-10s api=%s web=%s worker=%s playground=%s\n' 版本 "${api_tag:-未知}" "${web_tag:-未知}" "${w_tags:-未知}" "${pg_list:-未知}"
 
   [[ "$web" == 200 ]] || { note "web 非 200"; rc=1; }
   [[ "$api" == 200 ]] || { note "api /health 非 200"; rc=1; }
@@ -411,7 +445,8 @@ rollback() {
   if [[ $DRY_RUN -eq 0 && "$from" == "$target" ]] \
     && [[ "$(service_tag api)" == "$target" ]] \
     && [[ "$(service_tag web)" == "$target" ]] \
-    && workers_at_target "$target"; then
+    && workers_at_target "$target" \
+    && playgrounds_at_target "$target"; then
     note "当前已是 ${target}，无需回滚"
     if [[ $used_history -eq 1 ]]; then pop_history; fi
     return 0
