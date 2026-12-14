@@ -5,6 +5,7 @@
 #   bash scripts/docker-release.sh   # 构建 + 推送 Docker Hub
 #
 # 镜像名：${DOCKERHUB_NAMESPACE:-whalezhao}/aster-qa-{api,worker,web}
+# DOCKERHUB_NAMESPACE 是镜像前缀，可含 registry（如 registry.cn-hangzhou.aliyuncs.com/han_private）。
 # 标签：  <version>、v<version>、latest
 #
 # 如果所在网络下容器解析不了 PyPI / npm（企业代理、DNS 受限），在 .env 里设

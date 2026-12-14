@@ -309,35 +309,46 @@ but must stay within one project.
 - A node can repeat a fixed number of times, executing sequentially and passing each
   iteration's captured outputs to the next.
 
-### Docker images (Docker Hub)
+### Docker images (ACR / Docker Hub)
 
-Each release publishes three images under `<version>`, `v<version>` and `latest`:
+Production pulls from Alibaba Cloud ACR by default; Docker Hub is the fallback. Each release
+publishes three images under `<version>`, `v<version>` and `latest` (Docker Hub since v0.2.0,
+ACR since 0.6.29):
 
 | Image | Purpose |
 | --- | --- |
-| `whalezhao/aster-qa-api:<version>` | FastAPI |
-| `whalezhao/aster-qa-worker:<version>` | Runner (Node + Chromium) |
-| `whalezhao/aster-qa-web:<version>` | Frontend (nginx) |
+| `registry.cn-hangzhou.aliyuncs.com/han_private/aster-qa-api:<version>` | FastAPI |
+| `registry.cn-hangzhou.aliyuncs.com/han_private/aster-qa-worker:<version>` | Runner (Node + Chromium) |
+| `registry.cn-hangzhou.aliyuncs.com/han_private/aster-qa-web:<version>` | Frontend (nginx) |
+
+The Docker Hub fallback uses the same names: `whalezhao/aster-qa-{api,worker,web}:<version>`.
 
 Run a pinned release:
 
 ```bash
 cp .env.example .env
-# set DOCKERHUB_NAMESPACE=whalezhao and ASTER_QA_VERSION=0.6.15
+# .env defaults to DOCKERHUB_NAMESPACE=registry.cn-hangzhou.aliyuncs.com/han_private
+# set ASTER_QA_VERSION=0.6.29
+docker login registry.cn-hangzhou.aliyuncs.com   # private ACR namespace, once / when credentials expire
 docker compose pull
 docker compose up -d
 ```
 
+`DOCKERHUB_NAMESPACE` is an image prefix: a Docker Hub username, or a full prefix that includes
+a registry. Set it to `whalezhao` to use the Docker Hub fallback.
+
 Maintainer release:
 
 ```bash
-docker login -u whalezhao
-bash scripts/docker-release.sh
+docker login -u whalezhao                          # Docker Hub
+docker login registry.cn-hangzhou.aliyuncs.com     # ACR (optional)
+bash scripts/docker-release.sh                     # pushes to the prefix in DOCKERHUB_NAMESPACE
 ```
 
-Pushing a `v*` tag also triggers `.github/workflows/docker-release.yml`, which builds
-multi-arch images. The repository needs `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`
-secrets.
+Pushing a `v*` tag also triggers `.github/workflows/docker-release.yml`, which builds multi-arch
+images. Docker Hub needs `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`; ACR needs `ACR_REGISTRY`
+(e.g. `registry.cn-hangzhou.aliyuncs.com`, no path), `ACR_USERNAME` and `ACR_PASSWORD`. When the
+three ACR secrets are absent those steps are skipped and Docker Hub publishing is unchanged.
 
 ## Local development
 

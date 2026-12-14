@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 滚动升级执行器：先起另一组（新镜像），确认心跳都注册后再停旧组。
 #
-# 前提：新镜像已经构建好（whalezhao/aster-qa-worker:latest）。
+# 前提：新镜像已经构建好（<镜像前缀>/aster-qa-worker:latest，前缀见 .env 的 DOCKERHUB_NAMESPACE）。
 # 并发上限在数据库里全局生效，所以切换期间 8 个 worker 同时在线也不会超额。
 #
 #   bash scripts/roll-workers.sh

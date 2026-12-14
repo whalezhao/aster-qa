@@ -7,8 +7,9 @@
 
 1. 本机能免密 ssh 到目标机（脚本用 `BatchMode=yes`，不会提示输密码）。
 2. 目标机已装 docker + docker compose v2，项目目录里已有填好的 `.env`（数据库连接、副本数等）。
-3. 本机已 `docker login`，并已执行 `bash scripts/docker-release.sh` 把目标版本镜像推到镜像仓库。
-4. 本机有 `rsync` 和 `curl`。
+3. 目标机已 `docker login` 镜像仓库：生产默认是 ACR 私有命名空间，需登录 `registry.cn-hangzhou.aliyuncs.com`。
+4. 目标版本镜像已发布（CI 或本机 `bash scripts/docker-release.sh`）。
+5. 本机有 `rsync` 和 `curl`。
 
 ## 配置
 
@@ -64,22 +65,30 @@ bash deploy/remote.sh --rollback 0.6.28 --yes   # 回滚到指定版本
 
 ## 离线 / 无法拉镜像
 
-目标机访问镜像仓库受限（`docker compose pull` 卡在 registry、403 或超时）时，有两条路径：
+生产默认镜像源是阿里云 ACR（`registry.cn-hangzhou.aliyuncs.com/han_private`）。目标机能连上 ACR 但拉取被拒时，先在目标机登录私有命名空间：
+
+```bash
+docker login registry.cn-hangzhou.aliyuncs.com
+```
+
+如果 `docker compose pull` 仍然卡在 registry、403 或超时，说明目标机连镜像仓库本身都不通，有两条路径：
 
 - **自动兜底（默认）**：拉取失败后，脚本用目标版本 tag 检查远端是否已有所需的 `api`、`web`、`worker` 镜像（镜像名同样经 `ASTER_QA_VERSION` 注入解析，和 pull 会拉的一致）。三个都在则提示一次并继续部署；缺任何一个就报错退出。确认镜像齐备前不会切换线上版本。
 - **完全跳过拉取**：在 `remote.env` 或环境变量里设 `DEPLOY_SKIP_PULL=1`，脚本不执行 pull，直接把远端已有镜像当作目标版本上线。适合固定走「本机导入镜像」的部署机。
 
-远端镜像不全时，在本机构建后导出、传到目标机导入：
+远端镜像不全时，在能访问 ACR 的本机拉取或构建后导出、传到目标机导入：
 
 ```bash
 V=0.6.30   # 目标版本，需与 backend/pyproject.toml 一致
+PREFIX=registry.cn-hangzhou.aliyuncs.com/han_private
+# 本机 .env 的 DOCKERHUB_NAMESPACE 已设成 $PREFIX 时可直接构建；也可以先 docker pull 已有镜像
 bash scripts/docker-build.sh
-docker save whalezhao/aster-qa-api:$V whalezhao/aster-qa-web:$V whalezhao/aster-qa-worker:$V -o aster-qa-$V.tar
+docker save $PREFIX/aster-qa-api:$V $PREFIX/aster-qa-web:$V $PREFIX/aster-qa-worker:$V -o aster-qa-$V.tar
 scp aster-qa-$V.tar user@deploy-host:/tmp/
 ssh user@deploy-host "docker load -i /tmp/aster-qa-$V.tar"
 ```
 
-长期方案是修目标机的镜像加速：在 `/etc/docker/daemon.json` 配好 `registry-mirrors` 后重启 docker（见下方常见问题）。
+长期方案是修目标机到 ACR 的网络：在 `/etc/docker/daemon.json` 配好代理或 `registry-mirrors` 后重启 docker（见下方常见问题）。
 
 ## 回滚
 
@@ -97,11 +106,11 @@ bash deploy/remote.sh --rollback --yes
 - worker 由仓库里的滚动脚本按蓝绿方式分组替换，等新组心跳就绪后再停旧组，避免中断正在执行的任务。
 - 调试容器池（`playground` 系列）不在部署范围内，部署后仍跑旧镜像；需要更新时单独处理，且会影响正在调试的会话。
 - 不 `sudo`、不写密码、不删远端文件；`.env` 只改 `ASTER_QA_VERSION` 一行（没有则追加）。
-- 目标机 `docker pull` 走镜像加速，网络慢时 pull 可能很久；脚本失败会停在拉取步骤，线上版本不受影响。
+- 目标机网络慢时 `docker pull` 可能很久；脚本失败会停在拉取步骤，线上版本不受影响。
 
 ## 常见问题
 
-- **拉取超时/403**：目标机访问镜像仓库受限，检查 `/etc/docker/daemon.json` 的 `registry-mirrors`，或先在目标机手动 `docker pull` 目标镜像确认网络。
+- **拉取超时/403**：目标机访问镜像仓库受限。ACR 私有命名空间先确认已 `docker login registry.cn-hangzhou.aliyuncs.com`；仍然失败再检查 `/etc/docker/daemon.json` 的代理 / `registry-mirrors`，或先在目标机手动 `docker pull` 目标镜像确认网络。
 - **心跳不达标**：`docker compose ps` 看 worker 容器是否在跑，`docker compose logs --tail=100 worker-a` 看启动错误；确认远端 `.env` 的 `WORKER_REPLICAS` 与实际一致。
 - **web 200 但 api 不健康**：`/health` 会检查数据库，看数据库容器日志和 `WORKER_DATABASE_URL`。
 - **上次部署中途失败**：直接 `bash deploy/remote.sh --rollback --yes`；如果还没有历史记录，用 `--rollback <上一个版本> --yes`。

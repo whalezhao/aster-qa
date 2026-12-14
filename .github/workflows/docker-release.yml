@@ -21,6 +21,11 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    # ACR 是 Docker Hub 之外的镜像副本；没配 ACR_REGISTRY 时下面 ACR 步骤全部跳过，
+    # 只推 Docker Hub，行为与以前一致。ACR_NAMESPACE 是阿里云 ACR 的命名空间。
+    env:
+      ACR_REGISTRY: ${{ secrets.ACR_REGISTRY }}
+      ACR_NAMESPACE: han_private
     strategy:
       fail-fast: false
       matrix:
@@ -46,6 +51,12 @@ jobs:
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Login to ACR
+        if: env.ACR_REGISTRY != ''
+        run: |
+          echo "${{ secrets.ACR_PASSWORD }}" \
+            | docker login "$ACR_REGISTRY" -u "${{ secrets.ACR_USERNAME }}" --password-stdin
 
       - name: Resolve version
         id: version
@@ -78,3 +89,15 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+      # buildx 推的是多架构 manifest，本地 daemon 里没有镜像，不能 docker tag；
+      # imagetools create 直接在两个 registry 之间复制同一份 manifest（含所有架构）。
+      - name: Tag and push to ACR
+        if: env.ACR_REGISTRY != ''
+        env:
+          SRC_IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/${{ matrix.image }}
+        run: |
+          DST_IMAGE="$ACR_REGISTRY/$ACR_NAMESPACE/${{ matrix.image }}"
+          for tag in "${{ steps.version.outputs.value }}" "v${{ steps.version.outputs.value }}" latest; do
+            docker buildx imagetools create -t "$DST_IMAGE:$tag" "$SRC_IMAGE:$tag"
+          done
