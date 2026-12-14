@@ -23,6 +23,24 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.30',
+    date: '2026-12-14',
+    items: [
+      {
+        category: 'improvement',
+        title: '部署时可用宿主机本地 compose 覆盖文件',
+        description:
+          '目标机的部署目录里放一个 docker-compose.extra.yml，就能追加本机专用的网络、挂载或日志配置，api、web 与 worker 的部署都会带上它。没有这个文件时行为与以前完全一致；文件只存在于目标机，不随仓库同步，部署脚本也不会创建、修改或删除它。',
+      },
+      {
+        category: 'fix',
+        title: '调试会话不再丢登录状态',
+        description:
+          '环境开启登录会话保持后，新建调试会话会先复用有效的登录状态，不再每次都打开一个未登录的浏览器；登录状态失效时会先自动跑登录用例，失败则直接报错。同一环境并发创建调试会话也会串行准备，不会重复登录。',
+      },
+    ],
+  },
+  {
     version: '0.6.29',
     date: '2026-12-10',
     items: [
