@@ -37,6 +37,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 DC="docker compose -f docker-compose.yml -f docker-compose.roll.yml"
+EXTRA_COMPOSE=""
 HISTORY_FILE=".deploy-history"
 
 ACTION=deploy
@@ -96,6 +97,20 @@ require_config() {
     exit 2
   fi
   API_BASE="${DEPLOY_API_URL:-$DEPLOY_URL}"
+}
+
+# 宿主机本地的 compose 覆盖文件：默认 $DEPLOY_DIR/docker-compose.extra.yml。
+# 存在才追加为最后一个 -f；默认路径不存在时行为与不带覆盖文件完全一致。
+resolve_extra_compose() {
+  local path="${DEPLOY_EXTRA_COMPOSE:-${DEPLOY_DIR%/}/docker-compose.extra.yml}"
+  if capture_remote "test -f $(printf '%q' "$path")" 2>/dev/null; then
+    EXTRA_COMPOSE="$path"
+    DC="$DC -f $(printf '%q' "$path")"
+    note "compose 覆盖文件：$path"
+  elif [[ -n "${DEPLOY_EXTRA_COMPOSE:-}" ]]; then
+    echo "DEPLOY_EXTRA_COMPOSE 指定的文件在 ${DEPLOY_SSH}:${DEPLOY_DIR} 上不存在：$path" >&2
+    exit 2
+  fi
 }
 
 validate_version() {
@@ -291,7 +306,11 @@ switch_release() {
   run_remote "$DC up -d --no-deps api web"
 
   step "滚动升级 worker（scripts/roll-workers.sh）"
-  run_remote "bash scripts/roll-workers.sh"
+  local extra_env=""
+  if [[ -n "$EXTRA_COMPOSE" ]]; then
+    extra_env="DEPLOY_EXTRA_COMPOSE=$(printf '%q' "$EXTRA_COMPOSE") "
+  fi
+  run_remote "${extra_env}bash scripts/roll-workers.sh"
 }
 
 verify_release() {
@@ -325,6 +344,7 @@ deploy() {
   [[ -n "$from" ]] || from=$(service_tag api)
 
   preflight
+  resolve_extra_compose
   if [[ $DRY_RUN -eq 0 && "$from" == "$target" ]] \
     && [[ "$(service_tag api)" == "$target" ]] \
     && [[ "$(service_tag web)" == "$target" ]] \
@@ -345,6 +365,7 @@ deploy() {
 
 check() {
   local web api n expected api_tag web_tag w_tags rc=0
+  resolve_extra_compose
   step "容器状态"
   capture_remote "$DC ps --format 'table {{.Name}}\t{{.Image}}\t{{.Status}}'" || { note "读取容器状态失败"; rc=1; }
 
@@ -386,6 +407,7 @@ rollback() {
   validate_version "$target"
 
   preflight
+  resolve_extra_compose
   if [[ $DRY_RUN -eq 0 && "$from" == "$target" ]] \
     && [[ "$(service_tag api)" == "$target" ]] \
     && [[ "$(service_tag web)" == "$target" ]] \

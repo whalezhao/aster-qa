@@ -31,9 +31,20 @@ $EDITOR ~/.config/aster-qa/remote.env
 | `DEPLOY_API_URL` | 否 | api 独立入口，默认复用 `DEPLOY_URL` |
 | `DEPLOY_EXPECTED_WORKERS` | 否 | 期望心跳数，默认读远端 `.env` 的 `WORKER_REPLICAS`，再缺省 1 |
 | `DEPLOY_SKIP_PULL` | 否 | `1` 时完全跳过拉取，直接用目标机已有镜像；默认拉取，失败时会尝试自动改用本地镜像（见「离线 / 无法拉镜像」） |
+| `DEPLOY_EXTRA_COMPOSE` | 否 | 目标机本地的 compose 覆盖文件（远端路径）；不设时用 `$DEPLOY_DIR/docker-compose.extra.yml`，文件存在才作为最后一个 `-f` 追加（见下节） |
 
 也可用同名环境变量覆盖，或 `DEPLOY_CONF=/path/to/file` 指定配置文件。
 缺配置时脚本直接报错并提示本文件，不会带着空值往下跑。
+
+## 宿主机本地 compose 覆盖文件（可选）
+
+目标机可能有本机专用的 compose 覆盖（比如额外的网络、挂载、日志配置）。这个文件只存在于目标机，不随仓库同步。`deploy/remote.sh` 会在 `-f docker-compose.yml -f docker-compose.roll.yml` 之后再追加一个 `-f`：
+
+- 未设置 `DEPLOY_EXTRA_COMPOSE`：默认尝试 `$DEPLOY_DIR/docker-compose.extra.yml`。文件存在才追加，不存在时行为与不带覆盖文件完全一致。
+- 设置了 `DEPLOY_EXTRA_COMPOSE`：值为目标机上的路径（建议绝对路径）。文件不存在直接报错退出，不会带着缺文件继续部署。
+- 实际生效的 `-f` 列表会出现在 dry-run / 真实执行的命令里，追加时还会打印一行“compose 覆盖文件：…”。
+- `scripts/roll-workers.sh` 收到同一个文件后会用它做 worker 的 `up` / `ps`，保证 api / web 与 worker 的 compose 配置一致。
+- 该文件不参与部署第 2 步的 rsync；脚本不会创建、修改或删除它。
 
 ## 用法
 

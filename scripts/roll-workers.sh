@@ -10,6 +10,15 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.roll.yml)
+# 宿主机本地 compose 覆盖文件（由 deploy/remote.sh 传入）；存在才追加为最后一个 -f。
+if [ -n "${DEPLOY_EXTRA_COMPOSE:-}" ]; then
+  if [ -f "$DEPLOY_EXTRA_COMPOSE" ]; then
+    COMPOSE+=(-f "$DEPLOY_EXTRA_COMPOSE")
+  else
+    echo "DEPLOY_EXTRA_COMPOSE 指定的文件不存在：$DEPLOY_EXTRA_COMPOSE" >&2
+    exit 1
+  fi
+fi
 DRAIN_TIMEOUT="${DRAIN_TIMEOUT:-3600}"
 REPLICAS="${WORKER_REPLICAS:-4}"
 
@@ -22,7 +31,7 @@ ids() {
 }
 
 heartbeats() {
-  docker exec "$(docker compose ps -q postgres)" psql -U qa -d qa_manage -t -A \
+  docker exec "$("${COMPOSE[@]}" ps -q postgres)" psql -U qa -d qa_manage -t -A \
     -c "select count(*) from worker_heartbeats where heartbeat_at > now() - interval '30 seconds'"
 }
 
