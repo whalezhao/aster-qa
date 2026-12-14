@@ -520,6 +520,9 @@ export default function DebugModal({
             showIcon
             icon={<Spin size="small" />}
             message={t('正在准备调试台…')}
+            description={t(
+              '若该环境开启了登录会话保持，会先执行登录用例，可能需要一两分钟。',
+            )}
           />
         )}
 
