@@ -158,13 +158,17 @@ async def list_environments(
     return [await _env_out(db, row, health.get(row.id)) for row in rows]
 
 
-def filter_environments_by_project(
-    rows: list[ProjectEnvironment], project_id: uuid.UUID | None
-) -> list[ProjectEnvironment]:
-    """按系统过滤团队环境列表；不传系统时保持原来的「团队全集」行为。"""
-    if project_id is None:
-        return rows
-    return [row for row in rows if row.project_id == project_id]
+def team_environments_query(team_id: uuid.UUID, project_id: uuid.UUID | None = None):
+    """团队环境列表查询；传 project_id 时在 SQL 里按系统过滤，不传就是团队全集。"""
+    stmt = (
+        select(ProjectEnvironment)
+        .join(Project, Project.id == ProjectEnvironment.project_id)
+        .where(Project.team_id == team_id)
+        .order_by(Project.name, ProjectEnvironment.name)
+    )
+    if project_id is not None:
+        stmt = stmt.where(ProjectEnvironment.project_id == project_id)
+    return stmt
 
 
 @router.get("/api/teams/{team_id}/environments", response_model=list[EnvironmentOut])
@@ -176,18 +180,8 @@ async def list_team_environments(
 ) -> list[EnvironmentOut]:
     """团队环境列表；传 project_id 时只返回该系统的环境（新建任务按系统隔离）。"""
     await require_team_role(team_id, user, db)
-    rows = filter_environments_by_project(
-        list(
-            (
-                await db.execute(
-                    select(ProjectEnvironment)
-                    .join(Project, Project.id == ProjectEnvironment.project_id)
-                    .where(Project.team_id == team_id)
-                    .order_by(Project.name, ProjectEnvironment.name)
-                )
-            ).scalars()
-        ),
-        project_id,
+    rows = list(
+        (await db.execute(team_environments_query(team_id, project_id))).scalars()
     )
     health = await _latest_probes(db, [row.id for row in rows])
     return [await _env_out(db, row, health.get(row.id)) for row in rows]

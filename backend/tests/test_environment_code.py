@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 
-from app.api.environments import filter_environments_by_project
+from app.api.environments import team_environments_query
 from app.api.tasks import _bind_task_environment
 
 
@@ -30,29 +30,26 @@ def test_cross_system_code_mismatch_is_rejected():
         asyncio.run(_bind_task_environment(task, envs))
 
 
-def _env(project_id, code: str) -> SimpleNamespace:
-    return SimpleNamespace(project_id=project_id, code=code)
-
-
+TEAM = uuid.uuid4()
 SYSTEM_A = uuid.uuid4()
 SYSTEM_B = uuid.uuid4()
 
 
+def _compiled(stmt) -> tuple[str, set]:
+    compiled = stmt.compile()
+    return str(compiled), set(compiled.params.values())
+
+
 def test_team_environments_are_isolated_by_project():
-    rows = [
-        _env(SYSTEM_A, "default"),
-        _env(SYSTEM_A, "p134115"),
-        _env(SYSTEM_B, "default"),
-        _env(SYSTEM_B, "uat"),
-    ]
-    visible = filter_environments_by_project(rows, SYSTEM_A)
-    assert [env.code for env in visible] == ["default", "p134115"]
-    # 环境按 project_id 归属，另一个系统的同名 code 不能串进来
-    assert {env.project_id for env in visible} == {SYSTEM_A}
-    assert filter_environments_by_project(rows, SYSTEM_B) == [rows[2], rows[3]]
-    assert filter_environments_by_project(rows, uuid.uuid4()) == []
+    sql, params = _compiled(team_environments_query(TEAM, SYSTEM_A))
+    # 过滤条件进 SQL：只取该系统的环境，另一个系统（哪怕 code 同名）取不到
+    assert "project_environments.project_id = " in sql
+    assert SYSTEM_A in params
+    assert SYSTEM_B not in params
 
 
-def test_team_environments_without_project_keep_team_wide_behavior():
-    rows = [_env(SYSTEM_A, "default"), _env(SYSTEM_B, "uat")]
-    assert filter_environments_by_project(rows, None) == rows
+def test_team_environments_without_project_returns_all_systems():
+    sql, params = _compiled(team_environments_query(TEAM))
+    # 不传系统时保持原行为：团队下所有系统的环境都返回
+    assert "project_environments.project_id = " not in sql
+    assert params == {TEAM}

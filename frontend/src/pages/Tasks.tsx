@@ -125,10 +125,12 @@ export default function Tasks() {
   const [form] = Form.useForm<TaskFormValues>();
   // 系统先选后选都要能约束功能树：选了系统就只看该系统，切系统时清掉别系统的功能
   const selectedProjectId = Form.useWatch('project_id', form);
-  // 编排按系统定义：切换系统时清掉已选编排，避免跨系统的旧选择残留
+  // 编排和环境都按系统定义：切换系统时一并清掉，避免跨系统的旧选择残留。
+  // 编辑态的环境是回显出来的，不能跟着 project_id 的回填一起清掉。
   useEffect(() => {
     form.setFieldValue('flow_ids', []);
-  }, [selectedProjectId, form]);
+    if (!editing) form.setFieldValue('environment_code', undefined);
+  }, [selectedProjectId, editing, form]);
   // 勾选的任务 —— 「快速多任务执行」就是一次跑掉这几条
   const [selected, setSelected] = useState<string[]>([]);
 
@@ -862,8 +864,6 @@ export default function Tasks() {
                 placeholder={t('跨系统可留空')}
                 disabled={Boolean(editing)}
                 options={projects.map((p) => ({ value: p.id, label: p.name }))}
-                // 换系统就清掉环境，避免留下另一个系统的编码
-                onChange={() => form.setFieldValue('environment_code', undefined)}
               />
             </Form.Item>
             <Form.Item name="iteration_id" label={t('迭代')} style={{ width: 200 }}>
