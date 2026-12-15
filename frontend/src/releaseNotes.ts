@@ -23,6 +23,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.33',
+    date: '2026-12-15',
+    items: [
+      {
+        category: 'fix',
+        title: '新建任务的环境下拉按系统隔离',
+        description:
+          '新建任务时，环境下拉只显示所选系统的环境；切换系统会清空已选环境，未选系统时需先选择系统。跨系统任务留空即使用「默认」环境。',
+      },
+    ],
+  },
+  {
     version: '0.6.32',
     date: '2026-12-15',
     items: [
