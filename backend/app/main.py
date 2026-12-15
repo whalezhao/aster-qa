@@ -94,6 +94,9 @@ async def lifespan(app: FastAPI):
     assessor = asyncio.create_task(assess_loop())
     # 执行产物按保留策略定期清理（启动先清一次）
     janitor = asyncio.create_task(cleanup_loop())
+    # 自检：这行走 root（retention 自己没有 handler），迁移若把 root 重置成
+    # WARNING，这行就会消失，容器日志里一眼能看出来
+    logging.getLogger("retention").info("清理协程已启动")
     # 定时回归：行锁认领，多个 API 副本也只会触发一次
     scheduler = asyncio.create_task(scheduler_loop())
     # 模型健康巡检：默认 30 分钟一次，结果供项目列表与预检使用
