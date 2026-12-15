@@ -125,10 +125,12 @@ export default function Tasks() {
   const [form] = Form.useForm<TaskFormValues>();
   // 系统先选后选都要能约束功能树：选了系统就只看该系统，切系统时清掉别系统的功能
   const selectedProjectId = Form.useWatch('project_id', form);
-  // 编排按系统定义：切换系统时清掉已选编排，避免跨系统的旧选择残留
+  // 编排和环境都按系统定义：切换系统时一并清掉，避免跨系统的旧选择残留。
+  // 编辑态的环境是回显出来的，不能跟着 project_id 的回填一起清掉。
   useEffect(() => {
     form.setFieldValue('flow_ids', []);
-  }, [selectedProjectId, form]);
+    if (!editing) form.setFieldValue('environment_code', undefined);
+  }, [selectedProjectId, editing, form]);
   // 勾选的任务 —— 「快速多任务执行」就是一次跑掉这几条
   const [selected, setSelected] = useState<string[]>([]);
 
@@ -179,17 +181,27 @@ export default function Tasks() {
     queryFn: () => getMembers(teamId as string),
     enabled: Boolean(teamId),
   });
-  const { data: teamEnvironments = [] } = useQuery({
-    queryKey: ['team-environments', teamId],
-    queryFn: () => getTeamEnvironments(teamId as string),
-    enabled: Boolean(teamId),
+  // 环境按系统隔离：只拉所选系统的环境，没选系统时下拉为空
+  const { data: systemEnvironments = [] } = useQuery({
+    queryKey: ['system-environments', teamId, selectedProjectId],
+    queryFn: () => getTeamEnvironments(teamId as string, selectedProjectId as string),
+    enabled: Boolean(teamId) && Boolean(selectedProjectId),
   });
   // 环境用编码做选项值：改名不影响已选中的环境
-  const environmentOptions = Array.from(
-    new Map(
-      teamEnvironments.map((env) => [env.code, { value: env.code, label: env.name }]),
-    ).values(),
-  );
+  const environmentOptions = systemEnvironments.map((env) => ({
+    value: env.code,
+    label: env.name,
+  }));
+  // 编辑既有任务时保住回显：环境被删或跨系统任务（未选系统）也不把值丢掉
+  if (
+    editing?.environment_code &&
+    !environmentOptions.some((option) => option.value === editing.environment_code)
+  ) {
+    environmentOptions.push({
+      value: editing.environment_code,
+      label: editing.environment_name ?? editing.environment_code,
+    });
+  }
   const { data: tasks = [], isLoading, refetch, isFetching } = useQuery({
     queryKey: ['tasks', teamId, params],
     queryFn: () => getTasks(teamId as string, params),
@@ -868,9 +880,14 @@ export default function Tasks() {
               name="environment_code"
               label={t('环境')}
               style={{ width: 180 }}
-              tooltip={t('跨系统任务要求每个系统都有对应的环境；留空使用「默认」')}
+              tooltip={t('只显示所选系统的环境；留空使用「默认」')}
             >
-              <Select allowClear placeholder={t('默认')} options={environmentOptions} />
+              <Select
+                allowClear
+                disabled={!selectedProjectId}
+                placeholder={selectedProjectId ? t('默认') : t('先选择系统')}
+                options={environmentOptions}
+              />
             </Form.Item>
             <Form.Item name="gate_enabled" label={t('质量门禁')} valuePropName="checked">
               <Switch />
