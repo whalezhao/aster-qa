@@ -309,19 +309,16 @@ but must stay within one project.
 - A node can repeat a fixed number of times, executing sequentially and passing each
   iteration's captured outputs to the next.
 
-### Docker images (ACR / Docker Hub)
+### Docker images (Alibaba Cloud ACR)
 
-Production pulls from Alibaba Cloud ACR by default; Docker Hub is the fallback. Each release
-publishes three images under `<version>`, `v<version>` and `latest` (Docker Hub since v0.2.0,
-ACR since 0.6.29):
+Releases publish to Alibaba Cloud ACR only. Each release publishes three images under
+`<version>`, `v<version>` and `latest`:
 
 | Image | Purpose |
 | --- | --- |
 | `registry.cn-hangzhou.aliyuncs.com/han_private/aster-qa-api:<version>` | FastAPI |
 | `registry.cn-hangzhou.aliyuncs.com/han_private/aster-qa-worker:<version>` | Runner (Node + Chromium) |
 | `registry.cn-hangzhou.aliyuncs.com/han_private/aster-qa-web:<version>` | Frontend (nginx) |
-
-The Docker Hub fallback uses the same names: `whalezhao/aster-qa-{api,worker,web}:<version>`.
 
 Run a pinned release:
 
@@ -334,21 +331,20 @@ docker compose pull
 docker compose up -d
 ```
 
-`DOCKERHUB_NAMESPACE` is an image prefix: a Docker Hub username, or a full prefix that includes
-a registry. Set it to `whalezhao` to use the Docker Hub fallback.
+`DOCKERHUB_NAMESPACE` is the image prefix (the name is kept for compatibility); production uses
+`registry.cn-hangzhou.aliyuncs.com/han_private`.
 
 Maintainer release:
 
 ```bash
-docker login -u whalezhao                          # Docker Hub
-docker login registry.cn-hangzhou.aliyuncs.com     # ACR (optional)
-bash scripts/docker-release.sh                     # pushes to the prefix in DOCKERHUB_NAMESPACE
+docker login registry.cn-hangzhou.aliyuncs.com     # ACR
+bash scripts/docker-release.sh                     # pushes to the ACR prefix in DOCKERHUB_NAMESPACE
 ```
 
 Pushing a `v*` tag also triggers `.github/workflows/docker-release.yml`, which builds multi-arch
-images. Docker Hub needs `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`; ACR needs `ACR_REGISTRY`
-(e.g. `registry.cn-hangzhou.aliyuncs.com`, no path), `ACR_USERNAME` and `ACR_PASSWORD`. When the
-three ACR secrets are absent those steps are skipped and Docker Hub publishing is unchanged.
+images and pushes them to ACR. It needs `ACR_REGISTRY` (e.g. `registry.cn-hangzhou.aliyuncs.com`,
+no path), `ACR_USERNAME` and `ACR_PASSWORD`. When any of the three secrets is absent the images
+are built but not pushed, a warning is logged, and the workflow does not fail.
 
 ## Local development
 

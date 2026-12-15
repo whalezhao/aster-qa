@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
-# 构建并推送镜像到 DOCKERHUB_NAMESPACE 指向的前缀。
-# 前缀可以是 Docker Hub 用户名，也可以带 registry（如 ACR 的
-# registry.cn-hangzhou.aliyuncs.com/han_private）。
+# 构建并推送镜像到 DOCKERHUB_NAMESPACE 指向的前缀（变量名沿用旧名），
+# 未配置时默认阿里云 ACR 的 registry.cn-hangzhou.aliyuncs.com/han_private。
 #
-#   docker login -u <dockerhub-user>      # Docker Hub
-#   docker login <registry>               # 私有 registry，如 ACR
+#   docker login registry.cn-hangzhou.aliyuncs.com   # ACR
 #   bash scripts/docker-release.sh            # 使用 pyproject 版本
 #   bash scripts/docker-release.sh 0.2.1      # 显式指定版本（必须与项目版本一致）
 #
@@ -37,7 +35,7 @@ if [ "$VERSION" != "$FRONTEND_VERSION" ]; then
   exit 1
 fi
 
-NAMESPACE="${DOCKERHUB_NAMESPACE:-whalezhao}"
+NAMESPACE="${DOCKERHUB_NAMESPACE:-registry.cn-hangzhou.aliyuncs.com/han_private}"
 PREFIX="${NAMESPACE}/aster-qa"
 
 echo "==> 构建 $VERSION 镜像（命名空间 $NAMESPACE）"
@@ -63,10 +61,4 @@ done
 
 echo
 echo "完成："
-if [ "$REGISTRY" = "$NAMESPACE" ]; then
-  echo "  https://hub.docker.com/r/${NAMESPACE}/aster-qa-api"
-  echo "  https://hub.docker.com/r/${NAMESPACE}/aster-qa-worker"
-  echo "  https://hub.docker.com/r/${NAMESPACE}/aster-qa-web"
-else
-  echo "  镜像前缀：${NAMESPACE}"
-fi
+echo "  镜像前缀：${NAMESPACE}"

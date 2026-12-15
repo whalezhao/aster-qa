@@ -21,10 +21,13 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    # ACR 是 Docker Hub 之外的镜像副本；没配 ACR_REGISTRY 时下面 ACR 步骤全部跳过，
-    # 只推 Docker Hub，行为与以前一致。ACR_NAMESPACE 是阿里云 ACR 的命名空间。
+    # 发布只推阿里云 ACR。ACR_REGISTRY / ACR_USERNAME / ACR_PASSWORD 缺任意一个时
+    # 只构建、不推送，并在日志与注解里提示，不让 workflow 变红。
+    # ACR_NAMESPACE 是阿里云 ACR 的命名空间。
     env:
       ACR_REGISTRY: ${{ secrets.ACR_REGISTRY }}
+      ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
+      ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
       ACR_NAMESPACE: han_private
     strategy:
       fail-fast: false
@@ -43,20 +46,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check ACR credentials
+        id: acr
+        run: |
+          if [ -n "$ACR_REGISTRY" ] && [ -n "$ACR_USERNAME" ] && [ -n "$ACR_PASSWORD" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::缺少 ACR_REGISTRY / ACR_USERNAME / ACR_PASSWORD secrets，本次只构建镜像，不推送 ACR。"
+          fi
+
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
 
-      - name: Login to Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
       - name: Login to ACR
-        if: env.ACR_REGISTRY != ''
+        if: steps.acr.outputs.configured == 'true'
         run: |
-          echo "${{ secrets.ACR_PASSWORD }}" \
-            | docker login "$ACR_REGISTRY" -u "${{ secrets.ACR_USERNAME }}" --password-stdin
+          echo "$ACR_PASSWORD" | docker login "$ACR_REGISTRY" -u "$ACR_USERNAME" --password-stdin
 
       - name: Resolve version
         id: version
@@ -72,7 +78,8 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ secrets.DOCKERHUB_USERNAME }}/${{ matrix.image }}
+          # 未配置 ACR 时只给本地构建一个名字，不生成远端 tag。
+          images: ${{ steps.acr.outputs.configured == 'true' && format('{0}/{1}/{2}', env.ACR_REGISTRY, env.ACR_NAMESPACE, matrix.image) || matrix.image }}
           tags: |
             type=raw,value=${{ steps.version.outputs.value }}
             type=raw,value=v${{ steps.version.outputs.value }}
@@ -84,23 +91,11 @@ jobs:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
           platforms: ${{ inputs.platforms || 'linux/amd64,linux/arm64' }}
-          push: true
-          # ACR 不支持 buildx 默认附加的 provenance 证明清单（application/vnd.oci.empty.v1+json），
-          # 复制 manifest 时会 403，因此关闭 attestation。
+          push: ${{ steps.acr.outputs.configured == 'true' }}
+          # ACR 个人版会拒绝 buildx 默认附加的 provenance 证明清单
+          # （application/vnd.oci.empty.v1+json），导致 403，因此关闭 attestation。
           provenance: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
-
-      # buildx 推的是多架构 manifest，本地 daemon 里没有镜像，不能 docker tag；
-      # imagetools create 直接在两个 registry 之间复制同一份 manifest（含所有架构）。
-      - name: Tag and push to ACR
-        if: env.ACR_REGISTRY != ''
-        env:
-          SRC_IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/${{ matrix.image }}
-        run: |
-          DST_IMAGE="$ACR_REGISTRY/$ACR_NAMESPACE/${{ matrix.image }}"
-          for tag in "${{ steps.version.outputs.value }}" "v${{ steps.version.outputs.value }}" latest; do
-            docker buildx imagetools create -t "$DST_IMAGE:$tag" "$SRC_IMAGE:$tag"
-          done
