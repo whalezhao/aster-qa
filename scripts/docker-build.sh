@@ -2,7 +2,7 @@
 # 构建三个镜像（不启动服务），并打上项目版本号与 latest。
 #
 #   bash scripts/docker-build.sh
-#   bash scripts/docker-release.sh   # 构建 + 推送 Docker Hub
+#   bash scripts/docker-release.sh   # 构建 + 推送到镜像前缀（生产为 ACR）
 #
 # 镜像名：${DOCKERHUB_NAMESPACE:-whalezhao}/aster-qa-{api,worker,web}
 # DOCKERHUB_NAMESPACE 是镜像前缀，可含 registry（如 registry.cn-hangzhou.aliyuncs.com/han_private）。

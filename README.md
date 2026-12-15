@@ -216,18 +216,16 @@ cases:
 - 节点可以设置简单条件（`eq` / `ne` / `contains` / `gt` / `lt`），条件不满足时该节点及下游跳过，不按失败统计；
 - 节点可以设置固定重复次数，按顺序执行多轮，前一轮的 capture 输出会传给下一轮。
 
-### Docker 镜像（ACR / Docker Hub）
+### Docker 镜像（阿里云 ACR）
 
-生产默认使用阿里云 ACR，Docker Hub 作为备用源。每个发布版本同步推送三类镜像
-（`<version>`、`v<version>` 和 `latest`；Docker Hub 从 v0.2.0 起，ACR 从 0.6.29 起）：
+发布只推阿里云 ACR。每个发布版本推送三类镜像，三种 tag 齐全
+（`<version>`、`v<version>` 和 `latest`）：
 
 | 镜像 | 说明 |
 | --- | --- |
 | `registry.cn-hangzhou.aliyuncs.com/han_private/aster-qa-api:<version>` | FastAPI |
 | `registry.cn-hangzhou.aliyuncs.com/han_private/aster-qa-worker:<version>` | 执行器（Node + Chromium） |
 | `registry.cn-hangzhou.aliyuncs.com/han_private/aster-qa-web:<version>` | 前端（nginx） |
-
-Docker Hub 备用源名相同：`whalezhao/aster-qa-{api,worker,web}:<version>`。
 
 固定版本运行：
 
@@ -240,15 +238,14 @@ docker compose pull
 docker compose up -d
 ```
 
-`DOCKERHUB_NAMESPACE` 是镜像前缀，可以填 Docker Hub 用户名，也可以填带 registry 的完整前缀。
-改用 Docker Hub 备用源时把它设成 `whalezhao` 即可。
+`DOCKERHUB_NAMESPACE` 是镜像前缀（变量名沿用旧名），生产固定为
+`registry.cn-hangzhou.aliyuncs.com/han_private`。
 
 维护者发布：
 
 ```bash
-docker login -u whalezhao                          # Docker Hub
-docker login registry.cn-hangzhou.aliyuncs.com     # ACR（可选）
-bash scripts/docker-release.sh                     # 推到 .env 里 DOCKERHUB_NAMESPACE 指向的前缀
+docker login registry.cn-hangzhou.aliyuncs.com     # ACR
+bash scripts/docker-release.sh                     # 推到 .env 里 DOCKERHUB_NAMESPACE 指向的 ACR 前缀
 ```
 
 滚动升级（执行器不停机切换）：
@@ -265,10 +262,9 @@ bash scripts/roll-workers.sh
 `stop_grace_period` 是 900 秒，有任务在跑时会把同一条命令里 web 的启动一起拖住，
 平台会在这段时间里没有前端。
 
-打 `v*` tag 时 GitHub Actions（`.github/workflows/docker-release.yml`）也会自动构建多架构镜像：
-Docker Hub 路径需要 `DOCKERHUB_USERNAME` 和 `DOCKERHUB_TOKEN`；ACR 路径需要 `ACR_REGISTRY`
-（如 `registry.cn-hangzhou.aliyuncs.com`，不带路径）、`ACR_USERNAME`、`ACR_PASSWORD`。
-没配 ACR 的三个 secrets 时，ACR 相关步骤会自动跳过，不影响 Docker Hub 发布。
+打 `v*` tag 时 GitHub Actions（`.github/workflows/docker-release.yml`）也会自动构建多架构镜像并推送 ACR：
+需要 `ACR_REGISTRY`（如 `registry.cn-hangzhou.aliyuncs.com`，不带路径）、`ACR_USERNAME`、`ACR_PASSWORD`。
+三个 secrets 缺任意一个时只构建、不推送，并在日志里给出提示，workflow 不会失败。
 
 ## 本地开发
 
