@@ -6,23 +6,21 @@
 
 import asyncio
 import os
-from logging.config import fileConfig
 
+from alembic import context
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
-from alembic import context
-
 from app.config import get_settings
+from app.migrate import configure_logging
 from app.models import Base
 
 config = context.config
 
-if config.config_file_name is not None:
-    # disable_existing_loggers 默认是 True —— 会把 app 已经建好的 logger 全部禁用，
-    # 启动迁移之后 API 的请求日志就静默消失了
-    fileConfig(config.config_file_name, disable_existing_loggers=False)
+# CLI 下沿用 alembic.ini 的日志配置；API 启动时以编程方式升级，app.migrate 已关掉它，
+# 否则 [logger_root] 的 WARNING 会盖掉 app 设的 INFO、换掉 app 的 handler。
+configure_logging(config)
 
 target_metadata = Base.metadata
 
