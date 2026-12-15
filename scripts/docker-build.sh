@@ -4,7 +4,7 @@
 #   bash scripts/docker-build.sh
 #   bash scripts/docker-release.sh   # 构建 + 推送到镜像前缀（生产为 ACR）
 #
-# 镜像名：${DOCKERHUB_NAMESPACE:-whalezhao}/aster-qa-{api,worker,web}
+# 镜像名：${DOCKERHUB_NAMESPACE:-registry.cn-hangzhou.aliyuncs.com/han_private}/aster-qa-{api,worker,web}
 # DOCKERHUB_NAMESPACE 是镜像前缀，可含 registry（如 registry.cn-hangzhou.aliyuncs.com/han_private）。
 # 标签：  <version>、v<version>、latest
 #
@@ -38,7 +38,7 @@ if [ -n "${ASTER_QA_VERSION:-}" ] && [ "$ASTER_QA_VERSION" != "$VERSION" ]; then
   exit 1
 fi
 
-NAMESPACE="${DOCKERHUB_NAMESPACE:-whalezhao}"
+NAMESPACE="${DOCKERHUB_NAMESPACE:-registry.cn-hangzhou.aliyuncs.com/han_private}"
 PREFIX="${NAMESPACE}/aster-qa"
 TAGS_VERSION=(-t "${PREFIX}-api:${VERSION}" -t "${PREFIX}-api:v${VERSION}")
 TAGS_VERSION_WORKER=(-t "${PREFIX}-worker:${VERSION}" -t "${PREFIX}-worker:v${VERSION}")

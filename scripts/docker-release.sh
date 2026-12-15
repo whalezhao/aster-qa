@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# 构建并推送镜像到 DOCKERHUB_NAMESPACE 指向的前缀（变量名沿用旧名）。
-# 生产前缀是阿里云 ACR 的 registry.cn-hangzhou.aliyuncs.com/han_private。
+# 构建并推送镜像到 DOCKERHUB_NAMESPACE 指向的前缀（变量名沿用旧名），
+# 未配置时默认阿里云 ACR 的 registry.cn-hangzhou.aliyuncs.com/han_private。
 #
 #   docker login registry.cn-hangzhou.aliyuncs.com   # ACR
 #   bash scripts/docker-release.sh            # 使用 pyproject 版本
@@ -35,7 +35,7 @@ if [ "$VERSION" != "$FRONTEND_VERSION" ]; then
   exit 1
 fi
 
-NAMESPACE="${DOCKERHUB_NAMESPACE:-whalezhao}"
+NAMESPACE="${DOCKERHUB_NAMESPACE:-registry.cn-hangzhou.aliyuncs.com/han_private}"
 PREFIX="${NAMESPACE}/aster-qa"
 
 echo "==> 构建 $VERSION 镜像（命名空间 $NAMESPACE）"
