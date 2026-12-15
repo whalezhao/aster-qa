@@ -404,8 +404,8 @@ export const pages: Record<string, string> = {
     'Turn on the switch below to split into per-system executions and start running on save.',
   跨系统可留空: 'Leave blank for cross-system',
   重试次数: 'Retries',
-  '跨系统任务要求每个系统都有对应的环境；留空使用「默认」':
-    'Cross-system tasks require each system to have an environment with the same name; blank uses "Default"',
+  '只显示所选系统的环境；留空使用「默认」':
+    'Only environments of the selected system are listed; blank uses "Default"',
   质量门禁: 'Quality gate',
   '最低通过率 (%)': 'Minimum pass rate (%)',
   'P0 失败即拒绝': 'Reject on P0 failure',

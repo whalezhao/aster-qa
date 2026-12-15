@@ -12,9 +12,14 @@ export async function getProjectEnvironments(projectId: string): Promise<Environ
   return data;
 }
 
-/** 测试团队下所有系统的环境（新建/编辑任务时选环境名用）。 */
-export async function getTeamEnvironments(teamId: string): Promise<Environment[]> {
-  const { data } = await http.get<Environment[]>(`/api/teams/${teamId}/environments`);
+/** 测试团队下的环境；传 projectId 只取该系统的（新建/编辑任务时选环境名用）。 */
+export async function getTeamEnvironments(
+  teamId: string,
+  projectId?: string,
+): Promise<Environment[]> {
+  const { data } = await http.get<Environment[]>(`/api/teams/${teamId}/environments`, {
+    params: projectId ? { project_id: projectId } : undefined,
+  });
   return data;
 }
 
