@@ -1,6 +1,6 @@
 [project]
 name = "aster-qa-backend"
-version = "0.6.31"
+version = "0.6.32"
 requires-python = ">=3.13"
 dependencies = [
     "fastapi>=0.115",
