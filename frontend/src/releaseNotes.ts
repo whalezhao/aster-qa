@@ -23,6 +23,24 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.32',
+    date: '2026-12-15',
+    items: [
+      {
+        category: 'fix',
+        title: '修复启动后后台任务日志被吞',
+        description:
+          '服务启动时数据库迁移会把日志级别重置为 WARNING，导致后台任务日志几乎不可见；现已修复，执行记录清理、AI 评估、Webhook 投递等后台任务的日志恢复正常输出。',
+      },
+      {
+        category: 'improvement',
+        title: '启动时输出后台任务就绪提示',
+        description:
+          '启动日志会输出一行「清理协程已启动」，方便确认后台任务已就绪。本次无接口、数据结构与部署方式变更。',
+      },
+    ],
+  },
+  {
     version: '0.6.31',
     date: '2026-12-14',
     items: [
