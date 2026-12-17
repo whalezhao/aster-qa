@@ -133,7 +133,8 @@ async def ensure_session(
         state.base_url_hash = url_hash
         state.refreshed_at = datetime.now(UTC)
         state.last_used_at = datetime.now(UTC)
-        state.last_checked_at = datetime.now(UTC)
+        # 登录用例失败时保留的是待检查的部分状态，检查通过前不能标记“刚检查过”
+        state.last_checked_at = datetime.now(UTC) if ok else None
         state.last_error = error
         await db.flush()
         return True, None
@@ -199,6 +200,10 @@ async def ensure_session(
                         return None, False, error or "登录会话刷新失败"
                     check_ok, check_error = await run_check()
                     if not check_ok:
+                        state = await current_state()
+                        if state is not None:
+                            state.last_checked_at = None
+                            await db.flush()
                         return None, False, check_error or "登录会话检查失败"
             state = await current_state()
             if state is not None:

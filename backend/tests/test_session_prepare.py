@@ -354,3 +354,118 @@ def test_create_session_fails_without_starting_a_browser_when_login_fails(
     assert "登录会话准备失败" in str(excinfo.value.detail)
     # 失败时不能再去申请槽位（那会开出一个未登录的浏览器）
     assert calls == []
+
+
+def test_partial_login_state_is_kept_when_check_case_passes(tmp_path):
+    check_case = TestCase(
+        id=uuid.uuid4(), name="检查登录", yaml_content="cases:\n  - name: 检查\n"
+    )
+    project_id, env_id, login_case, version, config = _fixture(check_case=check_case)
+    db = FakeDB(
+        config=config, login_case=login_case, check_case=check_case, version=version
+    )
+    storage = {"cookies": [{"name": "sid", "value": "x"}], "origins": []}
+    calls = []
+
+    async def runner(*, case, session_state, save_path):
+        calls.append((case.id, session_state, save_path))
+        if case.id == login_case.id:
+            save_path.write_text(json.dumps(storage), encoding="utf-8")
+            return False, "第 4 步 aiAssert 失败"
+        assert session_state is not None and session_state.is_file()
+        return True, None
+
+    path, refreshed, error = asyncio.run(
+        session_prepare.ensure_session(
+            db=db,
+            project_id=project_id,
+            env_row=SimpleNamespace(id=env_id),
+            base_url=BASE_URL,
+            runner=runner,
+            runner_root=tmp_path,
+        )
+    )
+
+    assert error is None
+    assert refreshed is True
+    assert [call[0] for call in calls] == [login_case.id, check_case.id]
+    assert path == session_mod.storage_state_path(tmp_path, project_id, env_id)
+    assert json.loads(path.read_text(encoding="utf-8")) == storage
+    assert db.state.last_checked_at is not None
+    assert db.state.last_error is None
+
+
+def test_failed_login_partial_state_is_rejected_when_check_fails(tmp_path):
+    check_case = TestCase(
+        id=uuid.uuid4(), name="检查登录", yaml_content="cases:\n  - name: 检查\n"
+    )
+    project_id, env_id, login_case, version, config = _fixture(check_case=check_case)
+    db = FakeDB(
+        config=config, login_case=login_case, check_case=check_case, version=version
+    )
+    storage = {"cookies": [{"name": "sid", "value": "x"}], "origins": []}
+    calls = []
+
+    async def runner(*, case, session_state, save_path):
+        calls.append(case.id)
+        if case.id == login_case.id:
+            save_path.write_text(json.dumps(storage), encoding="utf-8")
+            return False, "登录失败"
+        return False, "检查失败"
+
+    path, refreshed, error = asyncio.run(
+        session_prepare.ensure_session(
+            db=db,
+            project_id=project_id,
+            env_row=SimpleNamespace(id=env_id),
+            base_url=BASE_URL,
+            runner=runner,
+            runner_root=tmp_path,
+        )
+    )
+
+    assert path is None
+    assert refreshed is False
+    assert error == "登录失败"
+    # 登录、检查、严格重试登录各一次
+    assert calls == [login_case.id, check_case.id, login_case.id]
+    assert db.state.last_error == "登录失败"
+    # 检查未通过的部分状态不能标成“刚检查过”，否则紧接着重试会被宽限期直接复用
+    assert db.state.last_checked_at is None
+
+
+def test_check_failure_after_strict_retry_clears_last_checked_at(tmp_path):
+    check_case = TestCase(
+        id=uuid.uuid4(), name="检查登录", yaml_content="cases:\n  - name: 检查\n"
+    )
+    project_id, env_id, login_case, version, config = _fixture(check_case=check_case)
+    db = FakeDB(
+        config=config, login_case=login_case, check_case=check_case, version=version
+    )
+    storage = {"cookies": [{"name": "sid", "value": "x"}], "origins": []}
+    login_calls = 0
+
+    async def runner(*, case, session_state, save_path):
+        nonlocal login_calls
+        if case.id == check_case.id:
+            return False, "检查失败"
+        login_calls += 1
+        save_path.write_text(json.dumps(storage), encoding="utf-8")
+        return login_calls > 1, None if login_calls > 1 else "登录失败"
+
+    path, refreshed, error = asyncio.run(
+        session_prepare.ensure_session(
+            db=db,
+            project_id=project_id,
+            env_row=SimpleNamespace(id=env_id),
+            base_url=BASE_URL,
+            runner=runner,
+            runner_root=tmp_path,
+        )
+    )
+
+    assert path is None
+    assert refreshed is False
+    assert error == "检查失败"
+    assert login_calls == 2
+    assert db.state.last_checked_at is None
