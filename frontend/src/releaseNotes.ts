@@ -23,6 +23,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.34',
+    date: '2026-12-17',
+    items: [
+      {
+        category: 'fix',
+        title: '调试台登录会话准备与正式执行对齐',
+        description:
+          '修复调试台打开时提示「登录会话准备失败」而正式任务正常的问题：登录用例只有末条断言失败、登录态实际可用时，调试台与正式任务一样交检查用例裁决；检查未通过时不再在内复用缓存。',
+      },
+    ],
+  },
+  {
     version: '0.6.33',
     date: '2026-12-15',
     items: [
