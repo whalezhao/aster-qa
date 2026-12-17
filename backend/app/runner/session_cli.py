@@ -69,7 +69,9 @@ async def _run(payload: dict) -> dict:
         execute_timeout_ms=execute_timeout_ms,
     )
     storage = None
-    if ok and want_storage and save_path is not None and save_path.is_file():
+    # 登录用例可能因断言失败提前结束（例如环境落地页 404），但 teardown 已写出
+    # storageState；是否可用交给上层 ensure_session 的检查用例裁决，不能在这里丢弃。
+    if want_storage and save_path is not None and save_path.is_file():
         try:
             storage = json.loads(save_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
