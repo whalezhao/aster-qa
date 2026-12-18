@@ -14,6 +14,11 @@ export interface PlaygroundPrompt {
   ms?: number;
   params?: Record<string, unknown>;
   reason?: string;
+  /** 以下为所属用例信息：beforeAll 无 case_index；beforeEach 无 step_no */
+  case_index?: number | null;
+  case_name?: string | null;
+  step_no?: number | null;
+  phase?: 'beforeAll' | 'beforeEach' | 'steps';
 }
 
 export interface PlaygroundSessionInput {

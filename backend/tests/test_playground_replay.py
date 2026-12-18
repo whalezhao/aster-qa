@@ -93,3 +93,79 @@ cases:
     prompts = _replay_prompts(yaml_text, 0, 1)
     assert prompts[0]["type"] == "aiAct"
     assert prompts[0]["prompt"] == "按参考图操作"
+
+
+MULTI_CASE = """
+beforeEach:
+  - gotoUrl: ${BASE_URL}
+cases:
+  - name: 进入标准角色管理界面
+    steps:
+      - aiAct: c0s1
+      - aiAct: c0s2
+  - name: 搜索组织机构
+    steps:
+      - aiAct: c1s1
+  - name: 切换机构使用状态
+    steps:
+      - aiAct: c2s1
+      - aiAct: c2s2
+      - aiAct: c2s3
+      - aiAct: c2s4
+      - aiAct: c2s5
+      - aiAct: c2s6
+      - aiAct: c2s7
+      - aiAct: c2s8
+      - aiAct: c2s9
+      - aiAct: c2s10
+"""
+
+
+def test_multi_case_replays_previous_cases_then_target_prefix() -> None:
+    prompts = _replay_prompts(MULTI_CASE, 2, 9)
+    assert [item["prompt"] for item in prompts] == [
+        "c0s1", "c0s2",
+        "c1s1",
+        "c2s1", "c2s2", "c2s3", "c2s4", "c2s5",
+        "c2s6", "c2s7", "c2s8", "c2s9",
+    ]
+    assert [
+        (item["case_index"], item["case_name"], item["step_no"])
+        for item in prompts
+    ] == [
+        (0, "进入标准角色管理界面", 1),
+        (0, "进入标准角色管理界面", 2),
+        (1, "搜索组织机构", 1),
+        *[(2, "切换机构使用状态", n) for n in range(1, 10)],
+    ]
+
+
+def test_multi_case_lifecycle_matches_formal_execution() -> None:
+    yaml_text = """
+beforeAll:
+  - aiAct: 初始化数据
+beforeEach:
+  - gotoUrl: ${BASE_URL}
+  - aiAct: 重置页面
+cases:
+  - name: A
+    steps:
+      - aiAct: a1
+  - name: B
+    steps:
+      - aiAct: b1
+      - aiAct: b2
+"""
+    prompts = _replay_prompts(yaml_text, 1, 2)
+    assert [
+        (item["phase"], item["prompt"], item["case_index"], item["step_no"])
+        for item in prompts
+    ] == [
+        ("beforeAll", "初始化数据", None, None),
+        ("beforeEach", "重置页面", 0, None),
+        ("steps", "a1", 0, 1),
+        ("beforeEach", "重置页面", 1, None),
+        ("steps", "b1", 1, 1),
+        ("steps", "b2", 1, 2),
+    ]
+

@@ -277,6 +277,27 @@ export default function DebugModal({
   });
   const status = statusQuery.data;
   const prompts: PlaygroundPrompt[] = create.data?.result.replay?.prompts ?? [];
+  const multiCase =
+    (prefix?.caseIndex ?? 0) > 0 ||
+    new Set(
+      prompts
+        .map((item) => item.case_index)
+        .filter((index): index is number => index != null),
+    ).size > 1;
+  const promptLabel = (item: PlaygroundPrompt, index: number): string => {
+    if (!multiCase) return t('第 {n} 步', { n: index + 1 });
+    if (item.phase === 'beforeAll') return t('前置');
+    const caseLabel =
+      item.case_name ||
+      (item.case_index != null
+        ? t('用例 {n}', { n: item.case_index + 1 })
+        : '');
+    if (item.phase === 'beforeEach') {
+      return caseLabel ? `${caseLabel} · ${t('前置')}` : t('前置');
+    }
+    const stepLabel = t('第 {n} 步', { n: item.step_no ?? index + 1 });
+    return caseLabel ? `${caseLabel} · ${stepLabel}` : stepLabel;
+  };
 
   const close = useMutation({
     mutationFn: (sessionId: string) => closePlaygroundSession(sessionId),
@@ -662,7 +683,7 @@ export default function DebugModal({
                             }
                             style={{ fontSize: 12 }}
                           >
-                            {t('第 {n} 步', { n: index + 1 })} · {item.node} ·{' '}
+                            {promptLabel(item, index)} · {item.node} ·{' '}
                             {stateText}
                             {item.prompt ? ` · ${item.prompt}` : ''}
                             {state?.error ? ` · ${state.error}` : ''}
