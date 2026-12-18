@@ -639,6 +639,8 @@ export default function DebugModal({
                     dataSource={prompts}
                   renderItem={(item, index) => {
                     const state = promptProgress[index];
+                    const skipped =
+                      item.type === 'skip' || item.type === 'unsupported';
                     const stateText =
                       state?.status === 'ok'
                         ? t('完成')
@@ -650,7 +652,11 @@ export default function DebugModal({
                               ? t('跳过')
                               : state?.status === 'start'
                                 ? t('执行中')
-                                : t('等待执行');
+                                : skipped
+                                  ? t('跳过')
+                                  : t('等待执行');
+                    const detail = item.display_prompt || item.prompt || item.display_url || item.url;
+                    const detailReason = state?.error || (skipped ? item.reason : undefined);
                     const canRetry =
                       (state?.status === 'fail' ||
                         state?.status === 'stopped') &&
@@ -688,10 +694,8 @@ export default function DebugModal({
                           >
                             {promptLabel(item, index)} · {item.node} ·{' '}
                             {stateText}
-                            {item.prompt || item.url
-                              ? ` · ${item.prompt || item.url}`
-                              : ''}
-                            {state?.error ? ` · ${state.error}` : ''}
+                            {detail ? ` · ${detail}` : ''}
+                            {detailReason ? ` · ${detailReason}` : ''}
                           </Typography.Text>
                           {canRetry && (
                             <Button

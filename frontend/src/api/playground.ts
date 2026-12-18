@@ -11,8 +11,14 @@ export interface PlaygroundPrompt {
   node: string;
   type: string;
   prompt?: string;
+  /** 含密钥变量时给界面展示用的脱敏文案 */
+  display_prompt?: string;
   /** gotoUrl 重放项的跳转地址 */
   url?: string;
+  /** 含密钥变量时给界面展示用的脱敏地址 */
+  display_url?: string;
+  waitUntil?: string;
+  timeoutMs?: number;
   ms?: number;
   params?: Record<string, unknown>;
   reason?: string;

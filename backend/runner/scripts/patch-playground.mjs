@@ -89,8 +89,11 @@ const INJECTED_SCRIPT = `${INJECT_MARKER}<script>(function(){
       return 'ok';
     }
     if (item.type === 'gotoUrl') {
-      // 页面导航走 web action space 的 Navigate 动作，和正式执行一样复位页面
-      await call({ type: 'Navigate', params: { url: item.url } });
+      // 平台注入的 QaGotoUrl 动作按正式执行语义解析相对地址、等待条件和超时
+      var navParams = { url: item.url };
+      if (item.waitUntil) navParams.waitUntil = item.waitUntil;
+      if (item.timeoutMs != null) navParams.timeoutMs = item.timeoutMs;
+      await call({ type: 'QaGotoUrl', params: navParams });
       return 'ok';
     }
     if (item.type === 'skip' || item.type === 'unsupported') {

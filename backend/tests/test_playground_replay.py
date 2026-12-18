@@ -88,6 +88,8 @@ def test_goto_url_object_form_uses_url() -> None:
 beforeEach:
   - gotoUrl:
       url: ${BASE_URL}/login
+      waitUntil: load
+      timeoutMs: 15000
 cases:
   - name: x
     steps:
@@ -96,21 +98,58 @@ cases:
     prompts = _replay_prompts(yaml_text, 0, 1)
     assert prompts[0]["type"] == "gotoUrl"
     assert prompts[0]["url"] == "${BASE_URL}/login"
+    assert prompts[0]["waitUntil"] == "load"
+    assert prompts[0]["timeoutMs"] == 15000
 
 
-def test_blank_goto_url_is_skipped() -> None:
+def test_goto_url_defaults_match_formal_execution() -> None:
     yaml_text = """
 beforeEach:
-  - gotoUrl: ""
+  - gotoUrl: ${BASE_URL}/login
 cases:
   - name: x
     steps:
       - aiAct: hi
 """
     prompts = _replay_prompts(yaml_text, 0, 1)
-    assert prompts[0]["type"] == "skip"
-    assert prompts[0]["node"] == "gotoUrl"
-    assert prompts[1]["prompt"] == "hi"
+    assert prompts[0]["waitUntil"] == "domcontentloaded"
+    assert prompts[0]["timeoutMs"] == 60000
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        'gotoUrl: ""',
+        'gotoUrl: "   "',
+        "gotoUrl: 123",
+        "gotoUrl:\n      waitUntil: load",
+        "gotoUrl:\n      url: ${BASE_URL}\n      extra: 1",
+        "gotoUrl:\n      url: ${BASE_URL}\n      waitUntil: soon",
+        "gotoUrl:\n      url: ${BASE_URL}\n      timeoutMs: 0",
+        "gotoUrl:\n      url: ${BASE_URL}\n      timeoutMs: 600001",
+        "gotoUrl:\n      url: ${BASE_URL}\n      timeoutMs: true",
+    ],
+)
+def test_invalid_goto_url_is_rejected_like_formal_schema(step: str) -> None:
+    yaml_text = f"beforeEach:\n  - {step}\ncases:\n  - name: x\n    steps:\n      - aiAct: hi\n"
+    with pytest.raises(HTTPException) as exc:
+        _replay_prompts(yaml_text, 0, 1)
+    assert exc.value.status_code == 400
+
+
+def test_goto_url_blank_after_substitution_is_rejected() -> None:
+    yaml_text = """
+beforeEach:
+  - gotoUrl: ${BASE_URL}
+cases:
+  - name: x
+    steps:
+      - aiAct: hi
+"""
+    prompts = _replay_prompts(yaml_text, 0, 1)
+    with pytest.raises(HTTPException) as exc:
+        _substitute_replay(prompts, {"BASE_URL": "   "})
+    assert exc.value.status_code == 400
 
 
 def test_non_dict_case_before_target_is_skipped() -> None:
@@ -178,6 +217,45 @@ def test_goto_url_is_substituted() -> None:
     result = _substitute_replay(prompts, {"BASE_URL": "https://example.test"})
     assert result[0]["type"] == "gotoUrl"
     assert result[0]["url"] == "https://example.test"
+
+
+def test_secret_variables_are_masked_in_display_fields() -> None:
+    yaml_text = """
+beforeEach:
+  - gotoUrl: ${BASE_URL}/login?token=${TOKEN}
+  - aiAct: 输入密码 ${PASSWORD}
+cases:
+  - name: x
+    steps:
+      - aiAct: 提交 ${PASSWORD}
+"""
+    prompts = _replay_prompts(yaml_text, 0, 1)
+    pw = "pass123"
+    result = _substitute_replay(
+        prompts,
+        {"BASE_URL": "https://example.test"},
+        {"TOKEN": "t0k3n", "PASSWORD": pw},
+    )
+    # 执行用的真实值不能被打码，展示字段才打码
+    assert result[0]["url"] == "https://example.test/login?token=t0k3n"
+    assert result[0]["display_url"] == "https://example.test/login?token=***"
+    assert result[1]["prompt"] == "输入密码 " + pw
+    assert result[1]["display_prompt"] == "输入密码 ***"
+    assert result[2]["prompt"] == "提交 " + pw
+    assert result[2]["display_prompt"] == "提交 ***"
+
+
+def test_secret_variables_are_masked_in_case_name_display_path() -> None:
+    yaml_text = """
+cases:
+  - name: 登录 ${TOKEN}
+    steps:
+      - aiAct: hi
+"""
+    prompts = _replay_prompts(yaml_text, 0, 1)
+    result = _substitute_replay(prompts, {}, {"TOKEN": "t0k3n"})
+    assert result[0]["case_name"] == "登录 ${TOKEN}"
+    assert "display_prompt" not in result[0]
 
 def test_structured_prompt_with_images_replays_its_text() -> None:
     yaml_text = """

@@ -331,15 +331,57 @@ def _substitute(value: object, variables: dict[str, str]) -> object:
     return value
 
 
-def _substitute_replay(items: list[dict], variables: dict[str, str]) -> list[dict]:
-    """替换重放项里的变量；case_name 是用例元数据，不参与替换，避免密钥经用例名泄露。"""
+def _mask_secret_values(value: str, secret_vars: dict[str, str]) -> str:
+    masked = value
+    secrets: set[str] = set()
+    for secret in secret_vars.values():
+        if not secret:
+            continue
+        secrets.add(secret)
+        encoded = quote(secret, safe="")
+        if encoded != secret:
+            secrets.add(encoded)
+    for secret in sorted(secrets, key=len, reverse=True):
+        masked = masked.replace(secret, "***")
+    return masked
+
+
+def _substitute_replay(
+    items: list[dict],
+    variables: dict[str, str],
+    secret_vars: dict[str, str] | None = None,
+) -> list[dict]:
+    """替换重放项里的变量；case_name 不参与替换，展示字段里的密钥要打码。
+
+    执行用的 url/prompt 必须保留真实值，展示用字段单独放一份脱敏后的文本。
+    """
+    secrets = secret_vars or {}
+    subst_vars = {**variables, **secrets} if secrets else variables
     result: list[dict] = []
     for item in items:
-        substituted = _substitute(item, variables)
-        if isinstance(substituted, dict):
-            if "case_name" in item:
-                substituted["case_name"] = item["case_name"]
-            result.append(substituted)
+        substituted = _substitute(item, subst_vars)
+        if not isinstance(substituted, dict):
+            continue
+        if "case_name" in item:
+            substituted["case_name"] = item["case_name"]
+        if substituted.get("type") == "gotoUrl":
+            url = substituted.get("url")
+            if not isinstance(url, str) or not url.strip():
+                raise HTTPException(
+                    status.HTTP_400_BAD_REQUEST, "gotoUrl.url 替换变量后为空"
+                )
+            substituted["url"] = url.strip()
+            if secrets:
+                display_url = _mask_secret_values(substituted["url"], secrets)
+                if display_url != substituted["url"]:
+                    substituted["display_url"] = display_url
+        if secrets:
+            prompt = substituted.get("prompt")
+            if isinstance(prompt, str):
+                display_prompt = _mask_secret_values(prompt, secrets)
+                if display_prompt != prompt:
+                    substituted["display_prompt"] = display_prompt
+        result.append(substituted)
     return result
 
 
@@ -369,6 +411,65 @@ def _prompt_item(node: str, value: object) -> dict:
 
 
 _REPLAY_META_KEYS = ("case_index", "case_name", "step_no", "phase")
+_REPLAY_DISPLAY_KEYS = ("display_url", "display_prompt")
+_GOTO_URL_KEYS = ("url", "waitUntil", "timeoutMs")
+_GOTO_WAIT_UNTIL = (
+    "commit",
+    "domcontentloaded",
+    "load",
+    "networkidle",
+    "networkidle0",
+    "networkidle2",
+)
+
+
+def _goto_url_item(node: str, value: object) -> dict:
+    """按正式执行器的 gotoUrl schema 校验，避免调试台静默跳过坏 YAML。"""
+    if isinstance(value, str):
+        url, wait_until, timeout_ms = value, "domcontentloaded", 60000
+    elif isinstance(value, dict):
+        extra = sorted(set(value) - set(_GOTO_URL_KEYS))
+        if extra:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                f"gotoUrl 不支持字段：{', '.join(extra)}",
+            )
+        if "url" not in value:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST, "gotoUrl.url 不能为空"
+            )
+        url = value["url"]
+        wait_until = value.get("waitUntil", "domcontentloaded")
+        timeout_ms = value.get("timeoutMs", 60000)
+    else:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "gotoUrl 需要字符串地址或包含 url 的对象",
+        )
+    if not isinstance(url, str) or not url.strip():
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "gotoUrl.url 不能为空"
+        )
+    if not isinstance(wait_until, str) or wait_until not in _GOTO_WAIT_UNTIL:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "gotoUrl.waitUntil 取值不正确"
+        )
+    if (
+        isinstance(timeout_ms, bool)
+        or not isinstance(timeout_ms, (int, float))
+        or not 0 < timeout_ms <= 600000
+    ):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "gotoUrl.timeoutMs 必须是 1-600000 之间的数字",
+        )
+    return {
+        "node": node,
+        "type": "gotoUrl",
+        "url": url.strip(),
+        "waitUntil": wait_until,
+        "timeoutMs": timeout_ms,
+    }
 
 
 def _replay_item(step: object) -> dict | None:
@@ -376,18 +477,7 @@ def _replay_item(step: object) -> dict | None:
         return None
     node, value = next(iter(step.items()))
     if node == "gotoUrl":
-        url = (
-            value
-            if isinstance(value, str)
-            else value.get("url") if isinstance(value, dict) else None
-        )
-        if isinstance(url, str) and url.strip():
-            return {"node": node, "type": "gotoUrl", "url": url.strip()}
-        return {
-            "node": node,
-            "type": "skip",
-            "reason": "gotoUrl 缺少地址，调试台已跳过",
-        }
+        return _goto_url_item(node, value)
     if node == "sleep" and isinstance(value, dict) and value.get("ms"):
         return {"node": node, "type": "sleep", "ms": value["ms"]}
     if node == "upload" and isinstance(value, dict):
@@ -556,7 +646,11 @@ def _attach_staged_files(items: list[dict], staged: dict[str, str]) -> list[dict
         if item.get("type") != "upload":
             result.append(item)
             continue
-        meta = {key: item[key] for key in _REPLAY_META_KEYS if key in item}
+        meta = {
+            key: item[key]
+            for key in (*_REPLAY_META_KEYS, *_REPLAY_DISPLAY_KEYS)
+            if key in item
+        }
         keys = item.get("files") or ([item["file"]] if item.get("file") else [])
         paths = [staged.get(key) for key in keys if staged.get(key)]
         if keys and len(paths) == len(keys):
@@ -789,7 +883,7 @@ async def create_playground_session(
     env_base = (env_row.base_url if env_row else None) or project.base_url
     if env_base:
         variables["BASE_URL"] = env_base
-    prompts = _substitute_replay(prompts, variables)
+    prompts = _substitute_replay(prompts, variables, secret_vars)
 
     file_rows = await _file_payload(db, env_row, prompts)
     cache_dir = staging.shared_cache_dir(
