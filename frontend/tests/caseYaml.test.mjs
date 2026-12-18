@@ -246,6 +246,81 @@ cases:
   assert.equal(moveLifecycleStep(back, 'beforeEach', 0, 'beforeAll'), toBeforeAll);
 });
 
+test('moveLifecycleStep inserts into a target phase header with inline comment', () => {
+  const yaml = `beforeAll:
+  - gotoUrl: \${BASE_URL}
+beforeEach: # 流程
+cases:
+  - name: A
+    steps:
+      - aiAct: x`;
+  assert.equal(
+    moveLifecycleStep(yaml, 'beforeAll', 0, 'beforeEach'),
+    `beforeEach: # 流程
+  - gotoUrl: \${BASE_URL}
+cases:
+  - name: A
+    steps:
+      - aiAct: x`,
+  );
+
+  const inlineEmpty = `beforeAll:
+  - gotoUrl: \${BASE_URL}
+beforeEach: [] # 注释
+cases:
+  - name: A
+    steps:
+      - aiAct: x`;
+  assert.equal(
+    moveLifecycleStep(inlineEmpty, 'beforeAll', 0, 'beforeEach'),
+    `beforeEach: # 注释
+  - gotoUrl: \${BASE_URL}
+cases:
+  - name: A
+    steps:
+      - aiAct: x`,
+  );
+});
+
+test('moveLifecycleStep keeps or cleans source phase header inline comment', () => {
+  const twoSteps = `beforeEach: # 准备流程
+  - aiAct: 第一条
+  - aiAct: 第二条
+cases:
+  - name: A
+    steps:
+      - aiAct: x`;
+  assert.equal(
+    moveLifecycleStep(twoSteps, 'beforeEach', 0, 'afterAll'),
+    `beforeEach: # 准备流程
+  - aiAct: 第二条
+cases:
+  - name: A
+    steps:
+      - aiAct: x
+
+afterAll:
+  - aiAct: 第一条`,
+  );
+
+  const oneStep = `beforeEach: # 准备流程
+  - gotoUrl: \${BASE_URL}
+cases:
+  - name: A
+    steps:
+      - aiAct: x`;
+  assert.equal(
+    moveLifecycleStep(oneStep, 'beforeEach', 0, 'beforeAll'),
+    `beforeAll:
+  - gotoUrl: \${BASE_URL}
+
+cases:
+  - name: A
+    steps:
+      - aiAct: x`,
+  );
+});
+
 test('moveLifecycleStep returns the original text for no-op or invalid moves', () => {
   const yaml = `beforeEach:
   - gotoUrl: \${BASE_URL}

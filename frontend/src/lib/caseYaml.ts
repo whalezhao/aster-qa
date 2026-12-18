@@ -1018,12 +1018,14 @@ export function moveLifecycleStep(
   sections = topSections(lines);
   const target = sections.find((section) => section.key === toPhase);
   if (target) {
-    const headerRest = (lines[target.header] ?? '')
-      .replace(/^[^:]+:\s*/, '')
-      .replace(/\s+#.*$/, '')
-      .trim();
+    // 行内注释可能紧跟在冒号后（beforeEach: # 注释），先按“空白 + #”切出注释再判断值
+    const rawHeader = lines[target.header] ?? '';
+    const commentAt = rawHeader.search(/\s+#/);
+    const headerCode = commentAt >= 0 ? rawHeader.slice(0, commentAt) : rawHeader;
+    const headerComment = commentAt >= 0 ? rawHeader.slice(commentAt) : '';
+    const headerRest = headerCode.replace(/^[^:]+:\s*/, '').trim();
     if (headerRest && headerRest !== '[]') return yaml;
-    if (headerRest === '[]') lines[target.header] = `${toPhase}:`;
+    if (headerRest === '[]') lines[target.header] = `${toPhase}:${headerComment}`;
     const list = listBlockStarts(lines, target);
     const targetIndent = list.indent >= 0 ? list.indent : DEFAULT_STEP_INDENT;
     const reindented = reindentLines(moved, sourceInfo.indent, targetIndent);
