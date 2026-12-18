@@ -23,6 +23,30 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.35',
+    date: '2026-12-18',
+    items: [
+      {
+        category: 'fix',
+        title: '调试多用例 YAML 时按正式执行顺序重放前序用例',
+        description:
+          '调试第 N 个用例时，会按正式执行的顺序重放前序用例的全部步骤，后续用例不再因为页面状态不一致在第一步就报错；调试弹窗会标出每一步所属的用例与序号。',
+      },
+      {
+        category: 'fix',
+        title: '修复开启执行缓存后原有成功步骤失败',
+        description:
+          '开启执行缓存后，不再回放旧计划与不可靠的元素定位（阴影宿主、整块容器），避免原本成功的步骤失败；缓存按项目与环境隔离，可在环境卡片中单独清除该环境的缓存。',
+      },
+      {
+        category: 'fix',
+        title: '调试重放与正式执行对齐',
+        description:
+          '调试重放前序用例时补齐 gotoUrl 与 afterEach；变量不再展开进用例名；gotoUrl 支持对象形式与相对地址；页面展示字段中的密钥已打码，执行仍使用原值。',
+      },
+    ],
+  },
+  {
     version: '0.6.34',
     date: '2026-12-17',
     items: [
