@@ -11,14 +11,22 @@ export interface PlaygroundPrompt {
   node: string;
   type: string;
   prompt?: string;
+  /** 含密钥变量时给界面展示用的脱敏文案 */
+  display_prompt?: string;
+  /** gotoUrl 重放项的跳转地址 */
+  url?: string;
+  /** 含密钥变量时给界面展示用的脱敏地址 */
+  display_url?: string;
+  waitUntil?: string;
+  timeoutMs?: number;
   ms?: number;
   params?: Record<string, unknown>;
   reason?: string;
-  /** 以下为所属用例信息：beforeAll 无 case_index；beforeEach 无 step_no */
+  /** 以下为所属用例信息：beforeAll 无 case_index；beforeEach/afterEach 无 step_no */
   case_index?: number | null;
   case_name?: string | null;
   step_no?: number | null;
-  phase?: 'beforeAll' | 'beforeEach' | 'steps';
+  phase?: 'beforeAll' | 'beforeEach' | 'steps' | 'afterEach';
 }
 
 export interface PlaygroundSessionInput {

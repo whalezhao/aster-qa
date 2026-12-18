@@ -5,6 +5,7 @@
 import { chromium } from 'playwright';
 import { PlaywrightAgent } from '@midscene/web/playwright/agent';
 import { playgroundForAgentFactory } from '@midscene/playground';
+import { z } from '@midscene/core';
 import { installExecutionCachePolicy } from './execution-cache-policy.mjs';
 
 // 模型请求直连：宿主机/容器注入的 HTTP_PROXY 可能指向没运行的本地代理，
@@ -53,6 +54,86 @@ function errorMessage(error) {
   return String(error.message || error.cause?.message || error);
 }
 
+// 与正式执行器 @midscene/web common/test-runner/nodes.mjs 的 gotoUrl 解析保持一致：
+// 绝对地址直接用；相对地址按当前页面地址补全；只允许 http/https。
+const SUPPORTED_WEB_PROTOCOLS = new Set(['http:', 'https:']);
+
+function resolveWebUrl(target, baseUrl) {
+  const trimmed = target.trim();
+  if (!trimmed) throw new TypeError('gotoUrl.url must not be blank.');
+  let resolved;
+  try {
+    resolved =
+      baseUrl === undefined ? new URL(trimmed) : new URL(trimmed, baseUrl);
+  } catch (error) {
+    throw new TypeError(
+      baseUrl === undefined
+        ? 'gotoUrl.url must be an absolute HTTP(S) URL.'
+        : 'gotoUrl.url is not a valid URL.',
+      { cause: error },
+    );
+  }
+  if (!SUPPORTED_WEB_PROTOCOLS.has(resolved.protocol)) {
+    throw new TypeError(
+      `gotoUrl.url does not support the ${resolved.protocol} protocol.`,
+    );
+  }
+  return resolved.toString();
+}
+
+function resolveGotoUrl(target, currentUrl) {
+  const trimmed = String(target ?? '').trim();
+  if (!trimmed) throw new TypeError('gotoUrl.url must not be blank.');
+  if (/^[a-z][a-z\d+.-]*:/i.test(trimmed)) {
+    return resolveWebUrl(trimmed, undefined);
+  }
+  if (!/^https?:\/\//i.test(currentUrl)) {
+    throw new TypeError(
+      `gotoUrl.url cannot resolve a relative URL from ${JSON.stringify(currentUrl)}. Use an absolute HTTP(S) URL for the first navigation or configure testRunner.baseURL.`,
+    );
+  }
+  return resolveWebUrl(trimmed, currentUrl);
+}
+
+function createGotoUrlAction(page) {
+  return {
+    name: 'QaGotoUrl',
+    description:
+      'Navigate the current page with gotoUrl semantics (relative URL, waitUntil, timeoutMs).',
+    paramSchema: z.object({
+      url: z.string(),
+      waitUntil: z
+        .enum([
+          'commit',
+          'domcontentloaded',
+          'load',
+          'networkidle',
+          'networkidle0',
+          'networkidle2',
+        ])
+        .optional(),
+      timeoutMs: z.number().positive().max(600000).optional(),
+    }),
+    sample: { url: 'https://example.com' },
+    call: async (param) => {
+      const waitUntil = param.waitUntil ?? 'domcontentloaded';
+      const timeoutMs = param.timeoutMs ?? 60000;
+      const url = resolveGotoUrl(param.url, page.url());
+      if (waitUntil === 'networkidle0' || waitUntil === 'networkidle2') {
+        throw new TypeError(
+          `Playwright does not support gotoUrl.waitUntil=${waitUntil}; use networkidle instead.`,
+        );
+      }
+      const response = await page.goto(url, { waitUntil, timeout: timeoutMs });
+      return {
+        url: page.url(),
+        status: response?.status() ?? null,
+        title: await page.title(),
+      };
+    },
+  };
+}
+
 async function shutdown() {
   await launched?.close().catch(() => {});
   await browser?.close().catch(() => {});
@@ -81,18 +162,19 @@ try {
   const page = await context.newPage();
   if (baseUrl) {
     await page
-      .goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 30000 })
+      .goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 60000 })
       .catch(() => {});
   }
 
   // 复用执行器的跨 run 缓存：同一项目里验证过的步骤第二次能命中
   const cacheDir = process.env.QA_CACHE_DIR;
+  const gotoUrlAction = createGotoUrlAction(page);
   const makeAgent = () =>
     installExecutionCachePolicy(
-      new PlaywrightAgent(
-        page,
-        cacheDir ? { cache: { id: 'default', cacheDir } } : undefined,
-      ),
+      new PlaywrightAgent(page, {
+        ...(cacheDir ? { cache: { id: 'default', cacheDir } } : {}),
+        customActions: [gotoUrlAction],
+      }),
     );
 
   // 用工厂而不是单个实例：UI 里取消/重启任务会销毁 agent，需要能重新创建

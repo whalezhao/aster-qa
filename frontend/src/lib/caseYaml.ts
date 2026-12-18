@@ -48,6 +48,83 @@ export function stepKindLabel(kind: string): string {
   return STEP_KIND_LABELS[kind] ?? kind;
 }
 
+function unquoteYamlScalar(raw: string): string {
+  const text = raw.trim();
+  if (!text) return '';
+  const quoted = text.match(/^(['"])([\s\S]*?)\1(?:\s+#.*)?$/);
+  if (quoted) return quoted[2];
+  return text.replace(/\s+#.*$/, '').trim();
+}
+
+function yamlFlowGotoUrl(text: string): string {
+  const inner = text.trim().replace(/^\{/, '').replace(/\}\s*$/, '');
+  const key = inner.match(/(?:^|,)\s*url\s*:\s*/);
+  if (!key) return '';
+  const rest = inner.slice((key.index ?? 0) + key[0].length);
+  if (rest[0] === '"' || rest[0] === "'") {
+    const end = rest.indexOf(rest[0], 1);
+    return end === -1 ? '' : rest.slice(1, end);
+  }
+  let depth = 0;
+  let raw = '';
+  for (const ch of rest) {
+    if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      if (depth === 0) break;
+      depth -= 1;
+    } else if (ch === ',' && depth === 0) break;
+    raw += ch;
+  }
+  return unquoteYamlScalar(raw);
+}
+
+/** 取 YAML 里第一个 gotoUrl 的真实地址，兼容标量、flow 对象和块对象三种写法。 */
+export function firstGotoUrl(yaml: string): string {
+  const lines = yaml.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const match = lines[i].match(/^(\s*)(?:-\s+)?gotoUrl\s*:\s*(.*)$/);
+    if (!match) continue;
+    const baseIndent = match[1].length;
+    const rest = match[2].replace(/^#.*$/, '').trim();
+    if (rest) {
+      return rest.startsWith('{')
+        ? yamlFlowGotoUrl(rest)
+        : unquoteYamlScalar(rest);
+    }
+    for (let j = i + 1; j < lines.length; j++) {
+      const next = lines[j];
+      if (!next.trim() || /^\s*#/.test(next)) continue;
+      const indent = next.match(/^\s*/)?.[0].length ?? 0;
+      if (indent <= baseIndent) break;
+      const urlMatch = next.match(/^\s*url\s*:\s*(.*)$/);
+      if (urlMatch) return unquoteYamlScalar(urlMatch[1]);
+    }
+  }
+  return '';
+}
+
+/** 调试入口页：解析用例里的 gotoUrl，替换 ${BASE_URL}，相对地址按环境 Base URL 补全。 */
+export function debugPageUrlFromYaml(
+  yaml: string | null | undefined,
+  base: string,
+): string {
+  const goto = yaml ? firstGotoUrl(yaml) : '';
+  if (!goto) return base;
+  const expanded = base
+    ? goto.split('${BASE_URL}').join(base).split('${{BASE_URL}}').join(base)
+    : goto;
+  if (/\$\{\{?[A-Za-z_][A-Za-z0-9_]*\}?\}/.test(expanded)) return '';
+  if (/^https?:\/\//i.test(expanded)) return expanded;
+  if (base && /^https?:\/\//i.test(base)) {
+    try {
+      return new URL(expanded, base).toString();
+    } catch {
+      return '';
+    }
+  }
+  return '';
+}
+
 export type StepOption = {
   cache?: boolean;
   deep?: boolean;

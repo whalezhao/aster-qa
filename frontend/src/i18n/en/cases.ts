@@ -190,6 +190,7 @@ export const cases: Record<string, string> = {
   已导出: 'Exported',
   还没有测试用例: 'No test cases yet',
   前置: 'Precondition',
+  前置步骤: 'Setup',
   清理: 'Cleanup',
   序号: 'No.',
   测试步骤: 'Test step',

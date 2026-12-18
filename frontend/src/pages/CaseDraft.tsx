@@ -55,6 +55,7 @@ import CaseTestTable from '../components/CaseTestTable';
 import StepYamlPanel from '../components/StepYamlPanel';
 import UnifiedDiff from '../components/UnifiedDiff';
 import {
+  debugPageUrlFromYaml,
   previewStepOptions,
   replaceStepBlock,
   type Step,
@@ -429,12 +430,7 @@ export default function CaseDraft() {
       debugEnvs.find((item) => item.is_default);
     const base = env?.base_url ?? '';
     // 用例自己的入口页（beforeEach 的 gotoUrl）优先，没有就用环境 Base URL
-    const goto = previewYaml?.match(/gotoUrl:\s*['"]?([^\s'"]+)/)?.[1] ?? '';
-    const pageUrl = goto
-      ? base
-        ? goto.split('${BASE_URL}').join(base)
-        : ''
-      : base;
+    const pageUrl = debugPageUrlFromYaml(previewYaml, base);
     const caseTitle = editing
       ? (existing?.name ?? '')
       : ((form.getFieldValue('name') as string | undefined) ?? '') ||
