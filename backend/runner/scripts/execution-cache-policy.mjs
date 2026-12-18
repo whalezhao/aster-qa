@@ -12,6 +12,8 @@
 
 const installedInterfaces = new WeakSet();
 const patchedTaskCaches = new WeakSet();
+// 只标记从 locate 缓存里读出来的 feature，显式 locateParam.xpath 不走过滤。
+const cachedLocateFeatures = new WeakSet();
 
 // 占比超过视口 20% 的元素通常是容器/整页，不适合作为点击目标的缓存定位。
 export const MAX_CACHEABLE_AREA_RATIO = 0.2;
@@ -72,6 +74,36 @@ async function readViewport(target) {
   return null;
 }
 
+async function readScrollPosition(target) {
+  if (typeof target.evaluateJavaScript !== 'function') return null;
+  try {
+    const position = await target.evaluateJavaScript(
+      '({ x: window.scrollX, y: window.scrollY })',
+    );
+    if (
+      position &&
+      Number.isFinite(position.x) &&
+      Number.isFinite(position.y)
+    ) {
+      return position;
+    }
+  } catch {
+    // 读不到滚动位置就不恢复，过滤本身仍可继续
+  }
+  return null;
+}
+
+async function restoreScrollPosition(target, position) {
+  if (!position || typeof target.evaluateJavaScript !== 'function') return;
+  try {
+    await target.evaluateJavaScript(
+      `window.scrollTo(${position.x}, ${position.y})`,
+    );
+  } catch {
+    // 页面已导航/关闭时恢复失败可忽略
+  }
+}
+
 async function filterUsableXpaths(target, rawXpaths) {
   const xpaths = Array.isArray(rawXpaths)
     ? rawXpaths.filter((item) => typeof item === 'string' && item.trim())
@@ -79,17 +111,23 @@ async function filterUsableXpaths(target, rawXpaths) {
   if (!xpaths.length) return [];
   if (typeof target.getElementInfoByXpath !== 'function') return [];
   const viewport = await readViewport(target);
-  const kept = [];
-  for (const xpath of xpaths) {
-    let info;
-    try {
-      info = await target.getElementInfoByXpath(xpath);
-    } catch {
-      continue;
+  // getElementInfoByXpath 对不可见元素会 scrollIntoView，校验前先记住滚动位置。
+  const scroll = await readScrollPosition(target);
+  try {
+    for (const xpath of xpaths) {
+      let info;
+      try {
+        info = await target.getElementInfoByXpath(xpath);
+      } catch {
+        continue;
+      }
+      // 命中第一个可用 xpath 就停，避免继续调用触发额外滚动。
+      if (isUsableCacheElement(info, viewport)) return [xpath];
     }
-    if (isUsableCacheElement(info, viewport)) kept.push(xpath);
+    return [];
+  } finally {
+    await restoreScrollPosition(target, scroll);
   }
-  return kept;
 }
 
 function disablePlanCache(taskCache) {
@@ -110,6 +148,17 @@ function disablePlanCache(taskCache) {
 
   // 双保险：即使调用方绕过了 cache.caches 的裁剪，也读不到/写不进 plan 记录。
   taskCache.matchPlanCache = () => undefined;
+  if (typeof taskCache.matchLocateCache === 'function') {
+    const original = taskCache.matchLocateCache.bind(taskCache);
+    taskCache.matchLocateCache = (prompt) => {
+      const record = original(prompt);
+      const cache = record?.cacheContent?.cache;
+      if (cache && typeof cache === 'object') {
+        cachedLocateFeatures.add(cache);
+      }
+      return record;
+    };
+  }
   if (typeof taskCache.updateOrAppendCacheRecord === 'function') {
     const original = taskCache.updateOrAppendCacheRecord.bind(taskCache);
     taskCache.updateOrAppendCacheRecord = (newRecord, cachedRecord) => {
@@ -137,7 +186,7 @@ function wrapInterface(target) {
     target.cacheFeatureForPoint = async function cacheFeatureForPoint(center, options) {
       const feature = await original.call(this, center, options);
       const usable = await filterUsableXpaths(this, feature?.xpaths);
-      if (!usable.length) return { ...(feature || {}), xpaths: [] };
+      if (!usable.length) return {};
       return { ...feature, xpaths: usable };
     };
   }
@@ -145,6 +194,10 @@ function wrapInterface(target) {
   if (typeof target.rectMatchesCacheFeature === 'function') {
     const original = target.rectMatchesCacheFeature;
     target.rectMatchesCacheFeature = async function rectMatchesCacheFeature(feature) {
+      // 显式 locateParam.xpath 也走这个方法，它不是缓存回放，必须原样交给 Midscene。
+      if (!cachedLocateFeatures.has(feature)) {
+        return original.call(this, feature);
+      }
       const xpaths = Array.isArray(feature?.xpaths) ? feature.xpaths : [];
       const usable = await filterUsableXpaths(this, xpaths);
       if (!usable.length) {

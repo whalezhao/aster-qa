@@ -23,6 +23,12 @@ function makeTaskCache() {
     matchPlanCache() {
       return { cacheUsable: true, cacheContent: this.cache.caches[0] };
     },
+    matchLocateCache(prompt) {
+      const record = this.cache.caches.find(
+        (item) => item.type === 'locate' && item.prompt === prompt,
+      );
+      return record ? { cacheUsable: true, cacheContent: record } : undefined;
+    },
     updateOrAppendCacheRecord(record, cachedRecord) {
       calls.push([record, cachedRecord]);
       if (!cachedRecord) this.cache.caches.push(record);
@@ -50,6 +56,8 @@ test('plan cache is never read or written after install', () => {
   installExecutionCachePolicy({ taskCache });
 
   assert.equal(taskCache.matchPlanCache('打开菜单'), undefined);
+  const locate = taskCache.matchLocateCache('三点图标');
+  assert.equal(locate.cacheContent.cache.xpaths[0], '//good');
 
   taskCache.updateOrAppendCacheRecord({
     type: 'plan',
@@ -118,6 +126,7 @@ function makeInterface(elements) {
       return { width: 1440, height: 900 };
     },
     async getElementInfoByXpath(xpath) {
+      seen.push({ type: 'info', xpath });
       const item = elements.get(xpath);
       if (item instanceof Error) throw item;
       return item;
@@ -128,10 +137,10 @@ function makeInterface(elements) {
         xpaths: [
           '/html/body/wujie-app[1]',
           '//form/button',
+          '//form/button/span',
           '//div/panel',
           '//missing',
           '//throws',
-          '//form/button/span',
         ],
       };
     },
@@ -180,10 +189,16 @@ test('cacheFeatureForPoint drops custom-element, oversized, missing and failing 
   installExecutionCachePolicy({ interface: iface });
 
   const feature = await iface.cacheFeatureForPoint([100, 110], { deepLocate: true });
-  assert.deepEqual(feature.xpaths, ['//form/button', '//form/button/span']);
+  assert.deepEqual(feature.xpaths, ['//form/button']);
+  const infoCalls = iface.seen.filter((item) => item.type === 'info');
+  // 找到第一个可用 xpath 就停止，不再继续评估后面的候选。
+  assert.deepEqual(
+    infoCalls.map((item) => item.xpath),
+    ['/html/body/wujie-app[1]', '//form/button'],
+  );
 });
 
-test('cacheFeatureForPoint returns empty xpaths when nothing is usable', async () => {
+test('cacheFeatureForPoint returns an empty feature when nothing is usable', async () => {
   const iface = makeInterface(
     new Map([
       [
@@ -198,33 +213,54 @@ test('cacheFeatureForPoint returns empty xpaths when nothing is usable', async (
   installExecutionCachePolicy({ interface: iface });
 
   const feature = await iface.cacheFeatureForPoint([500, 300]);
-  assert.deepEqual(feature.xpaths, []);
+  assert.deepEqual(feature, {});
 });
 
-test('rectMatchesCacheFeature only passes usable xpaths to the original implementation', async () => {
-  const iface = makeInterface(ELEMENTS);
-  installExecutionCachePolicy({ interface: iface });
+function makeCachedFeatureTaskCache(feature) {
+  return {
+    isCacheResultUsed: true,
+    cache: { caches: [] },
+    matchLocateCache() {
+      return { cacheUsable: true, cacheContent: { cache: feature } };
+    },
+  };
+}
 
-  const rect = await iface.rectMatchesCacheFeature({
+test('rectMatchesCacheFeature only passes usable xpaths to the original implementation for cached features', async () => {
+  const iface = makeInterface(ELEMENTS);
+  const feature = {
     xpaths: ['/html/body/wujie-app[1]', '//form/button', '//missing'],
     extra: 'keep-me',
-  });
+  };
+  const taskCache = makeCachedFeatureTaskCache(feature);
+  installExecutionCachePolicy({ taskCache, interface: iface });
+
+  const cacheEntry = taskCache.matchLocateCache('按钮').cacheContent.cache;
+  assert.equal(cacheEntry, feature);
+  const rect = await iface.rectMatchesCacheFeature(cacheEntry);
   assert.deepEqual(rect, { left: 10, top: 20, width: 120, height: 32 });
   const call = iface.seen.find((item) => item.type === 'rect');
   assert.deepEqual(call.feature, {
     xpaths: ['//form/button'],
     extra: 'keep-me',
   });
+  assert.equal(
+    iface.seen.filter((item) => item.type === 'info').length,
+    2,
+  );
 });
 
 test('rectMatchesCacheFeature throws when every cached xpath is rejected', async () => {
   const iface = makeInterface(ELEMENTS);
-  installExecutionCachePolicy({ interface: iface });
+  const feature = {
+    xpaths: ['/html/body/wujie-app[1]', '//div/panel', '//missing'],
+  };
+  const taskCache = makeCachedFeatureTaskCache(feature);
+  installExecutionCachePolicy({ taskCache, interface: iface });
 
+  const cacheEntry = taskCache.matchLocateCache('面板').cacheContent.cache;
   await assert.rejects(
-    iface.rectMatchesCacheFeature({
-      xpaths: ['/html/body/wujie-app[1]', '//div/panel', '//missing'],
-    }),
+    iface.rectMatchesCacheFeature(cacheEntry),
     /No usable cached xpath/,
   );
   // 原实现没有收到任何 xpath，因此不会返回错误元素的 rect
@@ -232,6 +268,53 @@ test('rectMatchesCacheFeature throws when every cached xpath is rejected', async
     iface.seen.filter((item) => item.type === 'rect').length,
     0,
   );
+});
+
+test('explicit locateParam.xpath bypasses cache filtering', async () => {
+  const iface = makeInterface(ELEMENTS);
+  installExecutionCachePolicy({ interface: iface });
+
+  const feature = { xpaths: ['/html/body/wujie-app[1]'] };
+  await iface.rectMatchesCacheFeature(feature);
+  const call = iface.seen.find((item) => item.type === 'rect');
+  assert.deepEqual(call.feature, feature);
+  // 显式路径没有经过缓存读取，不应额外调用 getElementInfoByXpath
+  assert.equal(
+    iface.seen.filter((item) => item.type === 'info').length,
+    0,
+  );
+});
+
+test('filtering restores page scroll position changed by getElementInfoByXpath', async () => {
+  const restored = [];
+  const iface = {
+    async size() {
+      return { width: 1440, height: 900 };
+    },
+    async evaluateJavaScript(script) {
+      if (script.includes('scrollX')) return { x: 5, y: 120 };
+      const match = /window\.scrollTo\(([^)]+)\)/.exec(script);
+      if (match) {
+        restored.push(match[1]);
+        return undefined;
+      }
+      return undefined;
+    },
+    async getElementInfoByXpath() {
+      return {
+        attributes: { htmlTagName: '<button>' },
+        rect: { left: 10, top: 10, width: 80, height: 30 },
+      };
+    },
+    async cacheFeatureForPoint() {
+      return { xpaths: ['//form/button', '//form/button/span'] };
+    },
+  };
+  installExecutionCachePolicy({ interface: iface });
+
+  const feature = await iface.cacheFeatureForPoint([10, 10]);
+  assert.deepEqual(feature, { xpaths: ['//form/button'] });
+  assert.deepEqual(restored, ['5, 120']);
 });
 
 test('isUsableCacheElement checks tag, dimensions and viewport ratio', () => {

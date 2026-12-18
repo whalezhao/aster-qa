@@ -556,16 +556,27 @@ def _find_reusable_session(
     states: list[tuple[int, int, list[dict]]],
     user_id: uuid.UUID,
     context_key: str | None,
+    environment_id: uuid.UUID | str | None = None,
+    base_url: str | None = None,
+    cache_dir: str | None = None,
 ) -> tuple[int, int, dict] | None:
-    """同一用户、同一用例还开着的会话：重复点调试时直接复用它。"""
+    """同一用户、同一用例、同一环境还开着的会话：重复点调试时直接复用它。
+
+    环境/调试 URL/缓存目录任一变化都不能复用：调试进程启动时就固定了
+    QA_CACHE_DIR、页面和登录态，复用旧会话会继续读写旧环境的缓存。
+    """
     if not context_key:
         return None
+    expected_env = str(environment_id) if environment_id is not None else None
     candidates: list[tuple[int, int, dict]] = []
     for index, port, slots in states:
         for slot in slots:
             if (
                 slot.get("owner") == str(user_id)
                 and slot.get("context") == context_key
+                and slot.get("environment_id") == expected_env
+                and slot.get("base_url") == base_url
+                and slot.get("cache_dir") == cache_dir
                 and slot.get("status") in ("starting", "ready")
                 and slot.get("id")
                 and slot.get("token")
@@ -752,7 +763,7 @@ async def create_playground_session(
         get_settings().runner_path,
         project.id,
         environment_id=env_row.id if env_row is not None else None,
-        base_url=env_base,
+        base_url=base_url,
     )
 
     payload = {
@@ -766,6 +777,7 @@ async def create_playground_session(
         "cacheDir": str(cache_dir),
         "context": body.context_key or None,
         "projectId": str(project.id),
+        "environmentId": str(env_row.id) if env_row is not None else None,
         "teamId": str(project.team_id),
     }
     public_host = _public_host(request)
@@ -773,7 +785,14 @@ async def create_playground_session(
     async with _pool_lock:
         states = await _pool_states()
 
-        reusable = _find_reusable_session(states, user.id, body.context_key)
+        reusable = _find_reusable_session(
+            states,
+            user.id,
+            body.context_key,
+            environment_id=env_row.id if env_row is not None else None,
+            base_url=base_url or None,
+            cache_dir=str(cache_dir),
+        )
         if reusable is not None:
             index, _port, slot = reusable
             return {
