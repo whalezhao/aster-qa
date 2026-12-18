@@ -23,6 +23,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.38',
+    date: '2026-12-18',
+    items: [
+      {
+        category: 'fix',
+        title: '修复「AI 修改用例」页修改标题保存后重新打开被还原',
+        description:
+          '在「AI 修改用例」页修改用例标题并保存后，重新打开页面标题不再被 YAML 里的旧标题覆盖还原：修改模式下标题以用例库中保存的用例名为准，刷新数据或 YAML 内容变化都不会覆盖用户正在编辑的标题；新建用例时仅在用户未手动改过标题时跟随 YAML 首条用例名；保存成功后同步更新用例缓存，重新打开页面即显示最新标题。',
+      },
+    ],
+  },
+  {
     version: '0.6.37',
     date: '2026-12-18',
     items: [
