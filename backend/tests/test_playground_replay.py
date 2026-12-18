@@ -272,6 +272,48 @@ cases:
     prompts = _replay_prompts(yaml_text, 0, 1)
     assert prompts[0]["type"] == "aiAct"
     assert prompts[0]["prompt"] == "按参考图操作"
+    assert "params" not in prompts[0]
+
+
+def test_dict_ai_tap_does_not_send_yaml_node_as_structured_params() -> None:
+    yaml_text = """
+cases:
+  - name: x
+    steps:
+      - aiTap:
+          prompt: 点击顶部“应用”按钮
+      - aiTap:
+          prompt: 点击保存按钮
+          options:
+            cacheable: true
+            xpath: //button[text()="保存"]
+"""
+    prompts = _replay_prompts(yaml_text, 0, 2)
+    assert [item["prompt"] for item in prompts] == [
+        "点击顶部“应用”按钮",
+        "点击保存按钮",
+    ]
+    assert all("params" not in item for item in prompts)
+
+
+def test_ai_input_dict_forwards_value_with_locate_prompt() -> None:
+    yaml_text = """
+cases:
+  - name: x
+    steps:
+      - aiInput:
+          prompt: 输入搜索关键词
+          value: 标准角色
+          options:
+            mode: replace
+"""
+    prompts = _replay_prompts(yaml_text, 0, 1)
+    assert prompts[0]["type"] == "aiInput"
+    assert prompts[0]["prompt"] == "输入搜索关键词"
+    assert prompts[0]["params"] == {
+        "value": "标准角色",
+        "locate": "输入搜索关键词",
+    }
 
 
 MULTI_CASE = """
