@@ -32,3 +32,4 @@ backend/assets/
 .qa-auth.json
 .tmp*
 frontend/.taste-skill/
+frontend/.test-build/

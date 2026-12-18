@@ -420,4 +420,70 @@ export const cases: Record<string, string> = {
   '环境「{name}」': 'Environment "{name}"',
   '检查通过，可以执行': 'All checks passed; you can run',
   '有阻断项，暂时不能执行': 'There are blocking issues; you cannot run yet',
+
+  // ---- 生命周期步骤与 Midscene YAML 支持项 ----
+  '所有用例前 · 执行一次': 'Once before all cases',
+  每条用例前: 'Before each case',
+  每条用例后: 'After each case',
+  '所有用例后 · 执行一次': 'Once after all cases',
+  '整份 YAML 只执行一次，在所有用例之前运行。适合初始化共享数据；gotoUrl 放在这里时整份只打开一次页面，后续用例共享页面状态。':
+    'Runs once for the whole YAML file, before all cases. Use it to initialize shared data; a gotoUrl here opens the page only once, and later cases share the page state.',
+  '每条用例开始前都会执行。这里写 gotoUrl 会重新打开页面并复位状态（登录态、弹窗、滚动位置等），让每条用例从干净的页面开始、互不影响。':
+    'Runs before every case. A gotoUrl here reopens the page and resets its state (login, dialogs, scroll position, etc.), so each case starts clean and independently.',
+  '每条用例结束后都会执行，适合清理本条用例产生的数据或关闭弹窗；用例失败时也会尝试执行。':
+    'Runs after every case; use it to clean up data created by that case or close dialogs. It still runs when the case fails.',
+  '整份 YAML 的所有用例结束后只执行一次，适合全局清理、导出日志或恢复环境状态。':
+    'Runs once after all cases in the YAML file. Use it for global cleanup, exporting logs or restoring the environment.',
+  '顶层字段（仅支持以下 5 个，其他顶层键会被拒绝）':
+    'Top-level fields (only these 5 are supported; other top-level keys are rejected)',
+  'cases[] 用例字段（仅支持以下 3 个）':
+    'cases[] fields (only these 3 are supported)',
+  步骤与配置项: 'Steps and configuration',
+  节点: 'Node',
+  字符串简写: 'String shorthand',
+  变量占位符: 'Variable placeholders',
+  平台扩展节点: 'Platform nodes',
+  '所有用例前执行一次': 'Runs once before all cases',
+  每条用例前执行: 'Runs before each case',
+  '用例列表（必需）': 'Case list (required)',
+  每条用例后执行: 'Runs after each case',
+  '所有用例后执行一次': 'Runs once after all cases',
+  '用例名称（必填）': 'Case name (required)',
+  '标签列表（可选）': 'Tag list (optional)',
+  '步骤列表（必填）': 'Step list (required)',
+  '每步恰好 1 个节点': 'Exactly 1 node per step',
+  'aiAct: 点击登录': 'aiAct: click sign-in',
+  '节点参数（如 cacheable）': 'Node options (e.g. cacheable)',
+  '整份 YAML 只执行一次，在所有用例之前运行。适合初始化共享数据；把 gotoUrl 放在这里时整份只打开一次页面，后续用例共享页面状态。':
+    'Runs once before all cases. Good for initializing shared data; putting gotoUrl here opens the page only once and later cases share the page state.',
+  '每条用例开始前都会执行。写 gotoUrl 会重新打开页面并复位状态，让用例之间互不影响；也适合准备本条用例的数据。':
+    'Runs before every case starts. A gotoUrl here reopens the page and resets its state, so cases do not affect each other; also useful for preparing data for the case.',
+  '必填且非空；每条用例只支持 name、tags、steps 三个字段。用例步骤与生命周期阶段共用同一套节点。':
+    'Required non-empty list; each case supports only name, tags and steps. Case steps and lifecycle phases share the same set of nodes.',
+  '每条用例结束后执行；适合清理本条用例的数据、关闭弹窗，用例失败时也会执行清理。':
+    'Runs after every case; use it to clean up that case or close dialogs. Cleanup still runs when a case fails.',
+  '整份 YAML 所有用例结束后只执行一次；适合全局清理、导出日志或恢复环境。':
+    'Runs once after all cases in the YAML file; use it for global cleanup, exporting logs or restoring the environment.',
+  '必填非空字符串；左侧气泡的用例标题和调试来源都取这个名称。':
+    'Required non-empty string; used as the case title on the left bubble and for debug source.',
+  '可选的非空字符串数组，用于筛选和分组，不影响执行顺序。':
+    'Optional non-empty string array for filtering and grouping; does not affect execution order.',
+  '必填非空列表；每一步只能写一个节点，例如 aiAct、aiAssert、gotoUrl 或平台扩展节点。':
+    'Required non-empty list; each step has exactly one node, e.g. aiAct, aiAssert, gotoUrl or a platform node.',
+  '每一步必须是 mapping 且只有一个 key（节点名，如 aiAct / aiAssert / aiWaitFor / gotoUrl / javascript / upload / download / apiRequest / dbAssert / capture）；写多个 key 会被 Midscene 解析器拒绝。':
+    'Each step must be a mapping with exactly one key (the node name, e.g. aiAct / aiAssert / aiWaitFor / gotoUrl / javascript / upload / download / apiRequest / dbAssert / capture). Multiple keys are rejected by the Midscene parser.',
+  '节点值可以直接写字符串简写，映射到该节点的文本字段（多数节点是 prompt，gotoUrl 是 url，aiKeyboardPress 是 keyName，javascript 是 script）；也可以在左侧「参数（YAML）」里直接改整步 YAML。':
+    'A node value can be a plain string shorthand mapped to the node text field (prompt for most nodes, url for gotoUrl, keyName for aiKeyboardPress, script for javascript). You can also edit the whole step YAML under Parameters (YAML) on the left.',
+  '写在节点值对象里的引擎元数据：$: { timeout: 30000, continue-on-error: true }。timeout 是单步超时毫秒数（正数），continue-on-error 表示失败后是否继续执行后续步骤。':
+    'Engine metadata inside the node value object: $: { timeout: 30000, continue-on-error: true }. timeout is the per-step timeout in milliseconds (positive number); continue-on-error controls whether later steps keep running after a failure.',
+  '节点自己的配置对象，例如 aiAct.options.cacheable / deepLocate / effort / context、aiWaitFor.options.timeoutMs；cacheable 必须写在 options 里，直接写在 aiAct 下会被忽略。':
+    'Node-specific configuration object, e.g. aiAct.options.cacheable / deepLocate / effort / context, aiWaitFor.options.timeoutMs. cacheable must live inside options; writing it directly under aiAct is ignored.',
+  'Midscene 会在解析时递归替换模板变量：${VAR} 引用项目/环境普通变量，${{SECRET}} 引用加密密钥变量，${BASE_URL} 是当前环境的 Base URL；在气泡上切换生命周期阶段不会改动这些占位符。':
+    'Midscene resolves template variables recursively: ${VAR} references a project/environment variable, ${{SECRET}} references an encrypted secret, ${BASE_URL} is the environment base URL. Switching lifecycle phases on a bubble leaves these placeholders untouched.',
+  '平台在执行器里额外注册的节点：apiRequest 发接口请求，dbAssert 比对数据库，capture 把页面/接口值记为变量，upload / download 处理当前环境的测试文件；生命周期阶段同样可用。':
+    'Extra nodes registered by the platform runner: apiRequest sends HTTP requests, dbAssert compares and captures database values, capture records a page/API value as a variable, upload/download handle environment test files. They also work in lifecycle phases.',
+  '仅支持 Midscene 1.18.2 的 native workflow 格式（beforeAll / beforeEach / cases / afterEach / afterAll）；旧版 tasks/flow 或混合格式会被 midscene-test 直接拒绝，未知顶层键与未知用例字段也会报错。':
+    'Only the Midscene 1.18.2 native workflow format (beforeAll / beforeEach / cases / afterEach / afterAll) is supported; legacy tasks/flow or mixed formats are rejected by midscene-test, and unknown top-level keys or case fields are errors.',
+  'Midscene 1.18.2 YAML 支持项': 'Midscene 1.18.2 YAML support',
+  '查看 Midscene YAML 支持项': 'View supported Midscene YAML fields and options',
 };

@@ -56,8 +56,10 @@ import StepYamlPanel from '../components/StepYamlPanel';
 import UnifiedDiff from '../components/UnifiedDiff';
 import {
   debugPageUrlFromYaml,
+  moveLifecycleStep,
   previewStepOptions,
   replaceStepBlock,
+  type LifecycleStep,
   type Step,
   type StepOption,
 } from '../lib/caseYaml';
@@ -115,6 +117,7 @@ export default function CaseDraft() {
   const [yaml, setYaml] = useState<string | null>(initial.yaml);
   const [input, setInput] = useState(initial.input);
   const [modelSteps, setModelSteps] = useState<CaseStep[] | null>(null);
+  const [modelLifecycle, setModelLifecycle] = useState<LifecycleStep[] | null>(null);
   const [modelTestCases, setModelTestCases] = useState<TestCaseDoc[] | null>(null);
   const [stepOpts, setStepOpts] = useState<Record<string, StepOption>>({});
   const chatSplit = useResizablePercent('qa-split-case-chat', 36, 24, 60, true);
@@ -253,6 +256,7 @@ export default function CaseDraft() {
   // 以当前 YAML 的解析结果为准：手工改过 YAML 后，上一轮模型返回的 steps 已经过期，
   // 继续优先用它会让气泡文字、用例名（cases[].name）和调试来源都停留在旧内容上。
   const steps = validation?.steps ?? modelSteps ?? [];
+  const lifecycle = validation?.lifecycle ?? modelLifecycle ?? [];
   const testCases = validation?.test_cases ?? modelTestCases ?? [];
   const previewYaml = useMemo(
     () => (yaml ? previewStepOptions(yaml, steps, stepOpts) : ''),
@@ -303,6 +307,7 @@ export default function CaseDraft() {
     if (res.yaml === '') {
       setYaml(null);
       setModelSteps([]);
+      setModelLifecycle([]);
       setModelTestCases([]);
       setStepOpts({});
       setDiff(null);
@@ -311,6 +316,7 @@ export default function CaseDraft() {
     } else if (res.yaml) {
       setYaml(res.yaml);
       setModelSteps(res.steps ?? []);
+      setModelLifecycle(res.lifecycle ?? []);
       setModelTestCases(res.test_cases ?? []);
       setStepOpts({});
       setDiff(res.diff ?? null);
@@ -816,6 +822,7 @@ export default function CaseDraft() {
                   <StepYamlPanel
                     yaml={previewYaml}
                     steps={steps}
+                    lifecycle={lifecycle}
                     options={stepOpts}
                     onOptionChange={(key, option) =>
                       setStepOpts((prev) => ({ ...prev, [key]: option }))
@@ -825,7 +832,16 @@ export default function CaseDraft() {
                     onDebugStep={(step) => openDebug(step)}
                     onReplaceStep={(step, text) =>
                       setYaml((prev) =>
-                        prev ? replaceStepBlock(prev, step, steps, text) : prev,
+                        prev
+                          ? replaceStepBlock(prev, step, steps, text, lifecycle)
+                          : prev,
+                      )
+                    }
+                    onChangeStepPhase={(step, phase) =>
+                      setYaml((prev) =>
+                        prev
+                          ? moveLifecycleStep(prev, step.phase, step.index, phase)
+                          : prev,
                       )
                     }
                     datasources={datasources}
@@ -834,6 +850,7 @@ export default function CaseDraft() {
                     onClearYaml={() => {
                       setYaml(null);
                       setModelSteps([]);
+                      setModelLifecycle([]);
                       setStepOpts({});
                       setDiff(null);
                     }}

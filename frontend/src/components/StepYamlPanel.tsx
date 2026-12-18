@@ -4,6 +4,7 @@ import {
   Collapse,
   Input,
   InputNumber,
+  Popover,
   Select,
   Space,
   Switch,
@@ -11,14 +12,23 @@ import {
   Tooltip,
   theme,
 } from 'antd';
-import { BugOutlined, DeleteOutlined } from '@ant-design/icons';
+import {
+  BugOutlined,
+  DeleteOutlined,
+  InfoCircleOutlined,
+} from '@ant-design/icons';
 import type { ProjectDataSource, ProjectFile } from '../api/types';
 import { t } from '../i18n';
 import {
+  LIFECYCLE_PHASES,
+  lifecycleKey,
   setStepImages,
   stepBlockText,
   stepKindLabel,
   yamlRows,
+  type EditableStep,
+  type LifecyclePhase,
+  type LifecycleStep,
   type Step,
   type StepOption,
 } from '../lib/caseYaml';
@@ -54,9 +64,148 @@ const STEP_COLORS = [
 /** YAML 行高（与 global.css 的 .qa-yaml-line 保持一致），块高度按行数算。 */
 const LINE_HEIGHT = 20;
 
+const LIFECYCLE_PHASE_SHORT: Record<LifecyclePhase, string> = {
+  beforeAll: '所有用例前 · 执行一次',
+  beforeEach: '每条用例前',
+  afterEach: '每条用例后',
+  afterAll: '所有用例后 · 执行一次',
+};
+
+const LIFECYCLE_PHASE_HELP: Record<LifecyclePhase, string> = {
+  beforeAll:
+    '整份 YAML 只执行一次，在所有用例之前运行。适合初始化共享数据；gotoUrl 放在这里时整份只打开一次页面，后续用例共享页面状态。',
+  beforeEach:
+    '每条用例开始前都会执行。这里写 gotoUrl 会重新打开页面并复位状态（登录态、弹窗、滚动位置等），让每条用例从干净的页面开始、互不影响。',
+  afterEach:
+    '每条用例结束后都会执行，适合清理本条用例产生的数据或关闭弹窗；用例失败时也会尝试执行。',
+  afterAll:
+    '整份 YAML 的所有用例结束后只执行一次，适合全局清理、导出日志或恢复环境状态。',
+};
+
+const LIFECYCLE_PHASE_COLORS: Record<LifecyclePhase, string> = {
+  beforeAll: '#c4b5fd',
+  beforeEach: '#7dd3fc',
+  afterEach: '#fdba74',
+  afterAll: '#6ee7b7',
+};
+
+type YamlRefItem = {
+  label: string;
+  /** true 表示 label 是 YAML 关键字，原样展示为代码；否则作为中文文案翻译 */
+  code?: boolean;
+  short: string;
+  help: string;
+};
+
+type YamlRefGroup = { title: string; items: YamlRefItem[] };
+
+/** Midscene 1.18.2 native workflow 实际支持的顶层字段、用例字段和步骤配置。 */
+const YAML_SUPPORT_GROUPS: YamlRefGroup[] = [
+  {
+    title: '顶层字段（仅支持以下 5 个，其他顶层键会被拒绝）',
+    items: [
+      {
+        label: 'beforeAll',
+        code: true,
+        short: '所有用例前执行一次',
+        help: '整份 YAML 只执行一次，在所有用例之前运行。适合初始化共享数据；把 gotoUrl 放在这里时整份只打开一次页面，后续用例共享页面状态。',
+      },
+      {
+        label: 'beforeEach',
+        code: true,
+        short: '每条用例前执行',
+        help: '每条用例开始前都会执行。写 gotoUrl 会重新打开页面并复位状态，让用例之间互不影响；也适合准备本条用例的数据。',
+      },
+      {
+        label: 'cases',
+        code: true,
+        short: '用例列表（必需）',
+        help: '必填且非空；每条用例只支持 name、tags、steps 三个字段。用例步骤与生命周期阶段共用同一套节点。',
+      },
+      {
+        label: 'afterEach',
+        code: true,
+        short: '每条用例后执行',
+        help: '每条用例结束后执行；适合清理本条用例的数据、关闭弹窗，用例失败时也会执行清理。',
+      },
+      {
+        label: 'afterAll',
+        code: true,
+        short: '所有用例后执行一次',
+        help: '整份 YAML 所有用例结束后只执行一次；适合全局清理、导出日志或恢复环境。',
+      },
+    ],
+  },
+  {
+    title: 'cases[] 用例字段（仅支持以下 3 个）',
+    items: [
+      {
+        label: 'name',
+        code: true,
+        short: '用例名称（必填）',
+        help: '必填非空字符串；左侧气泡的用例标题和调试来源都取这个名称。',
+      },
+      {
+        label: 'tags',
+        code: true,
+        short: '标签列表（可选）',
+        help: '可选的非空字符串数组，用于筛选和分组，不影响执行顺序。',
+      },
+      {
+        label: 'steps',
+        code: true,
+        short: '步骤列表（必填）',
+        help: '必填非空列表；每一步只能写一个节点，例如 aiAct、aiAssert、gotoUrl 或平台扩展节点。',
+      },
+    ],
+  },
+  {
+    title: '步骤与配置项',
+    items: [
+      {
+        label: '节点',
+        short: '每步恰好 1 个节点',
+        help: '每一步必须是 mapping 且只有一个 key（节点名，如 aiAct / aiAssert / aiWaitFor / gotoUrl / javascript / upload / download / apiRequest / dbAssert / capture）；写多个 key 会被 Midscene 解析器拒绝。',
+      },
+      {
+        label: '字符串简写',
+        short: 'aiAct: 点击登录',
+        help: '节点值可以直接写字符串简写，映射到该节点的文本字段（多数节点是 prompt，gotoUrl 是 url，aiKeyboardPress 是 keyName，javascript 是 script）；也可以在左侧「参数（YAML）」里直接改整步 YAML。',
+      },
+      {
+        label: '$',
+        code: true,
+        short: 'timeout / continue-on-error',
+        help: '写在节点值对象里的引擎元数据：$: { timeout: 30000, continue-on-error: true }。timeout 是单步超时毫秒数（正数），continue-on-error 表示失败后是否继续执行后续步骤。',
+      },
+      {
+        label: 'options',
+        code: true,
+        short: '节点参数（如 cacheable）',
+        help: '节点自己的配置对象，例如 aiAct.options.cacheable / deepLocate / effort / context、aiWaitFor.options.timeoutMs；cacheable 必须写在 options 里，直接写在 aiAct 下会被忽略。',
+      },
+      {
+        label: '变量占位符',
+        short: '${VAR} / ${{SECRET}} / ${BASE_URL}',
+        help: 'Midscene 会在解析时递归替换模板变量：${VAR} 引用项目/环境普通变量，${{SECRET}} 引用加密密钥变量，${BASE_URL} 是当前环境的 Base URL；在气泡上切换生命周期阶段不会改动这些占位符。',
+      },
+      {
+        label: '平台扩展节点',
+        short: 'apiRequest / dbAssert / capture / upload / download',
+        help: '平台在执行器里额外注册的节点：apiRequest 发接口请求，dbAssert 比对数据库，capture 把页面/接口值记为变量，upload / download 处理当前环境的测试文件；生命周期阶段同样可用。',
+      },
+    ],
+  },
+];
+
+const YAML_SUPPORT_NOTE =
+  '仅支持 Midscene 1.18.2 的 native workflow 格式（beforeAll / beforeEach / cases / afterEach / afterAll）；旧版 tasks/flow 或混合格式会被 midscene-test 直接拒绝，未知顶层键与未知用例字段也会报错。';
+
 interface Props {
   yaml: string;
   steps: Step[];
+  /** 顶层生命周期步骤（beforeAll / beforeEach / afterEach / afterAll） */
+  lifecycle?: LifecycleStep[];
   options: Record<string, StepOption>;
   onOptionChange: (key: string, option: StepOption) => void;
   /** 目录跳转后高亮的 key（case-{i} / step-{i}-{j}） */
@@ -64,8 +213,10 @@ interface Props {
   onSelectStep?: (key: string) => void;
   /** 带去调试台验证这个步骤 */
   onDebugStep?: (step: Step) => void;
-  /** 框架原生节点（aiQuery/aiTap/observe…）的通用 YAML 参数编辑 */
-  onReplaceStep?: (step: Step, text: string) => void;
+  /** 通用 YAML 参数编辑（框架原生节点与生命周期步骤） */
+  onReplaceStep?: (step: EditableStep, text: string) => void;
+  /** 在生命周期气泡上直接切换阶段（beforeAll/beforeEach/afterEach/afterAll） */
+  onChangeStepPhase?: (step: LifecycleStep, phase: LifecyclePhase) => void;
   datasources?: ProjectDataSource[];
   /** 当前调试环境的测试文件，用于步骤参考图 */
   files?: ProjectFile[];
@@ -78,12 +229,14 @@ interface Props {
 export default function StepYamlPanel({
   yaml,
   steps,
+  lifecycle = [],
   options,
   onOptionChange,
   highlightKey,
   onSelectStep,
   onDebugStep,
   onReplaceStep,
+  onChangeStepPhase,
   datasources = [],
   files = [],
   validation,
@@ -92,7 +245,10 @@ export default function StepYamlPanel({
   const { token } = theme.useToken();
   const stepSplit = useResizablePercent('qa-split-step-yaml', 52, 28, 72);
 
-  const rows = useMemo(() => yamlRows(yaml, steps), [yaml, steps]);
+  const rows = useMemo(
+    () => yamlRows(yaml, steps, lifecycle),
+    [yaml, steps, lifecycle],
+  );
   const caseCount = useMemo(
     () => new Set(steps.map((step) => step.case_index)).size,
     [steps],
@@ -104,7 +260,9 @@ export default function StepYamlPanel({
       rows.map((row) => {
         const stepKey = row.step
           ? `step-${row.step.case_index}-${row.step.index}`
-          : null;
+          : row.lifecycle
+            ? lifecycleKey(row.lifecycle)
+            : null;
         const key = stepKey ?? `row-${row.lines[0]?.no ?? 0}`;
         return {
           key,
@@ -116,14 +274,24 @@ export default function StepYamlPanel({
     [rows],
   );
 
-  const activeStepKey = highlightKey?.startsWith('step-') ? highlightKey : null;
+  const activeStepKey =
+    highlightKey?.startsWith('step-') || highlightKey?.startsWith('lifecycle-')
+      ? highlightKey
+      : null;
   const activeCaseKey = highlightKey?.startsWith('case-') ? highlightKey : null;
   const activeLineNos = useMemo(() => {
     const nos = new Set<number>();
     for (const row of rows) {
-      if (!row.step) continue;
-      const key = `step-${row.step.case_index}-${row.step.index}`;
-      if (key === activeStepKey || activeCaseKey === `case-${row.step.case_index}`) {
+      const key = row.step
+        ? `step-${row.step.case_index}-${row.step.index}`
+        : row.lifecycle
+          ? lifecycleKey(row.lifecycle)
+          : null;
+      if (!key) continue;
+      if (
+        key === activeStepKey ||
+        (row.step && activeCaseKey === `case-${row.step.case_index}`)
+      ) {
         row.lines.forEach((line) => nos.add(line.no));
       }
     }
@@ -188,8 +356,12 @@ export default function StepYamlPanel({
       const panelRect = panel.getBoundingClientRect();
       svg.setAttribute('viewBox', `0 0 ${panelRect.width} ${panelRect.height}`);
       group.replaceChildren();
-      // 只连真正的步骤气泡；前置配置、用例标题块不画线
-      box.querySelectorAll<HTMLElement>('[data-block-key^="step-"]').forEach((bubble) => {
+      // 只连步骤气泡与生命周期气泡；普通前置配置、用例标题块不画线
+      box
+        .querySelectorAll<HTMLElement>(
+          '[data-block-key^="step-"], [data-block-key^="lifecycle-"]',
+        )
+        .forEach((bubble) => {
         const key = bubble.dataset.blockKey;
         const target = key
           ? body.querySelector<HTMLElement>(`[data-yaml-key="${key}"]`)
@@ -291,12 +463,28 @@ export default function StepYamlPanel({
       <div className="qa-step-pane" style={{ flex: `0 0 ${stepSplit.percent}%` }}>
         <div className="qa-step-head">
           <span className="qa-step-yaml-title">{t('步骤')}</span>
-          <span className="qa-step-count">
-            {t('{cases} 个用例 · {steps} 步', {
-              cases: caseCount,
-              steps: steps.length,
-            })}
-          </span>
+          <Space size={4} align="center">
+            <span className="qa-step-count">
+              {t('{cases} 个用例 · {steps} 步', {
+                cases: caseCount,
+                steps: steps.length,
+              })}
+            </span>
+            <Popover
+              trigger="click"
+              placement="bottomLeft"
+              title={t('Midscene 1.18.2 YAML 支持项')}
+              content={<YamlSupportReference />}
+            >
+              <Button
+                type="text"
+                size="small"
+                className="qa-step-ref-btn"
+                icon={<InfoCircleOutlined />}
+                aria-label={t('查看 Midscene YAML 支持项')}
+              />
+            </Popover>
+          </Space>
         </div>
         <div
           ref={bubblesRef}
@@ -313,6 +501,58 @@ export default function StepYamlPanel({
           }}
         >
           {blocks.map(({ key, row, stepKey, minHeight }) => {
+            if (stepKey && row.lifecycle) {
+              const step = row.lifecycle;
+              const tone = LIFECYCLE_PHASE_COLORS[step.phase];
+              const active = activeStepKey === stepKey;
+              return (
+                <div
+                  key={key}
+                  id={stepKey}
+                  data-block-key={key}
+                  className={`qa-step-bubble is-lifecycle${active ? ' is-active' : ''}`}
+                  style={{ minHeight }}
+                  onClick={() => onSelectStep?.(stepKey)}
+                >
+                  <div className="qa-step-bubble-head">
+                    <Select
+                      className="qa-lifecycle-select"
+                      size="small"
+                      value={step.phase}
+                      options={LIFECYCLE_PHASES.map((phase) => ({
+                        value: phase,
+                        label: `${phase} · ${t(LIFECYCLE_PHASE_SHORT[phase])}`,
+                      }))}
+                      popupMatchSelectWidth={false}
+                      disabled={!onChangeStepPhase}
+                      onChange={(phase) =>
+                        onChangeStepPhase?.(step, phase as LifecyclePhase)
+                      }
+                    />
+                    <Tooltip title={t(LIFECYCLE_PHASE_HELP[step.phase])}>
+                      <InfoCircleOutlined className="qa-step-info" />
+                    </Tooltip>
+                    <span
+                      className="qa-step-kind"
+                      style={{ color: tone, background: `${tone}1f` }}
+                    >
+                      {stepKindLabel(step.kind)}
+                    </span>
+                    <span className="qa-step-ordinal">#{step.index + 1}</span>
+                  </div>
+                  <div className="qa-step-bubble-text">{step.text}</div>
+                  {onReplaceStep && (
+                    <StepRawEditor
+                      yaml={yaml}
+                      steps={steps}
+                      lifecycle={lifecycle}
+                      step={step}
+                      onApply={onReplaceStep}
+                    />
+                  )}
+                </div>
+              );
+            }
             if (stepKey && row.step) {
               const step = row.step;
               const opt = options[`${step.case_index}:${step.index}`] ?? {};
@@ -371,6 +611,7 @@ export default function StepYamlPanel({
                     <StepRawEditor
                       yaml={yaml}
                       steps={steps}
+                      lifecycle={lifecycle}
                       step={step}
                       onApply={onReplaceStep}
                     />
@@ -501,19 +742,50 @@ export default function StepYamlPanel({
   );
 }
 
-/** 框架原生节点的通用参数编辑：直接编辑该步骤的 YAML 片段。 */
+/** Midscene 1.18.2 YAML 支持项速查：点顶部信息图标打开，逐项悬停看含义与使用场景。 */
+function YamlSupportReference() {
+  return (
+    <div className="qa-yaml-ref">
+      {YAML_SUPPORT_GROUPS.map((group) => (
+        <div key={group.title} className="qa-yaml-ref-group">
+          <div className="qa-yaml-ref-group-title">{t(group.title)}</div>
+          {group.items.map((item) => (
+            <div key={item.label} className="qa-yaml-ref-row">
+              <span className="qa-yaml-ref-name">
+                {item.code ? (
+                  <code>{item.label}</code>
+                ) : (
+                  <span>{t(item.label)}</span>
+                )}
+                <Tooltip title={t(item.help)}>
+                  <InfoCircleOutlined className="qa-step-info" />
+                </Tooltip>
+              </span>
+              <span className="qa-yaml-ref-short">{t(item.short)}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+      <div className="qa-yaml-ref-note">{t(YAML_SUPPORT_NOTE)}</div>
+    </div>
+  );
+}
+
+/** 框架原生节点 / 生命周期步骤的通用参数编辑：直接编辑该步骤的 YAML 片段。 */
 function StepRawEditor({
   yaml,
   steps,
+  lifecycle = [],
   step,
   onApply,
 }: {
   yaml: string;
   steps: Step[];
-  step: Step;
-  onApply: (step: Step, text: string) => void;
+  lifecycle?: LifecycleStep[];
+  step: EditableStep;
+  onApply: (step: EditableStep, text: string) => void;
 }) {
-  const initial = stepBlockText(yaml, step, steps);
+  const initial = stepBlockText(yaml, step, steps, lifecycle);
   const [text, setText] = useState(initial);
   useEffect(() => {
     setText(initial);

@@ -72,6 +72,7 @@ export default function CaseEditor() {
           case_count: 0,
           steps: [],
           test_cases: [],
+          lifecycle: [],
         });
       } finally {
         setValidating(false);

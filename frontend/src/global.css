@@ -2517,6 +2517,99 @@ html[data-theme='dark'] .qa-step-bubble > .ant-space {
   font-size: 12px;
 }
 
+.qa-step-info {
+  flex: none;
+  font-size: 12px;
+  color: #98a1b6;
+  cursor: help;
+}
+
+.qa-step-info:hover {
+  color: #1677ff;
+}
+
+.qa-step-ref-btn {
+  padding-inline: 4px;
+  color: #98a1b6;
+}
+
+.qa-step-bubble.is-lifecycle {
+  border-left: 3px solid rgba(196, 181, 253, 0.9);
+  background: rgba(250, 248, 255, 0.9);
+}
+
+html[data-theme='dark'] .qa-step-bubble.is-lifecycle {
+  background: rgba(48, 44, 70, 0.8);
+}
+
+.qa-lifecycle-select {
+  min-width: 150px;
+}
+
+.qa-lifecycle-select .ant-select-selector {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.qa-yaml-ref {
+  width: 420px;
+  max-width: 70vw;
+  max-height: 60vh;
+  overflow-y: auto;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.qa-yaml-ref-group + .qa-yaml-ref-group {
+  margin-top: 10px;
+}
+
+.qa-yaml-ref-group-title {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.qa-yaml-ref-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.qa-yaml-ref-name {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.qa-yaml-ref-name code {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(128, 140, 180, 0.14);
+  font-size: 11px;
+}
+
+.qa-yaml-ref-short {
+  color: #6b7280;
+  text-align: right;
+  word-break: break-word;
+}
+
+.qa-yaml-ref-note {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(128, 140, 180, 0.26);
+  color: #6b7280;
+}
+
+html[data-theme='dark'] .qa-yaml-ref-short,
+html[data-theme='dark'] .qa-yaml-ref-note {
+  color: #98a1b6;
+}
+
 .qa-step-yaml {
   display: flex;
   min-width: 0;
