@@ -81,3 +81,4 @@ jobs:
       - run: node --check scripts/report-to-markdown.mjs
       - run: node --check scripts/merge-reports.mjs
       - run: node --check scripts/lib/report-v2.mjs
+      - run: node --test scripts/patch-playground.test.mjs

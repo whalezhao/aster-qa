@@ -402,6 +402,7 @@ export default function DebugModal({
         if (data.status === 'start') {
           setPrefixStopped(false);
           setStopping(false);
+          setPrefixError(null);
         }
         if (data.status === 'stopped') setStopping(false);
         setPromptProgress((prev) => ({
@@ -425,7 +426,7 @@ export default function DebugModal({
           return;
         }
         setResumeFrom(null);
-        if (data.error) setPrefixError(data.error);
+        setPrefixError(data.error || null);
         const current = sessionRef.current;
         if (current && !completionSent.current) {
           completionSent.current = true;
@@ -704,7 +705,13 @@ export default function DebugModal({
                               style={{ padding: 0, height: 20 }}
                               onClick={() =>
                                 iframeRef.current?.contentWindow?.postMessage(
-                                  { type: 'qa-exec', item, index },
+                                  {
+                                    type: 'qa-exec',
+                                    item,
+                                    index,
+                                    continueRemaining:
+                                      state?.status === 'fail',
+                                  },
                                   '*',
                                 )
                               }
