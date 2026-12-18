@@ -4,6 +4,7 @@ import {
   Collapse,
   Input,
   InputNumber,
+  Popconfirm,
   Popover,
   Select,
   Space,
@@ -201,6 +202,49 @@ const YAML_SUPPORT_GROUPS: YamlRefGroup[] = [
 const YAML_SUPPORT_NOTE =
   '仅支持 Midscene 1.18.2 的 native workflow 格式（beforeAll / beforeEach / cases / afterEach / afterAll）；旧版 tasks/flow 或混合格式会被 midscene-test 直接拒绝，未知顶层键与未知用例字段也会报错。';
 
+/** 步骤气泡上的删除入口：二次确认后删除步骤及右侧 YAML 节点块。 */
+function RemoveStepButton({
+  onConfirm,
+  disabled,
+  disabledReason,
+}: {
+  onConfirm: () => void;
+  disabled?: boolean;
+  disabledReason?: string;
+}) {
+  const button = (
+    <Button
+      className="qa-step-delete"
+      size="small"
+      type="text"
+      danger
+      icon={<DeleteOutlined />}
+      disabled={disabled}
+      aria-label={t('删除步骤')}
+      onClick={(event) => event.stopPropagation()}
+    />
+  );
+  if (disabled) {
+    return (
+      <Tooltip title={disabledReason}>
+        <span className="qa-step-delete-wrap">{button}</span>
+      </Tooltip>
+    );
+  }
+  return (
+    <Popconfirm
+      title={t('删除这个步骤？')}
+      description={t('右侧 YAML 中对应的节点块会一并删除。')}
+      okText={t('删除')}
+      cancelText={t('取消')}
+      okButtonProps={{ danger: true }}
+      onConfirm={onConfirm}
+    >
+      {button}
+    </Popconfirm>
+  );
+}
+
 interface Props {
   yaml: string;
   steps: Step[];
@@ -215,6 +259,8 @@ interface Props {
   onDebugStep?: (step: Step) => void;
   /** 通用 YAML 参数编辑（框架原生节点与生命周期步骤） */
   onReplaceStep?: (step: EditableStep, text: string) => void;
+  /** 删除步骤，同时删除右侧 YAML 中对应的节点块 */
+  onRemoveStep?: (step: EditableStep) => void;
   /** 在生命周期气泡上直接切换阶段（beforeAll/beforeEach/afterEach/afterAll） */
   onChangeStepPhase?: (step: LifecycleStep, phase: LifecyclePhase) => void;
   datasources?: ProjectDataSource[];
@@ -236,6 +282,7 @@ export default function StepYamlPanel({
   onSelectStep,
   onDebugStep,
   onReplaceStep,
+  onRemoveStep,
   onChangeStepPhase,
   datasources = [],
   files = [],
@@ -253,6 +300,13 @@ export default function StepYamlPanel({
     () => new Set(steps.map((step) => step.case_index)).size,
     [steps],
   );
+  const caseStepCounts = useMemo(() => {
+    const counts = new Map<number, number>();
+    for (const step of steps) {
+      counts.set(step.case_index, (counts.get(step.case_index) ?? 0) + 1);
+    }
+    return counts;
+  }, [steps]);
 
   // 左气泡和右 YAML 用同一份分块：每块高度至少是它包含的 YAML 行数 × 行高
   const blocks = useMemo(
@@ -539,6 +593,13 @@ export default function StepYamlPanel({
                       {stepKindLabel(step.kind)}
                     </span>
                     <span className="qa-step-ordinal">#{step.index + 1}</span>
+                    {onRemoveStep && (
+                      <span className="qa-step-bubble-head-right">
+                        <RemoveStepButton
+                          onConfirm={() => onRemoveStep(step)}
+                        />
+                      </span>
+                    )}
                   </div>
                   <div className="qa-step-bubble-text">{step.text}</div>
                   {onReplaceStep && (
@@ -588,6 +649,17 @@ export default function StepYamlPanel({
                         >
                           {t('调试')}
                         </Button>
+                      )}
+                      {onRemoveStep && (
+                        <RemoveStepButton
+                          onConfirm={() => onRemoveStep(step)}
+                          disabled={
+                            (caseStepCounts.get(step.case_index) ?? 0) <= 1
+                          }
+                          disabledReason={t(
+                            '每条用例至少保留一个步骤；如需删除请直接修改右侧 YAML',
+                          )}
+                        />
                       )}
                     </span>
                   </div>

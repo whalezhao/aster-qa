@@ -5,6 +5,7 @@ import {
   moveLifecycleStep,
   stepBlockText,
   replaceStepBlock,
+  removeStepBlock,
   previewStepOptions,
 } from '../.test-build/lib/caseYaml.js';
 
@@ -331,6 +332,151 @@ cases:
   assert.equal(moveLifecycleStep(yaml, 'beforeEach', 0, 'beforeEach'), yaml);
   assert.equal(moveLifecycleStep(yaml, 'beforeEach', 9, 'beforeAll'), yaml);
   assert.equal(moveLifecycleStep(yaml, 'afterEach', 0, 'beforeAll'), yaml);
+});
+
+test('removeStepBlock deletes a regular step and keeps YAML aligned', () => {
+  const removed = removeStepBlock(fullYaml, steps[0], steps, lifecycle);
+  assert.equal(
+    removed,
+    fullYaml.replace('      - aiAct: 打开登录页\n', ''),
+  );
+  assert.doesNotMatch(removed, /打开登录页/);
+  assert.match(removed, /- name: 登录成功/);
+  assert.match(removed, /- aiAssert: 看到首页/);
+  assert.match(removed, /gotoUrl: \$\{BASE_URL\}/);
+  assert.match(removed, /asset:REF/);
+
+  // 删掉后剩余步骤重新编号，气泡与 YAML 节点仍一一对齐、行号刷新
+  const remaining = [
+    { ...steps[1], index: 0 },
+    steps[2],
+  ];
+  const rows = yamlRows(removed, remaining, lifecycle);
+  const caseRows = rows.filter((row) => row.step);
+  assert.deepEqual(
+    caseRows.map((row) => [row.step.case_index, row.step.index, row.lines[0].text]),
+    [
+      [0, 0, '      - aiAssert: 看到首页'],
+      [1, 0, '      - aiAct:'],
+    ],
+  );
+  assert.deepEqual(
+    rows.flatMap((row) => row.lines.map((line) => line.text)),
+    removed.split('\n'),
+  );
+  assert.deepEqual(
+    rows.flatMap((row) => row.lines.map((line) => line.no)),
+    removed.split('\n').map((_, i) => i + 1),
+  );
+});
+
+test('removeStepBlock deletes a nested multiline node as a whole block', () => {
+  const yaml = `cases:
+  - name: 搜索结果
+    steps:
+      - aiAct:
+          prompt:
+            prompt: 按参考图操作 \${KEYWORD}
+            images:
+              - name: REF
+                url: asset:REF
+          timeout: 10000
+      - aiAssert: 搜索完成`;
+  const nestedSteps = [
+    {
+      case: '搜索结果',
+      case_index: 0,
+      index: 0,
+      kind: 'aiAct',
+      text: '按参考图操作',
+    },
+    {
+      case: '搜索结果',
+      case_index: 0,
+      index: 1,
+      kind: 'aiAssert',
+      text: '搜索完成',
+    },
+  ];
+  const removed = removeStepBlock(yaml, nestedSteps[0], nestedSteps);
+  assert.equal(
+    removed,
+    `cases:
+  - name: 搜索结果
+    steps:
+      - aiAssert: 搜索完成`,
+  );
+});
+
+test('removeStepBlock deletes a lifecycle step and drops an emptied phase header', () => {
+  const removed = removeStepBlock(fullYaml, lifecycle[1], steps, lifecycle);
+  assert.equal(
+    removed,
+    fullYaml.replace('beforeEach:\n  - aiAct: 准备登录数据\n\n', ''),
+  );
+  assert.doesNotMatch(removed, /beforeEach:/);
+  assert.match(removed, /beforeAll:\n  - gotoUrl: \$\{BASE_URL\}/);
+  assert.match(removed, /afterEach:/);
+  assert.match(removed, /afterAll:/);
+
+  // 阶段内还有别的步骤时只删当前步，阶段头保留
+  const multiYaml = `beforeEach:
+  - aiAct: 第一条
+  - aiAct: 第二条
+cases:
+  - name: A
+    steps:
+      - aiAct: x`;
+  const multiLifecycle = [
+    { phase: 'beforeEach', index: 0, kind: 'aiAct', text: '第一条' },
+    { phase: 'beforeEach', index: 1, kind: 'aiAct', text: '第二条' },
+  ];
+  const oneStep = [{ case: 'A', case_index: 0, index: 0, kind: 'aiAct', text: 'x' }];
+  assert.equal(
+    removeStepBlock(multiYaml, multiLifecycle[0], oneStep, multiLifecycle),
+    `beforeEach:
+  - aiAct: 第二条
+cases:
+  - name: A
+    steps:
+      - aiAct: x`,
+  );
+});
+
+test('removeStepBlock refuses to empty a case steps list', () => {
+  const yaml = `cases:
+  - name: A
+    steps:
+      - aiAct: x`;
+  const oneStep = [{ case: 'A', case_index: 0, index: 0, kind: 'aiAct', text: 'x' }];
+  assert.equal(removeStepBlock(yaml, oneStep[0], oneStep), yaml);
+});
+
+test('removeStepBlock preserves comments, indentation and placeholders around the block', () => {
+  const yaml = `# 顶部注释
+cases:
+  - name: A
+    steps:
+      # 保留的步骤注释
+      - aiAct: 打开 \${BASE_URL}
+        timeout: 5000
+      - aiAssert: 看到 \${{TOKEN}}
+      # 尾部注释
+`;
+  const caseSteps = [
+    { case: 'A', case_index: 0, index: 0, kind: 'aiAct', text: '打开 ${BASE_URL}' },
+    { case: 'A', case_index: 0, index: 1, kind: 'aiAssert', text: '看到 ${{TOKEN}}' },
+  ];
+  assert.equal(
+    removeStepBlock(yaml, caseSteps[0], caseSteps),
+    `# 顶部注释
+cases:
+  - name: A
+    steps:
+      # 保留的步骤注释
+      - aiAssert: 看到 \${{TOKEN}}
+      # 尾部注释`,
+  );
 });
 
 test('previewStepOptions keeps following sections intact', () => {

@@ -919,6 +919,86 @@ export function replaceStepBlock(
   return lines.join('\n');
 }
 
+/** 删除步骤时，找出该行块在 lines 中的半开区间 [start, end)，含更深缩进的子行。 */
+function removableBlock(
+  row: YamlRow,
+  lines: string[],
+): { start: number; end: number } | null {
+  if (!row.lines.length) return null;
+  const start = row.lines[0].no - 1;
+  const anchorIndent = indentWidth(lines[start] ?? '');
+  const limit = row.lines[row.lines.length - 1].no;
+  let end = start + 1;
+  while (end < limit) {
+    const line = lines[end];
+    if (!line.trim()) {
+      end++;
+      continue;
+    }
+    if (indentWidth(line) <= anchorIndent) break;
+    end++;
+  }
+  while (end > start + 1 && !lines[end - 1].trim()) end--;
+  return { start, end };
+}
+
+/**
+ * 删除一个步骤及其在 YAML 中的整个节点块（含嵌套子行）。
+ * 只搬原始行、不重新序列化，缩进、注释、其他步骤、用例名和变量占位符原样保留。
+ * 用例只剩这一步时返回原文（不能把 steps 删空）；生命周期阶段只剩这一步时
+ * 连同 `phase:` 头一起删掉（空头会被 Midscene 判为非数组）；无法安全识别格式时返回原文。
+ */
+export function removeStepBlock(
+  yaml: string,
+  step: EditableStep,
+  steps: Step[],
+  lifecycle: LifecycleStep[] = [],
+): string {
+  const lines = yaml.replace(/\n+$/, '').split('\n');
+  const rows = yamlRows(yaml, steps, lifecycle);
+  if ('phase' in step) {
+    const row = rows.find(
+      (item) =>
+        item.lifecycle?.phase === step.phase &&
+        item.lifecycle?.index === step.index,
+    );
+    if (!row) return yaml;
+    const block = removableBlock(row, lines);
+    if (!block) return yaml;
+    const section = topSections(lines).find((item) => item.key === step.phase);
+    if (!section) return yaml;
+    const remaining = lifecycle.filter(
+      (item) => item.phase === step.phase && item.index !== step.index,
+    ).length;
+    lines.splice(block.start, block.end - block.start);
+    if (remaining === 0) {
+      lines.splice(section.header, 1);
+      while (
+        section.header < lines.length &&
+        lines[section.header].trim() === ''
+      ) {
+        lines.splice(section.header, 1);
+      }
+    }
+    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+    return lines.join('\n');
+  }
+  const row = rows.find(
+    (item) =>
+      item.step?.case_index === step.case_index &&
+      item.step?.index === step.index,
+  );
+  if (!row) return yaml;
+  const caseSteps = steps.filter(
+    (item) => item.case_index === step.case_index,
+  );
+  if (caseSteps.length <= 1) return yaml;
+  const block = removableBlock(row, lines);
+  if (!block) return yaml;
+  lines.splice(block.start, block.end - block.start);
+  return lines.join('\n');
+}
+
 const LIFECYCLE_TOP_ORDER = [
   'beforeAll',
   'beforeEach',
