@@ -56,6 +56,11 @@ export async function deleteEnvironment(id: string): Promise<void> {
   await http.delete(`/api/environments/${id}`);
 }
 
+/** 清除该环境的 AI 执行缓存（不影响其他环境）。 */
+export async function clearEnvironmentExecutionCache(id: string): Promise<void> {
+  await http.delete(`/api/environments/${id}/execution-cache`);
+}
+
 export async function setEnvironmentVariables(
   id: string,
   variables: EnvironmentVariableInput[],

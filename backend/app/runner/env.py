@@ -30,6 +30,7 @@ def build_env(
     proxy_url: str | None = None,
     flow_inputs: dict | None = None,
     base_url: str | None = None,
+    environment_id: uuid.UUID | None = None,
 ) -> dict[str, str]:
     """组装子进程环境。
 
@@ -60,7 +61,14 @@ def build_env(
     # 缓存目录不能跟着 MIDSCENE_RUN_DIR 走，否则每次执行都是冷缓存。
     # 调试试跑可以按次关掉：读不到就既不读旧结果，也不会写坏共享缓存。
     if cache:
-        env["QA_CACHE_DIR"] = str(staging.shared_cache_dir(runner_root, project_id))
+        env["QA_CACHE_DIR"] = str(
+            staging.shared_cache_dir(
+                runner_root,
+                project_id,
+                environment_id=environment_id,
+                base_url=base_url,
+            )
+        )
     else:
         env.pop("QA_CACHE_DIR", None)
     env.setdefault("HEADLESS", "true")

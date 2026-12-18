@@ -125,6 +125,8 @@ export const cases: Record<string, string> = {
   '可留空，例如：调整登录失败断言':
     'Optional, e.g. adjusted sign-in failure assertions',
   缓存: 'Cache',
+  '仅纯导航或静态元素点击可开；读取或操作会变化的数据、验证动态结果时必须关闭':
+    'Enable only for pure navigation or static element clicks; turn off when reading/acting on changing data or verifying dynamic results',
   深度定位: 'Deep locate',
   '超时 ms（默认 15000）': 'Timeout ms (default 15000)',
   '失败文案（可选）': 'Failure message (optional)',

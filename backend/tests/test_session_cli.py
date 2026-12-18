@@ -87,6 +87,54 @@ def test_session_cli_omits_storage_state_unless_requested(monkeypatch, tmp_path)
     assert result == {"ok": True, "error": None, "storageState": None}
 
 
+def test_session_cli_forwards_environment_id_for_cache_scope(monkeypatch, tmp_path):
+    calls = _patch_runner(
+        monkeypatch, tmp_path, ok=True, error=None, storage=STORAGE
+    )
+    environment_id = uuid.uuid4()
+
+    asyncio.run(
+        session_cli._run(
+            _payload(tmp_path, environmentId=str(environment_id))
+        )
+    )
+    assert calls[0]["environment_id"] == environment_id
+
+    asyncio.run(session_cli._run(_payload(tmp_path)))
+    assert calls[1]["environment_id"] is None
+
+
+def test_login_runner_sends_environment_id_in_payload(monkeypatch):
+    monkeypatch.setattr(pg, "_pool_members", lambda: [(5801, 19000)])
+    received = []
+
+    async def fake_control(port, method, path, payload=None, timeout=60):
+        received.append(payload)
+        return {"ok": True, "error": None, "storageState": STORAGE}
+
+    monkeypatch.setattr(pg, "_call_control", fake_control)
+    environment_id = uuid.uuid4()
+    runner = pg._LoginRunner(
+        project_id=uuid.uuid4(),
+        base_url="https://qa.example.com",
+        proxy=None,
+        plain_vars={},
+        secret_vars={},
+        model_env={},
+        data_sources={},
+        timeout_seconds=240,
+        environment_id=environment_id,
+    )
+    case = SimpleNamespace(id=uuid.uuid4(), yaml_content="cases: []")
+
+    ok, _error = asyncio.run(
+        runner(case=case, session_state=None, save_path=None)
+    )
+
+    assert ok is True
+    assert received[0]["environmentId"] == str(environment_id)
+
+
 def test_login_runner_keeps_partial_storage_before_reporting_failure(
     monkeypatch, tmp_path
 ):

@@ -469,6 +469,7 @@ function runLoginCase(payload) {
     dataSources: payload.dataSources || {},
     proxy: payload.proxy || null,
     projectId: payload.projectId || null,
+    environmentId: payload.environmentId || null,
     storageStatePath,
     savePath: payload.wantStorage ? savePath : null,
     wantStorage: Boolean(payload.wantStorage),

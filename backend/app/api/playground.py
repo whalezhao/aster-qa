@@ -187,8 +187,10 @@ class _LoginRunner:
         model_env: dict[str, str],
         data_sources: dict[str, dict],
         timeout_seconds: float,
+        environment_id: uuid.UUID | None = None,
     ) -> None:
         self.project_id = project_id
+        self.environment_id = environment_id
         self.base_url = base_url
         self.proxy = proxy
         self.plain_vars = plain_vars
@@ -210,6 +212,9 @@ class _LoginRunner:
             "caseId": str(case.id),
             "caseYaml": case.yaml_content,
             "projectId": str(self.project_id),
+            "environmentId": (
+                str(self.environment_id) if self.environment_id is not None else None
+            ),
             "baseUrl": self.base_url,
             "variables": self.plain_vars,
             "secretEnv": self.secret_vars,
@@ -661,6 +666,7 @@ async def _prepare_storage_state(
         model_env=_model_env(model_config),
         data_sources=await load_environment_data_sources(db, env_row.id),
         timeout_seconds=settings.playground_session_prepare_seconds,
+        environment_id=env_row.id,
     )
     path, _refreshed, error = await ensure_session(
         db=db,
@@ -743,7 +749,10 @@ async def create_playground_session(
 
     file_rows = await _file_payload(db, env_row, prompts)
     cache_dir = staging.shared_cache_dir(
-        get_settings().runner_path, project.id
+        get_settings().runner_path,
+        project.id,
+        environment_id=env_row.id if env_row is not None else None,
+        base_url=env_base,
     )
 
     payload = {

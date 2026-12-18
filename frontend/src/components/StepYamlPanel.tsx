@@ -673,7 +673,9 @@ function StepOptions({
       {step.kind === 'aiAct' && (
         <Space size={8} wrap>
           <span style={{ fontSize: 11 }}>
-            {t('缓存')}{' '}
+            <Tooltip title={t('仅纯导航或静态元素点击可开；读取或操作会变化的数据、验证动态结果时必须关闭')}>
+              <span>{t('缓存')}</span>
+            </Tooltip>{' '}
             <Switch
               size="small"
               checked={value.cache ?? step.cacheable ?? false}

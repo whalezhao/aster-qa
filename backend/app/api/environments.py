@@ -29,6 +29,7 @@ from ..models import (
 )
 from ..project_files import resolve_storage_path
 from ..runner import session as session_mod
+from ..runner import staging as staging_mod
 from ..schemas import (
     EnvironmentIn,
     EnvironmentOut,
@@ -381,12 +382,29 @@ async def delete_environment(
     await db.delete(env)
     await db.commit()
     session_mod.remove_session(settings.runner_path, project.id, environment_id)
+    staging_mod.remove_execution_cache(
+        settings.runner_path, project.id, environment_id
+    )
     for path in file_paths:
         path.unlink(missing_ok=True)
         try:
             path.parent.rmdir()
         except OSError:
             pass
+
+
+@router.delete(
+    "/api/environments/{environment_id}/execution-cache",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def clear_execution_cache(
+    environment_id: uuid.UUID, user: CurrentUser, db: DbSession
+) -> None:
+    """清除该环境的执行缓存（只删 <project>/<environment>，不影响其他环境）。"""
+    env, project = await _require_env(db, environment_id, user, "admin")
+    staging_mod.remove_execution_cache(
+        get_settings().runner_path, project.id, env.id
+    )
 
 
 @router.put(
