@@ -494,7 +494,12 @@ export default function EnvironmentsCard({ projectId }: { projectId: string }) {
                   description={t('仅删除该环境的执行缓存，其他环境不受影响；下次执行会重新定位元素。')}
                   onConfirm={() => clearCache.mutate(row.id)}
                 >
-                  <Button size="small" loading={clearCache.isPending}>
+                  <Button
+                    size="small"
+                    loading={
+                      clearCache.isPending && clearCache.variables === row.id
+                    }
+                  >
                     {t('清除缓存')}
                   </Button>
                 </Popconfirm>
