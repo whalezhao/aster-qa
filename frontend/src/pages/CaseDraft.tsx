@@ -56,11 +56,14 @@ import StepYamlPanel from '../components/StepYamlPanel';
 import UnifiedDiff from '../components/UnifiedDiff';
 import {
   debugPageUrlFromYaml,
+  guessCaseName,
+  initialCaseName,
   lifecycleKey,
   moveLifecycleStep,
   previewStepOptions,
   removeStepBlock,
   replaceStepBlock,
+  yamlCaseName,
   type EditableStep,
   type LifecycleStep,
   type Step,
@@ -79,12 +82,6 @@ const EXAMPLES = [
   '测试搜索：搜索关键词 zzz_not_exist，应该显示空结果提示',
   '测试新增：在表单里填名称「回归测试」，提交后列表里应该出现这条记录',
 ];
-
-/** 从 YAML 里猜一个用例名（第一条 cases 的 name），用来预填保存表单。 */
-function guessCaseName(yaml: string): string {
-  const match = yaml.match(/^\s*-\s*name:\s*(.+)$/m);
-  return match ? match[1].trim().replace(/^["']|["']$/g, '') : '';
-}
 
 /**
  * 两种模式共用一个页面：
@@ -143,8 +140,11 @@ export default function CaseDraft() {
   } | null>(null);
   const draftSaveSeq = useRef(0);
   const draftCleared = useRef(false);
+  // 用户手动改过标题后，YAML 变化和用例 refetch 都不能再把它覆盖回旧值
+  const nameTouched = useRef(false);
   useEffect(() => {
     draftCleared.current = false;
+    nameTouched.current = false;
   }, [draftKey]);
 
   // 任何一处变化都先落本机，数据库请求失败时至少不丢
@@ -266,19 +266,26 @@ export default function CaseDraft() {
     [yaml, steps, stepOpts],
   );
 
+  // 新建模式：YAML 首次出现时用首条用例名预填标题；用户改过标题后不再覆盖。
+  // 修改模式的标题始终以 test_cases.name 为准，不随 YAML 变化。
   useEffect(() => {
-    if (yaml) form.setFieldsValue({ name: guessCaseName(yaml) });
-  }, [yaml, form]);
+    if (editing || !yaml) return;
+    const name = yamlCaseName(yaml, nameTouched.current, editing);
+    if (name !== null) form.setFieldsValue({ name });
+  }, [editing, yaml, form]);
 
-  // 修改模式：首次拿到用例内容时预填 YAML 和名称，只在没有草稿时做
+  // 修改模式：拿到用例内容时预填 YAML、标题和描述；
+  // 标题取 test_cases.name，用户手动改过标题后不再被 refetch 覆盖。
   useEffect(() => {
     if (!editing || !existing) return;
     if (yaml === null) setYaml(existing.yaml_content);
     form.setFieldsValue({
-      name: guessCaseName(existing.yaml_content),
       description: existing.description ?? '',
+      ...(nameTouched.current
+        ? {}
+        : { name: initialCaseName(existing.name, existing.yaml_content) }),
     });
-    // 只在用例首次到达时跑一次
+    // 只在用例数据变化时同步
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing, existing]);
 
@@ -323,7 +330,11 @@ export default function CaseDraft() {
       setModelTestCases(res.test_cases ?? []);
       setStepOpts({});
       setDiff(res.diff ?? null);
-      form.setFieldsValue({ description: res.description ?? '' });
+      const nextName = yamlCaseName(res.yaml, nameTouched.current, editing);
+      form.setFieldsValue({
+        description: res.description ?? '',
+        ...(nextName !== null ? { name: nextName } : {}),
+      });
       if (!res.yaml_ok && res.yaml_errors.length) {
         message.warning(t('模型给的 YAML 没通过校验，请让它修正'));
       }
@@ -354,6 +365,7 @@ export default function CaseDraft() {
     onSuccess: (saved) => {
       // 本机缓存可以清；数据库里的对话保留，下次打开「AI 修改用例」还能看到
       clearDraft(draftKey);
+      queryClient.setQueryData(['case', saved.id], saved);
       setNoteOpen(false);
       message.success(editing ? t('用例已更新') : t('用例已创建'));
       navigate(`/cases/${saved.id}`);
@@ -475,10 +487,9 @@ export default function CaseDraft() {
     const base = env?.base_url ?? '';
     // 用例自己的入口页（beforeEach 的 gotoUrl）优先，没有就用环境 Base URL
     const pageUrl = debugPageUrlFromYaml(previewYaml, base);
-    const caseTitle = editing
-      ? (existing?.name ?? '')
-      : ((form.getFieldValue('name') as string | undefined) ?? '') ||
-        guessCaseName(previewYaml ?? '');
+    const caseTitle =
+      ((form.getFieldValue('name') as string | undefined) ?? '').trim() ||
+      (editing ? (existing?.name ?? '') : guessCaseName(previewYaml ?? ''));
     setDebugTarget({
       projectId: feature.project_id,
       environmentId: env?.id ?? null,
@@ -538,6 +549,11 @@ export default function CaseDraft() {
       <Form
       form={form}
       layout="vertical"
+      onValuesChange={(changed) => {
+        if (Object.prototype.hasOwnProperty.call(changed, 'name')) {
+          nameTouched.current = true;
+        }
+      }}
       onFinish={(v) => {
         setPendingSave(v);
         setNoteDraft('');

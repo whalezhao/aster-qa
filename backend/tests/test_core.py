@@ -194,6 +194,22 @@ def test_with_case_name_renames_only_single_case_yaml():
     assert staging.with_case_name("cases: [ 语法错误", "新名字") == "cases: [ 语法错误"
 
 
+def test_case_update_keeps_title_independent_of_yaml_name():
+    """AI 修改页保存标题时可以只带 name；标题和 YAML 里的 cases[0].name 各自保留。"""
+    from app.schemas import TestCaseUpdate
+
+    only_name = TestCaseUpdate(name="进入标准角色管理界面（新）").model_dump(
+        exclude_unset=True
+    )
+    assert only_name == {"name": "进入标准角色管理界面（新）"}
+
+    full = TestCaseUpdate(
+        name="进入标准角色管理界面（新）", yaml_content=CASE_YAML
+    ).model_dump(exclude_unset=True)
+    assert full["name"] == "进入标准角色管理界面（新）"
+    assert "name: 登录" in full["yaml_content"]
+
+
 def test_referenced_variables_extracts_plain_secret_and_skips_local():
     text = """\
 variables:

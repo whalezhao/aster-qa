@@ -7,6 +7,9 @@ import {
   replaceStepBlock,
   removeStepBlock,
   previewStepOptions,
+  guessCaseName,
+  initialCaseName,
+  yamlCaseName,
 } from '../.test-build/lib/caseYaml.js';
 
 const steps = [
@@ -494,4 +497,26 @@ afterEach:
   assert.match(preview, /context: "额外约束"/);
   assert.match(preview, /afterEach:\n  - aiAssert: 清理/);
   assert.match(preview, /beforeEach:\n  - aiAct: 准备/);
+});
+
+test('guessCaseName extracts the first case name with quotes and comments', () => {
+  assert.equal(guessCaseName(`cases:\n  - name: 登录成功\n`), '登录成功');
+  assert.equal(guessCaseName(`cases:\n  - name: "带引号" # 注释\n`), '带引号');
+  assert.equal(guessCaseName('beforeEach:\n  - gotoUrl: ${BASE_URL}'), '');
+});
+
+test('initialCaseName prefers test_cases.name over the yaml case name', () => {
+  const yaml = `cases:\n  - name: 进入标准角色管理界面\n    steps:\n      - aiAssert: ok\n`;
+  // 修改模式：数据库里的用例名是权威来源，不能再用旧 YAML 的名字回填
+  assert.equal(initialCaseName('标准角色管理界面（新）', yaml), '标准角色管理界面（新）');
+  assert.equal(initialCaseName('', yaml), '进入标准角色管理界面');
+  assert.equal(initialCaseName(null, yaml), '进入标准角色管理界面');
+});
+
+test('yamlCaseName does not clobber a title the user edited', () => {
+  const yaml = `cases:\n  - name: AI 给的名字\n    steps:\n      - aiAssert: ok\n`;
+  assert.equal(yamlCaseName(yaml, false), 'AI 给的名字');
+  assert.equal(yamlCaseName(yaml, true), null);
+  assert.equal(yamlCaseName(yaml, false, true), null);
+  assert.equal(yamlCaseName('beforeEach:\n  - gotoUrl: ${BASE_URL}', false), null);
 });

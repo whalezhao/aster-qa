@@ -70,6 +70,30 @@ function unquoteYamlScalar(raw: string): string {
   return text.replace(/\s+#.*$/, '').trim();
 }
 
+/** 从 YAML 里猜一个用例名（第一条 cases 的 name），用来预填保存表单。 */
+export function guessCaseName(yaml: string): string {
+  const match = yaml.match(/^\s*-\s*name:\s*(.+)$/m);
+  return match ? unquoteYamlScalar(match[1]) : '';
+}
+
+/** 修改模式首次载入：标题以 test_cases.name 为准，为空才退回 YAML 首条用例名。 */
+export function initialCaseName(
+  existingName: string | null | undefined,
+  yaml: string,
+): string {
+  return (existingName ?? '').trim() || guessCaseName(yaml);
+}
+
+/** 标题框默认值：新建模式且用户没手动改过标题时，才跟随 YAML 首条用例名；修改模式以 test_cases.name 为准。 */
+export function yamlCaseName(
+  yaml: string,
+  touched: boolean,
+  editing = false,
+): string | null {
+  if (editing || touched) return null;
+  return guessCaseName(yaml) || null;
+}
+
 function yamlFlowGotoUrl(text: string): string {
   const inner = text.trim().replace(/^\{/, '').replace(/\}\s*$/, '');
   const key = inner.match(/(?:^|,)\s*url\s*:\s*/);
