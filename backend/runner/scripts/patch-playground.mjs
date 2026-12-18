@@ -11,7 +11,7 @@ const staticDir = path.resolve(
 );
 
 const INJECT_MARKER = '<!-- qa-playground-inject -->';
-const INJECTED_SCRIPT = `${INJECT_MARKER}<script>(function(){
+export const INJECTED_SCRIPT = `${INJECT_MARKER}<script>(function(){
   var params = new URLSearchParams(location.search);
   var initial = params.get('qa_prompt');
   if (initial) {
@@ -168,7 +168,15 @@ const INJECTED_SCRIPT = `${INJECT_MARKER}<script>(function(){
       return;
     }
     if (data.type === 'qa-exec' && data.item) {
-      runOne(data.item, Number(data.index) || 0, currentPrompts.length || 1);
+      var index = Math.max(0, Number(data.index) || 0);
+      if (data.continueRemaining) {
+        // 失败步骤重试成功后继续执行后续步骤；停止状态重试保持单步语义
+        stopped = false;
+        if (!currentPrompts.length) currentPrompts = [data.item];
+        run(currentPrompts, index);
+        return;
+      }
+      runOne(data.item, index, currentPrompts.length || 1);
       return;
     }
     if (data.type === 'qa-stop') {
@@ -245,6 +253,10 @@ function patchFile(file, replacements) {
   return false;
 }
 
+const isMain =
+  process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isMain) {
 if (!fs.existsSync(staticDir)) {
   console.log('playground static not found, skip');
   process.exit(0);
@@ -341,3 +353,4 @@ if (fs.existsSync(nestedHtml)) {
 }
 
 console.log(`playground patched: ${changed} file(s)`);
+}
