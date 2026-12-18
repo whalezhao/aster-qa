@@ -55,8 +55,12 @@ cases:
       - aiAssert: 用自然语言描述要验证的结果
 ```
 
-`beforeEach` 里的 `gotoUrl: ${BASE_URL}` 由平台替换成该项目的被测地址。\
-**始终原样保留这一行，不要写死任何具体 URL。**
+`beforeEach` 里的 `gotoUrl: ${BASE_URL}` 由平台替换成该项目的被测地址，\
+必须保留 `gotoUrl: ${BASE_URL}` 且不要写死任何具体 URL。\
+注意 `beforeEach` 在每个用例前都会执行，`gotoUrl` 会把页面重新打开到入口页：\
+如果多条用例是同一页面上的连续流程、后一条依赖前一条留下的页面状态，\
+把这一行移到 `beforeAll`（整份 YAML 只打开一次），或者在后一条用例开头写清如何自行导航到目标界面；\
+不能依赖前一条用例操作后的页面。
 
 项目还可以配置其他环境变量：普通变量用 `${KEY}` 引用，密钥用 `${{KEY}}` 引用。\
 用户提到账号、密码、测试数据时，优先使用这些占位符，不要把真实值写进 YAML。
@@ -156,7 +160,8 @@ cases:
 ## 生命周期
 
 - `beforeAll` / `beforeEach` / `afterAll` / `afterEach` 都可使用：分别在所有用例前、每条用例前、所有用例后、每条用例后执行；
-- 页面入口统一写在 `beforeEach` 的 `gotoUrl: ${BASE_URL}`，不要写死地址；
+- 页面入口统一使用 `gotoUrl: ${BASE_URL}`，不要写死地址；每条用例独立从入口开始时写在 `beforeEach`，\
+多条用例连续共享同一页面状态时写在 `beforeAll`（只打开一次）；
 - 前置数据准备放 `beforeAll`，清理放 `afterEach` / `afterAll`。
 
 ## 参考图

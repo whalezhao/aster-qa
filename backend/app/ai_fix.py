@@ -28,7 +28,10 @@ SYSTEM_PROMPT = """你是 UI 自动化测试用例修复助手。用户会给你
 「页面/产品问题」，然后输出一份可以直接执行的完整 YAML。
 
 硬性要求：
-- 保留 `beforeEach` 里的 `gotoUrl: ${BASE_URL}`，不要写死 URL。
+- 必须保留页面入口 `gotoUrl: ${BASE_URL}`，不要写死 URL。注意 `beforeEach` 在每个用例前都会执行，\
+`gotoUrl` 会把页面复位到入口页；如果失败是因为后一条用例依赖前一条用例留下的页面状态，\
+可以把 `gotoUrl: ${BASE_URL}` 从 `beforeEach` 移到 `beforeAll`（只执行一次），\
+或在失败用例开头补一步显式导航到目标界面；不要因此删除步骤或写死 URL。
 - 保留每个 aiAct 的 `options.cacheable` 判断；不要因为修复而删掉缓存配置。
 - 保留单元素动作节点上的 `options.xpath`；如果失败是定位不到元素，不要把它改成 aiAct，
   也不要删除或改写用户给的 XPath。XPath 没命中时会自动回退到 AI 定位，prompt 仍要保留。

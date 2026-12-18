@@ -386,21 +386,29 @@ def _substitute_replay(
 
 
 def _prompt_item(node: str, value: object) -> dict:
+    extras: dict = {}
     if isinstance(value, str):
         prompt = value
-        params = None
     elif isinstance(value, dict):
         raw = value.get("prompt")
         # 结构化 prompt（带参考图）取文本部分；调试台 /execute 只发文本，
         # 参考图仍会在正式执行器里生效
         prompt = raw.get("prompt") if isinstance(raw, dict) else raw
-        params = None if isinstance(raw, dict) else value
+        # 只转发动作自身需要的参数（如 aiInput 的 value）。不能把整个 YAML 节点
+        # 当结构化 locate 参数发给 /execute，否则 aiTap 等动作会走结构化分支并报
+        # locate: Required locate field is not provided
+        extras = {
+            key: entry
+            for key, entry in value.items()
+            if key not in ("prompt", "options")
+        }
     else:
         prompt = None
-        params = None
     if isinstance(prompt, str) and prompt.strip():
         item: dict = {"node": node, "type": node, "prompt": prompt}
-        if params:
+        if extras:
+            params = dict(extras)
+            params.setdefault("locate", prompt)
             item["params"] = params
         return item
     return {

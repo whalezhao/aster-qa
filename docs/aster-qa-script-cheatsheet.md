@@ -21,6 +21,9 @@ cases:
 规则：
 
 - `beforeEach` / `afterEach` / `beforeAll` 里写节点，写法与 `steps` 相同。
+- `beforeEach` 在每个用例前都会执行；其中的 `gotoUrl` 会把页面重新打开到入口页，\
+后续用例不能依赖前一个用例留下的页面状态。需要多条用例共享同一次打开后的页面时，\
+把 `gotoUrl` 放到 `beforeAll`，或在用例开头自行导航。
 - **一个 step 只能有一个节点**。`cacheable` 这类参数必须写在节点的 `options` 里，不能和节点平级。
 - 节点既可以写字符串简写，也可以写对象形式；需要参数时用对象形式。
 
