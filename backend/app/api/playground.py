@@ -351,8 +351,62 @@ def _prompt_item(node: str, value: object) -> dict:
     }
 
 
+_REPLAY_META_KEYS = ("case_index", "case_name", "step_no", "phase")
+
+
+def _replay_item(step: object) -> dict | None:
+    if not isinstance(step, dict) or not step:
+        return None
+    node, value = next(iter(step.items()))
+    if node == "gotoUrl":
+        return None
+    if node == "sleep" and isinstance(value, dict) and value.get("ms"):
+        return {"node": node, "type": "sleep", "ms": value["ms"]}
+    if node == "upload" and isinstance(value, dict):
+        return {
+            "node": node,
+            "type": "upload",
+            "prompt": value.get("prompt") or "选择文件并上传",
+            "file": value.get("file"),
+            "files": value.get("files"),
+        }
+    if node in _PROMPT_NODES:
+        return _prompt_item(node, value)
+    if node in _PARAM_NODES and isinstance(value, dict):
+        return {"node": node, "type": node, "params": value}
+    return {
+        "node": node,
+        "type": "skip",
+        "reason": f"节点 {node} 需要在执行器里执行，调试台已跳过",
+    }
+
+
+def _replay_steps(
+    steps: object, *, case_index: int | None, case_name: str | None,
+    phase: str, numbered: bool,
+) -> list[dict]:
+    if not isinstance(steps, list):
+        return []
+    items: list[dict] = []
+    for index, step in enumerate(steps, start=1):
+        item = _replay_item(step)
+        if item is None:
+            continue
+        item.update(
+            case_index=case_index,
+            case_name=case_name,
+            step_no=index if numbered else None,
+            phase=phase,
+        )
+        items.append(item)
+    return items
+
+
 def _replay_prompts(yaml_text: str, case_index: int, step_no: int) -> list[dict]:
-    """从第一步重放到目标步骤的提示词（beforeAll + beforeEach + 前序 + 目标步）。"""
+    """重放到目标步骤：beforeAll 一次 + 每个前序用例的 beforeEach/steps + 当前用例前缀。
+
+    与正式执行保持一致：同一个页面顺序跑完前序用例，beforeEach 每个用例前都跑。
+    """
     if len(yaml_text) > _MAX_PREFIX_YAML:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "用例 YAML 太大，无法调试")
     try:
@@ -366,49 +420,39 @@ def _replay_prompts(yaml_text: str, case_index: int, step_no: int) -> list[dict]
     cases = doc.get("cases")
     if not isinstance(cases, list) or not 0 <= case_index < len(cases):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "找不到要调试的用例")
-    case = cases[case_index]
-    if not isinstance(case, dict):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "用例结构不正确")
-    steps = case.get("steps")
-    steps = steps if isinstance(steps, list) else []
-    lifecycle = (doc.get("beforeAll") or []) + (doc.get("beforeEach") or [])
-    if not isinstance(lifecycle, list):
-        lifecycle = []
-    source = [*lifecycle, *steps[:step_no]]
 
-    items: list[dict] = []
-    for step in source:
-        if not isinstance(step, dict) or not step:
-            continue
-        node, value = next(iter(step.items()))
-        if node == "gotoUrl":
-            continue
-        if node == "sleep" and isinstance(value, dict) and value.get("ms"):
-            items.append({"node": node, "type": "sleep", "ms": value["ms"]})
-            continue
-        if node == "upload" and isinstance(value, dict):
-            items.append(
-                {
-                    "node": node,
-                    "type": "upload",
-                    "prompt": value.get("prompt") or "选择文件并上传",
-                    "file": value.get("file"),
-                    "files": value.get("files"),
-                }
+    items = _replay_steps(
+        doc.get("beforeAll"),
+        case_index=None,
+        case_name=None,
+        phase="beforeAll",
+        numbered=False,
+    )
+    for index in range(case_index + 1):
+        case = cases[index]
+        if not isinstance(case, dict):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "用例结构不正确")
+        raw_name = case.get("name")
+        name = raw_name.strip() if isinstance(raw_name, str) and raw_name.strip() else None
+        items.extend(
+            _replay_steps(
+                doc.get("beforeEach"),
+                case_index=index,
+                case_name=name,
+                phase="beforeEach",
+                numbered=False,
             )
-            continue
-        if node in _PROMPT_NODES:
-            items.append(_prompt_item(node, value))
-            continue
-        if node in _PARAM_NODES and isinstance(value, dict):
-            items.append({"node": node, "type": node, "params": value})
-            continue
-        items.append(
-            {
-                "node": node,
-                "type": "skip",
-                "reason": f"节点 {node} 需要在执行器里执行，调试台已跳过",
-            }
+        )
+        steps = case.get("steps")
+        selected = steps[:step_no] if index == case_index and isinstance(steps, list) else steps
+        items.extend(
+            _replay_steps(
+                selected,
+                case_index=index,
+                case_name=name,
+                phase="steps",
+                numbered=True,
+            )
         )
     return items
 
@@ -470,11 +514,13 @@ def _attach_staged_files(items: list[dict], staged: dict[str, str]) -> list[dict
         if item.get("type") != "upload":
             result.append(item)
             continue
+        meta = {key: item[key] for key in _REPLAY_META_KEYS if key in item}
         keys = item.get("files") or ([item["file"]] if item.get("file") else [])
         paths = [staged.get(key) for key in keys if staged.get(key)]
         if keys and len(paths) == len(keys):
             result.append(
                 {
+                    **meta,
                     "node": item.get("node") or "upload",
                     "type": "aiAct",
                     "prompt": item.get("prompt"),
@@ -492,6 +538,7 @@ def _attach_staged_files(items: list[dict], staged: dict[str, str]) -> list[dict
         else:
             result.append(
                 {
+                    **meta,
                     "node": item.get("node") or "upload",
                     "type": "skip",
                     "reason": "测试文件未准备好，调试台已跳过上传",
