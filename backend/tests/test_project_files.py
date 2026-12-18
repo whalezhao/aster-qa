@@ -245,6 +245,50 @@ cases:
     assert "第 1 条用例的步骤" in (structure_regression(old, fewer_steps) or "")
 
 
+def test_structure_regression_allows_moving_lifecycle_step_between_phases():
+    old = """
+beforeEach:
+  - gotoUrl: ${BASE_URL}
+cases:
+  - name: A
+    steps:
+      - aiAct: a1
+  - name: B
+    steps:
+      - aiAct: b1
+"""
+    moved = """
+beforeAll:
+  - gotoUrl: ${BASE_URL}
+cases:
+  - name: A
+    steps:
+      - aiAct: a1
+  - name: B
+    steps:
+      - aiAct: b1
+"""
+    assert structure_regression(old, moved) is None
+
+
+def test_structure_regression_rejects_dropping_lifecycle_step():
+    old = """
+beforeEach:
+  - gotoUrl: ${BASE_URL}
+cases:
+  - name: A
+    steps:
+      - aiAct: a1
+"""
+    dropped = """
+cases:
+  - name: A
+    steps:
+      - aiAct: a1
+"""
+    assert "生命周期步骤" in (structure_regression(old, dropped) or "")
+
+
 def test_stage_copies_referenced_file(tmp_path):
     source = tmp_path / "source.pdf"
     source.write_bytes(b"pdf")

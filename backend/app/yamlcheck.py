@@ -463,7 +463,8 @@ def validate(text: str) -> tuple[list[str], int]:
 def structure_regression(old_text: str, new_text: str) -> str | None:
     """AI 修复时防止「只改前几行、后面被截掉」。
 
-    修复可以替换内容、追加步骤，但不能减少用例数、某条用例的步骤数或生命周期步骤数。
+    修复可以替换内容、追加步骤，也可以在生命周期阶段之间移动步骤（例如把 gotoUrl
+    从 beforeEach 移到 beforeAll），但不能减少用例数、某条用例的步骤数或生命周期步骤总数。
     返回 None 表示结构没有缩水；否则返回给用户看的原因。
     """
     try:
@@ -485,9 +486,9 @@ def structure_regression(old_text: str, new_text: str) -> str | None:
         if new_steps < old_steps:
             return f"第 {index} 条用例的步骤从 {old_steps} 减少到 {new_steps}"
 
-    for phase in ("beforeAll", "beforeEach", "afterEach", "afterAll"):
-        old_steps = len(old.get(phase) or [])
-        new_steps = len(new.get(phase) or [])
-        if new_steps < old_steps:
-            return f"{phase} 的步骤从 {old_steps} 减少到 {new_steps}"
+    phases = ("beforeAll", "beforeEach", "afterEach", "afterAll")
+    old_steps = sum(len(old.get(phase) or []) for phase in phases)
+    new_steps = sum(len(new.get(phase) or []) for phase in phases)
+    if new_steps < old_steps:
+        return f"生命周期步骤从 {old_steps} 减少到 {new_steps}"
     return None
