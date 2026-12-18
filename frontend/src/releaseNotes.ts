@@ -23,6 +23,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.37',
+    date: '2026-12-18',
+    items: [
+      {
+        category: 'feature',
+        title: '步骤气泡支持删除步骤并同步删除右侧 YAML 节点',
+        description:
+          'AI 修改用例与新建用例页的步骤气泡（含 beforeAll / beforeEach / afterEach / afterAll 生命周期步骤）新增删除按钮，二次确认后同步删除右侧 YAML 中对应的节点块（含嵌套的多行子行），缩进、注释、其他步骤、用例名与变量占位符保持不变；每条用例至少保留一个步骤，只剩最后一步时按钮置灰并提示原因。',
+      },
+    ],
+  },
+  {
     version: '0.6.36',
     date: '2026-12-18',
     items: [
