@@ -88,6 +88,11 @@ const INJECTED_SCRIPT = `${INJECT_MARKER}<script>(function(){
       await sleep(Number(item.ms) || 1000);
       return 'ok';
     }
+    if (item.type === 'gotoUrl') {
+      // 页面导航走 web action space 的 Navigate 动作，和正式执行一样复位页面
+      await call({ type: 'Navigate', params: { url: item.url } });
+      return 'ok';
+    }
     if (item.type === 'skip' || item.type === 'unsupported') {
       return 'skip';
     }

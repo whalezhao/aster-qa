@@ -331,6 +331,18 @@ def _substitute(value: object, variables: dict[str, str]) -> object:
     return value
 
 
+def _substitute_replay(items: list[dict], variables: dict[str, str]) -> list[dict]:
+    """替换重放项里的变量；case_name 是用例元数据，不参与替换，避免密钥经用例名泄露。"""
+    result: list[dict] = []
+    for item in items:
+        substituted = _substitute(item, variables)
+        if isinstance(substituted, dict):
+            if "case_name" in item:
+                substituted["case_name"] = item["case_name"]
+            result.append(substituted)
+    return result
+
+
 def _prompt_item(node: str, value: object) -> dict:
     if isinstance(value, str):
         prompt = value
@@ -364,7 +376,18 @@ def _replay_item(step: object) -> dict | None:
         return None
     node, value = next(iter(step.items()))
     if node == "gotoUrl":
-        return None
+        url = (
+            value
+            if isinstance(value, str)
+            else value.get("url") if isinstance(value, dict) else None
+        )
+        if isinstance(url, str) and url.strip():
+            return {"node": node, "type": "gotoUrl", "url": url.strip()}
+        return {
+            "node": node,
+            "type": "skip",
+            "reason": "gotoUrl 缺少地址，调试台已跳过",
+        }
     if node == "sleep" and isinstance(value, dict) and value.get("ms"):
         return {"node": node, "type": "sleep", "ms": value["ms"]}
     if node == "upload" and isinstance(value, dict):
@@ -408,9 +431,10 @@ def _replay_steps(
 
 
 def _replay_prompts(yaml_text: str, case_index: int, step_no: int) -> list[dict]:
-    """重放到目标步骤：beforeAll 一次 + 每个前序用例的 beforeEach/steps + 当前用例前缀。
+    """重放到目标步骤：beforeAll 一次 + 前序用例 beforeEach/steps/afterEach + 当前用例 beforeEach/步骤前缀。
 
-    与正式执行保持一致：同一个页面顺序跑完前序用例，beforeEach 每个用例前都跑。
+    与正式执行保持一致：同一个页面顺序跑完前序用例，每个用例都跑 beforeEach 和 afterEach，
+    gotoUrl 也要重放以复位页面。
     """
     if len(yaml_text) > _MAX_PREFIX_YAML:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "用例 YAML 太大，无法调试")
@@ -436,9 +460,12 @@ def _replay_prompts(yaml_text: str, case_index: int, step_no: int) -> list[dict]
     for index in range(case_index + 1):
         case = cases[index]
         if not isinstance(case, dict):
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "用例结构不正确")
+            if index == case_index:
+                raise HTTPException(status.HTTP_400_BAD_REQUEST, "用例结构不正确")
+            continue
         raw_name = case.get("name")
-        name = raw_name.strip() if isinstance(raw_name, str) and raw_name.strip() else None
+        name = str(raw_name).strip() if raw_name is not None else ""
+        name = name or None
         items.extend(
             _replay_steps(
                 doc.get("beforeEach"),
@@ -459,6 +486,16 @@ def _replay_prompts(yaml_text: str, case_index: int, step_no: int) -> list[dict]
                 numbered=True,
             )
         )
+        if index < case_index:
+            items.extend(
+                _replay_steps(
+                    doc.get("afterEach"),
+                    case_index=index,
+                    case_name=name,
+                    phase="afterEach",
+                    numbered=False,
+                )
+            )
     return items
 
 
@@ -752,11 +789,7 @@ async def create_playground_session(
     env_base = (env_row.base_url if env_row else None) or project.base_url
     if env_base:
         variables["BASE_URL"] = env_base
-    prompts = [
-        substituted
-        for substituted in (_substitute(item, variables) for item in prompts)
-        if isinstance(substituted, dict)
-    ]
+    prompts = _substitute_replay(prompts, variables)
 
     file_rows = await _file_payload(db, env_row, prompts)
     cache_dir = staging.shared_cache_dir(

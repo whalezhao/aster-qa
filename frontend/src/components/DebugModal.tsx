@@ -286,14 +286,17 @@ export default function DebugModal({
     ).size > 1;
   const promptLabel = (item: PlaygroundPrompt, index: number): string => {
     if (!multiCase) return t('第 {n} 步', { n: index + 1 });
-    if (item.phase === 'beforeAll') return t('前置');
+    if (item.phase === 'beforeAll') return t('前置步骤');
     const caseLabel =
       item.case_name ||
       (item.case_index != null
         ? t('用例 {n}', { n: item.case_index + 1 })
         : '');
     if (item.phase === 'beforeEach') {
-      return caseLabel ? `${caseLabel} · ${t('前置')}` : t('前置');
+      return caseLabel ? `${caseLabel} · ${t('前置步骤')}` : t('前置步骤');
+    }
+    if (item.phase === 'afterEach') {
+      return caseLabel ? `${caseLabel} · ${t('清理')}` : t('清理');
     }
     const stepLabel = t('第 {n} 步', { n: item.step_no ?? index + 1 });
     return caseLabel ? `${caseLabel} · ${stepLabel}` : stepLabel;
@@ -685,7 +688,9 @@ export default function DebugModal({
                           >
                             {promptLabel(item, index)} · {item.node} ·{' '}
                             {stateText}
-                            {item.prompt ? ` · ${item.prompt}` : ''}
+                            {item.prompt || item.url
+                              ? ` · ${item.prompt || item.url}`
+                              : ''}
                             {state?.error ? ` · ${state.error}` : ''}
                           </Typography.Text>
                           {canRetry && (
