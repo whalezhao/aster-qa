@@ -23,6 +23,30 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.36',
+    date: '2026-12-18',
+    items: [
+      {
+        category: 'feature',
+        title: '用例编辑器支持在生命周期气泡上切换阶段',
+        description:
+          'AI 用例页的 beforeAll / beforeEach / afterEach / afterAll 气泡可以直接切换阶段，切换时按行搬运原文写回 YAML，保留缩进、顺序、用例名与变量占位符；步骤区顶部新增「Midscene 1.18.2 YAML 支持项」入口，悬停图标可查看支持的顶层字段、用例字段、步骤配置与平台扩展节点。',
+      },
+      {
+        category: 'fix',
+        title: '修复调试重放字典形式节点报定位参数缺失',
+        description:
+          '调试重放 aiTap 等字典形式节点时只转发节点自身的动作参数，不再把整个 YAML 节点当作结构化参数，避免报 locate: Required locate field is not provided。',
+      },
+      {
+        category: 'fix',
+        title: '明确多用例 beforeEach 中 gotoUrl 的页面复位行为',
+        description:
+          '正式执行与调试重放都会在每个用例前运行 beforeEach，其中的 gotoUrl 会重新打开入口页并复位页面状态；AI 生成与修复提示词现在允许把 gotoUrl 移到 beforeAll 或在后续用例开头显式导航，修复校验也允许生命周期步骤在阶段间移动。',
+      },
+    ],
+  },
+  {
     version: '0.6.35',
     date: '2026-12-18',
     items: [
