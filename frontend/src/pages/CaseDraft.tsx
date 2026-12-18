@@ -56,9 +56,12 @@ import StepYamlPanel from '../components/StepYamlPanel';
 import UnifiedDiff from '../components/UnifiedDiff';
 import {
   debugPageUrlFromYaml,
+  lifecycleKey,
   moveLifecycleStep,
   previewStepOptions,
+  removeStepBlock,
   replaceStepBlock,
+  type EditableStep,
   type LifecycleStep,
   type Step,
   type StepOption,
@@ -419,6 +422,41 @@ export default function CaseDraft() {
   }
 
   /** 目录点击：滚动到对应 case / step，并短暂高亮。 */
+  function removeStep(step: EditableStep) {
+    setYaml((prev) =>
+      prev ? removeStepBlock(prev, step, steps, lifecycle) : prev,
+    );
+    const prefix =
+      'phase' in step
+        ? `lifecycle-${step.phase}-`
+        : `step-${step.case_index}-`;
+    const removedKey = 'phase' in step ? lifecycleKey(step) : `${prefix}${step.index}`;
+    setHighlightKey((prev) => {
+      if (!prev) return prev;
+      if (prev === removedKey) return null;
+      if (prev.startsWith(prefix)) {
+        const index = Number(prev.slice(prefix.length));
+        if (Number.isInteger(index) && index > step.index) {
+          return `${prefix}${index - 1}`;
+        }
+      }
+      return prev;
+    });
+    if ('phase' in step) return;
+    setStepOpts((prev) => {
+      const next: Record<string, StepOption> = {};
+      for (const [key, option] of Object.entries(prev)) {
+        const [caseIndex, index] = key.split(':').map(Number);
+        if (caseIndex !== step.case_index || index < step.index) {
+          next[key] = option;
+        } else if (index > step.index) {
+          next[`${caseIndex}:${index - 1}`] = option;
+        }
+      }
+      return next;
+    });
+  }
+
   function jumpTo(key: string) {
     setHighlightKey(key);
     requestAnimationFrame(() => {
@@ -837,6 +875,7 @@ export default function CaseDraft() {
                           : prev,
                       )
                     }
+                    onRemoveStep={removeStep}
                     onChangeStepPhase={(step, phase) =>
                       setYaml((prev) =>
                         prev

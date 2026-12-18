@@ -100,6 +100,12 @@ export const cases: Record<string, string> = {
   '生成的 YAML 会出现在这里': 'The generated YAML will appear here',
   '只清空右侧 YAML，聊天记录保留': 'Clear only the YAML on the right; the chat is kept',
   '清空 YAML': 'Clear YAML',
+  删除步骤: 'Delete step',
+  '删除这个步骤？': 'Delete this step?',
+  '右侧 YAML 中对应的节点块会一并删除。':
+    'The matching node block in the YAML on the right will be deleted too.',
+  '每条用例至少保留一个步骤；如需删除请直接修改右侧 YAML':
+    'Each test case needs at least one step; edit the YAML on the right to remove it',
   'YAML 校验通过，解析出 {n} 个用例': 'YAML passed validation; parsed {n} test case(s)',
   'YAML 校验不通过': 'YAML validation failed',
   用例名称: 'Test case name',

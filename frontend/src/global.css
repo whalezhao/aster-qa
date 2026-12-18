@@ -2517,6 +2517,14 @@ html[data-theme='dark'] .qa-step-bubble > .ant-space {
   font-size: 12px;
 }
 
+.qa-step-delete {
+  padding-inline: 4px;
+}
+
+.qa-step-delete-wrap {
+  display: inline-flex;
+}
+
 .qa-step-info {
   flex: none;
   font-size: 12px;
