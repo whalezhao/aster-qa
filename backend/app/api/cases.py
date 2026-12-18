@@ -149,6 +149,7 @@ async def draft_case_with_ai(
         steps=result.steps or [],
         description=result.description,
         test_cases=result.test_cases or [],
+        lifecycle=result.lifecycle or [],
     )
 
 
@@ -231,6 +232,7 @@ async def validate_body(body: YamlValidateIn, user: CurrentUser) -> YamlValidate
         case_count=case_count,
         steps=ai_case.steps_of(body.yaml_content),
         test_cases=ai_case.test_cases_of(body.yaml_content),
+        lifecycle=ai_case.lifecycle_steps_of(body.yaml_content),
     )
 
 

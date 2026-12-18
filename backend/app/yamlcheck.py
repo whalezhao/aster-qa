@@ -10,10 +10,12 @@ from typing import Any
 
 import yaml
 
-KNOWN_TOP = {"cases", "beforeAll", "beforeEach", "afterEach"}
-LIST_TOP = {"beforeAll", "beforeEach", "afterEach"}
+KNOWN_TOP = {"cases", "beforeAll", "beforeEach", "afterEach", "afterAll"}
+LIST_TOP = {"beforeAll", "beforeEach", "afterEach", "afterAll"}
+_META_KEYS = {"timeout", "continue-on-error"}
 
 _DBASSERT_KEYS = {
+    "$",
     "datasource",
     "sql",
     "params",
@@ -28,6 +30,7 @@ _DBASSERT_KEYS = {
     "timeoutMs",
 }
 _CAPTURE_KEYS = {
+    "$",
     "name",
     "prompt",
     "selector",
@@ -40,6 +43,7 @@ _CAPTURE_KEYS = {
     "timeoutMs",
 }
 _APIREQUEST_KEYS = {
+    "$",
     "method",
     "url",
     "headers",
@@ -126,6 +130,312 @@ def validate_readonly_sql(sql: str) -> str | None:
     return None
 
 
+def _validate_step_meta(value: dict[str, Any], where: str, errors: list[str]) -> None:
+    if "$" not in value:
+        return
+    meta = value["$"]
+    if not isinstance(meta, dict):
+        errors.append(f"{where}的 $ 必须是对象，例如 $: {{timeout: 30000}}")
+        return
+    unknown = set(meta) - _META_KEYS
+    if unknown:
+        errors.append(
+            f"{where}的 $ 包含未知字段：{'、'.join(sorted(str(key) for key in unknown))}"
+        )
+    timeout = meta.get("timeout")
+    if timeout is not None and (
+        isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0
+    ):
+        errors.append(f"{where}的 $.timeout 必须是正数（毫秒）")
+    continue_on_error = meta.get("continue-on-error")
+    if continue_on_error is not None and not isinstance(continue_on_error, bool):
+        errors.append(f"{where}的 $.continue-on-error 必须是布尔值")
+
+
+def _validate_step(step: Any, where: str, errors: list[str]) -> None:
+    if not isinstance(step, dict):
+        errors.append(f"{where}必须是映射，例如 aiAct: ...")
+        return
+    if len(step) != 1:
+        names = "、".join(str(key) for key in step)
+        errors.append(f"{where}只能有一个节点，现在有：{names}")
+        return
+    node, value = next(iter(step.items()))
+    if isinstance(value, dict):
+        _validate_step_meta(value, where, errors)
+    if node == "upload":
+        if not isinstance(value, dict):
+            errors.append(f"{where}的 upload 必须是对象，例如 upload: {{prompt: ..., file: KEY}}")
+        else:
+            if not isinstance(value.get("prompt"), str) or not value["prompt"].strip():
+                errors.append(f"{where}的 upload.prompt 不能为空")
+            files = value.get("files")
+            file_key = value.get("file")
+            if not file_key and not (
+                isinstance(files, list) and any(isinstance(item, str) and item.strip() for item in files)
+            ):
+                errors.append(f"{where}的 upload 必须指定 file 或 files")
+            if "options" in value:
+                errors.append(f"{where}的 upload 不支持 options")
+    if node == "download":
+        if not isinstance(value, dict):
+            errors.append(
+                f"{where}的 download 必须是对象，例如 download: {{trigger: ...}}"
+            )
+        else:
+            trigger = value.get("trigger")
+            if not isinstance(trigger, str) or not trigger.strip():
+                errors.append(f"{where}的 download.trigger 不能为空")
+            if "options" in value:
+                errors.append(f"{where}的 download 不支持 options")
+    if node == "apiRequest":
+        if not isinstance(value, dict):
+            errors.append(
+                f"{where}的 apiRequest 必须是对象，例如 "
+                "apiRequest: {method: GET, url: /api/users}"
+            )
+        else:
+            unknown = set(value) - _APIREQUEST_KEYS
+            if unknown:
+                errors.append(
+                    f"{where}的 apiRequest 包含未知字段："
+                    f"{'、'.join(sorted(str(key) for key in unknown))}"
+                )
+            method = str(value.get("method") or "").upper()
+            if method not in _API_METHODS:
+                errors.append(f"{where}的 apiRequest.method 不合法")
+            url = value.get("url")
+            if not isinstance(url, str) or not url.strip():
+                errors.append(f"{where}的 apiRequest.url 不能为空")
+            bindings = value.get("bindings")
+            if bindings is not None:
+                if not isinstance(bindings, list):
+                    errors.append(f"{where}的 apiRequest.bindings 必须是列表")
+                else:
+                    for item in bindings:
+                        if (
+                            not isinstance(item, dict)
+                            or not isinstance(item.get("target"), str)
+                            or not item["target"].strip()
+                            or not isinstance(item.get("source"), str)
+                            or not _CAPTURE_NAME.match(item["source"].strip())
+                        ):
+                            errors.append(
+                                f"{where}的 apiRequest.bindings 每项需要 "
+                                "target 和合法 source"
+                            )
+                            break
+            for field in ("expect", "capture"):
+                if value.get(field) is not None and not isinstance(
+                    value[field], dict
+                ):
+                    errors.append(f"{where}的 apiRequest.{field} 必须是对象")
+    if node == "dbAssert":
+        if not isinstance(value, dict):
+            errors.append(
+                f"{where}的 dbAssert 必须是对象，例如 "
+                "dbAssert: {datasource: QA_DB, sql: SELECT ..., prompt: ...}"
+            )
+        else:
+            unknown = set(value) - _DBASSERT_KEYS
+            if unknown:
+                errors.append(
+                    f"{where}的 dbAssert 包含未知字段："
+                    f"{'、'.join(sorted(str(key) for key in unknown))}"
+                )
+            datasource = value.get("datasource")
+            if not isinstance(datasource, str) or not _DATASOURCE_NAME.match(
+                datasource.strip()
+            ):
+                errors.append(
+                    f"{where}的 dbAssert.datasource 必须是合法数据源名称"
+                )
+            sql = value.get("sql")
+            sql_error = validate_readonly_sql(sql) if isinstance(sql, str) else "SQL 不能为空"
+            if sql_error:
+                errors.append(f"{where}的 dbAssert.sql：{sql_error}")
+            params = value.get("params")
+            if params is not None and (
+                not isinstance(params, list)
+                or any(
+                    isinstance(item, (dict, list))
+                    for item in params
+                )
+            ):
+                errors.append(
+                    f"{where}的 dbAssert.params 必须是字符串/数字/布尔值数组"
+                )
+            column = value.get("column")
+            if column is not None and (
+                not isinstance(column, str) or not column.strip()
+            ):
+                errors.append(f"{where}的 dbAssert.column 必须是非空字符串")
+            row = value.get("row")
+            if row is not None and (
+                isinstance(row, bool) or not isinstance(row, int) or row < 0
+            ):
+                errors.append(f"{where}的 dbAssert.row 必须是 >= 0 的整数")
+            as_type = value.get("as", "string")
+            if as_type not in {"number", "string", "boolean"}:
+                errors.append(
+                    f"{where}的 dbAssert.as 只能是 number/string/boolean"
+                )
+            tolerance = value.get("tolerance")
+            if tolerance is not None and (
+                isinstance(tolerance, bool)
+                or not isinstance(tolerance, (int, float))
+                or tolerance < 0
+            ):
+                errors.append(f"{where}的 dbAssert.tolerance 必须是 >= 0 的数字")
+            prompt = value.get("prompt")
+            selector = value.get("selector")
+            if bool(prompt) == bool(selector):
+                errors.append(
+                    f"{where}的 dbAssert 必须且只能指定 prompt 或 selector 一个"
+                )
+            if prompt is not None and (
+                not isinstance(prompt, str) or not prompt.strip()
+            ):
+                errors.append(f"{where}的 dbAssert.prompt 不能为空")
+            if selector is not None and (
+                not isinstance(selector, str) or not selector.strip()
+            ):
+                errors.append(f"{where}的 dbAssert.selector 不能为空")
+            ignore_case = value.get("ignoreCase")
+            if ignore_case is not None and not isinstance(ignore_case, bool):
+                errors.append(f"{where}的 dbAssert.ignoreCase 必须是布尔值")
+            message = value.get("message")
+            if message is not None and not isinstance(message, str):
+                errors.append(f"{where}的 dbAssert.message 必须是字符串")
+            timeout = value.get("timeoutMs")
+            if timeout is not None and (
+                isinstance(timeout, bool)
+                or not isinstance(timeout, int)
+                or not 1 <= timeout <= 600_000
+            ):
+                errors.append(
+                    f"{where}的 dbAssert.timeoutMs 必须在 1-600000 之间"
+                )
+            if "options" in value:
+                errors.append(f"{where}的 dbAssert 不支持 options")
+    if node == "capture":
+        if not isinstance(value, dict):
+            errors.append(
+                f"{where}的 capture 必须是对象，例如 "
+                "capture: {name: ORDER_NO, selector: '#order-no'}"
+            )
+        else:
+            unknown = set(value) - _CAPTURE_KEYS
+            if unknown:
+                errors.append(
+                    f"{where}的 capture 包含未知字段："
+                    f"{'、'.join(sorted(str(key) for key in unknown))}"
+                )
+            name = value.get("name")
+            if not isinstance(name, str) or not _CAPTURE_NAME.match(
+                name.strip()
+            ):
+                errors.append(
+                    f"{where}的 capture.name 必须是合法变量名"
+                )
+            prompt = value.get("prompt")
+            selector = value.get("selector")
+            sql = value.get("sql")
+            sources = sum(
+                bool(item) for item in (prompt, selector, sql)
+            )
+            if sources != 1:
+                errors.append(
+                    f"{where}的 capture 必须且只能指定 prompt、selector、sql 中的一个"
+                )
+            if prompt is not None and (
+                not isinstance(prompt, str) or not prompt.strip()
+            ):
+                errors.append(f"{where}的 capture.prompt 不能为空")
+            if selector is not None and (
+                not isinstance(selector, str) or not selector.strip()
+            ):
+                errors.append(f"{where}的 capture.selector 不能为空")
+            if sql:
+                datasource = value.get("datasource")
+                if not isinstance(
+                    datasource, str
+                ) or not _DATASOURCE_NAME.match(
+                    datasource.strip()
+                ):
+                    errors.append(
+                        f"{where}的 capture.datasource 必须是合法数据源名称"
+                    )
+                sql_error = (
+                    validate_readonly_sql(sql)
+                    if isinstance(sql, str)
+                    else "SQL 不能为空"
+                )
+                if sql_error:
+                    errors.append(f"{where}的 capture.sql：{sql_error}")
+                params = value.get("params")
+                if params is not None and (
+                    not isinstance(params, list)
+                    or any(
+                        isinstance(item, (dict, list))
+                        for item in params
+                    )
+                ):
+                    errors.append(
+                        f"{where}的 capture.params 必须是字符串/数字/布尔值数组"
+                    )
+                column = value.get("column")
+                if column is not None and (
+                    not isinstance(column, str)
+                    or not column.strip()
+                ):
+                    errors.append(
+                        f"{where}的 capture.column 必须是非空字符串"
+                    )
+                row = value.get("row")
+                if row is not None and (
+                    isinstance(row, bool)
+                    or not isinstance(row, int)
+                    or row < 0
+                ):
+                    errors.append(
+                        f"{where}的 capture.row 必须是 >= 0 的整数"
+                    )
+            as_type = value.get("as")
+            if as_type is not None and as_type not in {
+                "number",
+                "string",
+                "boolean",
+            }:
+                errors.append(
+                    f"{where}的 capture.as 只能是 number/string/boolean"
+                )
+            timeout = value.get("timeoutMs")
+            if timeout is not None and (
+                isinstance(timeout, bool)
+                or not isinstance(timeout, int)
+                or not 1 <= timeout <= 600_000
+            ):
+                errors.append(
+                    f"{where}的 capture.timeoutMs 必须在 1-600000 之间"
+                )
+            if "options" in value:
+                errors.append(f"{where}的 capture 不支持 options")
+    if node == "aiAct" and isinstance(value, dict):
+        if "cacheable" in value:
+            errors.append(
+                f"{where}的 cacheable 要写在 aiAct.options 里，直接写在 aiAct 下会被忽略"
+            )
+        options = value.get("options")
+        if (
+            isinstance(options, dict)
+            and "cacheable" in options
+            and not isinstance(options["cacheable"], bool)
+        ):
+            errors.append(f"{where}的 options.cacheable 必须是 true 或 false")
+
+
+
 def validate(text: str) -> tuple[list[str], int]:
     """返回 (错误列表, 解析出的 case 数)。错误列表为空表示通过。"""
     errors: list[str] = []
@@ -172,289 +482,19 @@ def validate(text: str) -> tuple[list[str], int]:
             # WorkflowParseError，整份文档一个用例都跑不起来 —— 这里提前挡住。
             for step_index, step in enumerate(steps):
                 where = f"{label} 的第 {step_index + 1} 步"
-                if not isinstance(step, dict):
-                    errors.append(f"{where}必须是映射，例如 aiAct: ...")
-                    continue
-                if len(step) != 1:
-                    names = "、".join(str(key) for key in step)
-                    errors.append(f"{where}只能有一个节点，现在有：{names}")
-                    continue
-                node, value = next(iter(step.items()))
-                if node == "upload":
-                    if not isinstance(value, dict):
-                        errors.append(f"{where}的 upload 必须是对象，例如 upload: {{prompt: ..., file: KEY}}")
-                    else:
-                        if not isinstance(value.get("prompt"), str) or not value["prompt"].strip():
-                            errors.append(f"{where}的 upload.prompt 不能为空")
-                        files = value.get("files")
-                        file_key = value.get("file")
-                        if not file_key and not (
-                            isinstance(files, list) and any(isinstance(item, str) and item.strip() for item in files)
-                        ):
-                            errors.append(f"{where}的 upload 必须指定 file 或 files")
-                        if "options" in value:
-                            errors.append(f"{where}的 upload 不支持 options")
-                if node == "download":
-                    if not isinstance(value, dict):
-                        errors.append(
-                            f"{where}的 download 必须是对象，例如 download: {{trigger: ...}}"
-                        )
-                    else:
-                        trigger = value.get("trigger")
-                        if not isinstance(trigger, str) or not trigger.strip():
-                            errors.append(f"{where}的 download.trigger 不能为空")
-                        if "options" in value:
-                            errors.append(f"{where}的 download 不支持 options")
-                if node == "apiRequest":
-                    if not isinstance(value, dict):
-                        errors.append(
-                            f"{where}的 apiRequest 必须是对象，例如 "
-                            "apiRequest: {method: GET, url: /api/users}"
-                        )
-                    else:
-                        unknown = set(value) - _APIREQUEST_KEYS
-                        if unknown:
-                            errors.append(
-                                f"{where}的 apiRequest 包含未知字段："
-                                f"{'、'.join(sorted(str(key) for key in unknown))}"
-                            )
-                        method = str(value.get("method") or "").upper()
-                        if method not in _API_METHODS:
-                            errors.append(f"{where}的 apiRequest.method 不合法")
-                        url = value.get("url")
-                        if not isinstance(url, str) or not url.strip():
-                            errors.append(f"{where}的 apiRequest.url 不能为空")
-                        bindings = value.get("bindings")
-                        if bindings is not None:
-                            if not isinstance(bindings, list):
-                                errors.append(f"{where}的 apiRequest.bindings 必须是列表")
-                            else:
-                                for item in bindings:
-                                    if (
-                                        not isinstance(item, dict)
-                                        or not isinstance(item.get("target"), str)
-                                        or not item["target"].strip()
-                                        or not isinstance(item.get("source"), str)
-                                        or not _CAPTURE_NAME.match(item["source"].strip())
-                                    ):
-                                        errors.append(
-                                            f"{where}的 apiRequest.bindings 每项需要 "
-                                            "target 和合法 source"
-                                        )
-                                        break
-                        for field in ("expect", "capture"):
-                            if value.get(field) is not None and not isinstance(
-                                value[field], dict
-                            ):
-                                errors.append(f"{where}的 apiRequest.{field} 必须是对象")
-                if node == "dbAssert":
-                    if not isinstance(value, dict):
-                        errors.append(
-                            f"{where}的 dbAssert 必须是对象，例如 "
-                            "dbAssert: {datasource: QA_DB, sql: SELECT ..., prompt: ...}"
-                        )
-                    else:
-                        unknown = set(value) - _DBASSERT_KEYS
-                        if unknown:
-                            errors.append(
-                                f"{where}的 dbAssert 包含未知字段："
-                                f"{'、'.join(sorted(str(key) for key in unknown))}"
-                            )
-                        datasource = value.get("datasource")
-                        if not isinstance(datasource, str) or not _DATASOURCE_NAME.match(
-                            datasource.strip()
-                        ):
-                            errors.append(
-                                f"{where}的 dbAssert.datasource 必须是合法数据源名称"
-                            )
-                        sql = value.get("sql")
-                        sql_error = validate_readonly_sql(sql) if isinstance(sql, str) else "SQL 不能为空"
-                        if sql_error:
-                            errors.append(f"{where}的 dbAssert.sql：{sql_error}")
-                        params = value.get("params")
-                        if params is not None and (
-                            not isinstance(params, list)
-                            or any(
-                                isinstance(item, (dict, list))
-                                for item in params
-                            )
-                        ):
-                            errors.append(
-                                f"{where}的 dbAssert.params 必须是字符串/数字/布尔值数组"
-                            )
-                        column = value.get("column")
-                        if column is not None and (
-                            not isinstance(column, str) or not column.strip()
-                        ):
-                            errors.append(f"{where}的 dbAssert.column 必须是非空字符串")
-                        row = value.get("row")
-                        if row is not None and (
-                            isinstance(row, bool) or not isinstance(row, int) or row < 0
-                        ):
-                            errors.append(f"{where}的 dbAssert.row 必须是 >= 0 的整数")
-                        as_type = value.get("as", "string")
-                        if as_type not in {"number", "string", "boolean"}:
-                            errors.append(
-                                f"{where}的 dbAssert.as 只能是 number/string/boolean"
-                            )
-                        tolerance = value.get("tolerance")
-                        if tolerance is not None and (
-                            isinstance(tolerance, bool)
-                            or not isinstance(tolerance, (int, float))
-                            or tolerance < 0
-                        ):
-                            errors.append(f"{where}的 dbAssert.tolerance 必须是 >= 0 的数字")
-                        prompt = value.get("prompt")
-                        selector = value.get("selector")
-                        if bool(prompt) == bool(selector):
-                            errors.append(
-                                f"{where}的 dbAssert 必须且只能指定 prompt 或 selector 一个"
-                            )
-                        if prompt is not None and (
-                            not isinstance(prompt, str) or not prompt.strip()
-                        ):
-                            errors.append(f"{where}的 dbAssert.prompt 不能为空")
-                        if selector is not None and (
-                            not isinstance(selector, str) or not selector.strip()
-                        ):
-                            errors.append(f"{where}的 dbAssert.selector 不能为空")
-                        ignore_case = value.get("ignoreCase")
-                        if ignore_case is not None and not isinstance(ignore_case, bool):
-                            errors.append(f"{where}的 dbAssert.ignoreCase 必须是布尔值")
-                        message = value.get("message")
-                        if message is not None and not isinstance(message, str):
-                            errors.append(f"{where}的 dbAssert.message 必须是字符串")
-                        timeout = value.get("timeoutMs")
-                        if timeout is not None and (
-                            isinstance(timeout, bool)
-                            or not isinstance(timeout, int)
-                            or not 1 <= timeout <= 600_000
-                        ):
-                            errors.append(
-                                f"{where}的 dbAssert.timeoutMs 必须在 1-600000 之间"
-                            )
-                        if "options" in value:
-                            errors.append(f"{where}的 dbAssert 不支持 options")
-                if node == "capture":
-                    if not isinstance(value, dict):
-                        errors.append(
-                            f"{where}的 capture 必须是对象，例如 "
-                            "capture: {name: ORDER_NO, selector: '#order-no'}"
-                        )
-                    else:
-                        unknown = set(value) - _CAPTURE_KEYS
-                        if unknown:
-                            errors.append(
-                                f"{where}的 capture 包含未知字段："
-                                f"{'、'.join(sorted(str(key) for key in unknown))}"
-                            )
-                        name = value.get("name")
-                        if not isinstance(name, str) or not _CAPTURE_NAME.match(
-                            name.strip()
-                        ):
-                            errors.append(
-                                f"{where}的 capture.name 必须是合法变量名"
-                            )
-                        prompt = value.get("prompt")
-                        selector = value.get("selector")
-                        sql = value.get("sql")
-                        sources = sum(
-                            bool(item) for item in (prompt, selector, sql)
-                        )
-                        if sources != 1:
-                            errors.append(
-                                f"{where}的 capture 必须且只能指定 prompt、selector、sql 中的一个"
-                            )
-                        if prompt is not None and (
-                            not isinstance(prompt, str) or not prompt.strip()
-                        ):
-                            errors.append(f"{where}的 capture.prompt 不能为空")
-                        if selector is not None and (
-                            not isinstance(selector, str) or not selector.strip()
-                        ):
-                            errors.append(f"{where}的 capture.selector 不能为空")
-                        if sql:
-                            datasource = value.get("datasource")
-                            if not isinstance(
-                                datasource, str
-                            ) or not _DATASOURCE_NAME.match(
-                                datasource.strip()
-                            ):
-                                errors.append(
-                                    f"{where}的 capture.datasource 必须是合法数据源名称"
-                                )
-                            sql_error = (
-                                validate_readonly_sql(sql)
-                                if isinstance(sql, str)
-                                else "SQL 不能为空"
-                            )
-                            if sql_error:
-                                errors.append(f"{where}的 capture.sql：{sql_error}")
-                            params = value.get("params")
-                            if params is not None and (
-                                not isinstance(params, list)
-                                or any(
-                                    isinstance(item, (dict, list))
-                                    for item in params
-                                )
-                            ):
-                                errors.append(
-                                    f"{where}的 capture.params 必须是字符串/数字/布尔值数组"
-                                )
-                            column = value.get("column")
-                            if column is not None and (
-                                not isinstance(column, str)
-                                or not column.strip()
-                            ):
-                                errors.append(
-                                    f"{where}的 capture.column 必须是非空字符串"
-                                )
-                            row = value.get("row")
-                            if row is not None and (
-                                isinstance(row, bool)
-                                or not isinstance(row, int)
-                                or row < 0
-                            ):
-                                errors.append(
-                                    f"{where}的 capture.row 必须是 >= 0 的整数"
-                                )
-                        as_type = value.get("as")
-                        if as_type is not None and as_type not in {
-                            "number",
-                            "string",
-                            "boolean",
-                        }:
-                            errors.append(
-                                f"{where}的 capture.as 只能是 number/string/boolean"
-                            )
-                        timeout = value.get("timeoutMs")
-                        if timeout is not None and (
-                            isinstance(timeout, bool)
-                            or not isinstance(timeout, int)
-                            or not 1 <= timeout <= 600_000
-                        ):
-                            errors.append(
-                                f"{where}的 capture.timeoutMs 必须在 1-600000 之间"
-                            )
-                        if "options" in value:
-                            errors.append(f"{where}的 capture 不支持 options")
-                if node == "aiAct" and isinstance(value, dict):
-                    if "cacheable" in value:
-                        errors.append(
-                            f"{where}的 cacheable 要写在 aiAct.options 里，直接写在 aiAct 下会被忽略"
-                        )
-                    options = value.get("options")
-                    if (
-                        isinstance(options, dict)
-                        and "cacheable" in options
-                        and not isinstance(options["cacheable"], bool)
-                    ):
-                        errors.append(f"{where}的 options.cacheable 必须是 true 或 false")
+                _validate_step(step, where, errors)
+
+    for phase in ("beforeAll", "beforeEach", "afterEach", "afterAll"):
+        items = doc.get(phase)
+        if not isinstance(items, list):
+            continue
+        for step_index, step in enumerate(items):
+            _validate_step(step, f"{phase} 的第 {step_index + 1} 步", errors)
 
     for key, value in doc.items():
         if key not in KNOWN_TOP:
             errors.append(f"未知的顶层字段 {key!r}")
-        elif key in LIST_TOP and value is not None and not isinstance(value, list):
+        elif key in LIST_TOP and not isinstance(value, list):
             errors.append(f"{key} 必须是列表")
 
     return errors, len(cases)

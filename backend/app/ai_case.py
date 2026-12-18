@@ -320,6 +320,7 @@ class DraftResult:
     steps: list[dict] | None = None
     description: str | None = None
     test_cases: list[dict] | None = None
+    lifecycle: list[dict] | None = None
 
 
 def extract_yaml(reply: str, *, allow_bare: bool = True) -> str | None:
@@ -343,7 +344,7 @@ def extract_yaml(reply: str, *, allow_bare: bool = True) -> str | None:
     return _bare_yaml(reply) if allow_bare else None
 
 
-_YAML_STARTS = ("beforeEach:", "beforeAll:", "cases:")
+_YAML_STARTS = ("beforeEach:", "beforeAll:", "afterEach:", "afterAll:", "cases:")
 
 
 def _bare_yaml(reply: str) -> str | None:
@@ -385,6 +386,73 @@ def strip_yaml_blocks(reply: str, *, cleared: bool = False) -> str:
     return "已清空右侧的 YAML。" if cleared else "已更新右侧的 YAML。"
 
 
+LIFECYCLE_PHASES = ("beforeAll", "beforeEach", "afterEach", "afterAll")
+
+
+def _parse_step(step: dict) -> dict | None:
+    """把一步 YAML 拆成界面通用的 {kind, text, ...detail}。"""
+    if not isinstance(step, dict) or not step:
+        return None
+    node = next(iter(step))
+    value = step.get(node)
+    prompt_value = value.get("prompt") if isinstance(value, dict) else None
+    if isinstance(prompt_value, dict):
+        text = prompt_value.get("prompt")
+    else:
+        text = prompt_value
+    if not text and isinstance(value, dict):
+        text = value.get("trigger")
+    if node == "apiRequest" and isinstance(value, dict):
+        text = f"{value.get('method') or 'GET'} {value.get('url') or ''}".strip()
+    if isinstance(value, str):
+        text = value
+    detail: dict = {}
+    if isinstance(value, dict):
+        for key in (
+            "name",
+            "prompt",
+            "trigger",
+            "file",
+            "files",
+            "filename",
+            "minBytes",
+            "timeoutMs",
+            "saveAs",
+            "message",
+            "datasource",
+            "sql",
+            "params",
+            "column",
+            "row",
+            "as",
+            "tolerance",
+            "selector",
+            "ignoreCase",
+            "method",
+            "url",
+            "headers",
+            "query",
+            "json",
+            "expect",
+            "capture",
+        ):
+            if key in value:
+                # prompt 是结构化对象时，界面仍展示文本部分
+                detail[key] = text if key == "prompt" and isinstance(
+                    prompt_value, dict
+                ) else value[key]
+        if isinstance(prompt_value, dict):
+            images = prompt_value.get("images")
+            if isinstance(images, list) and images:
+                detail["images"] = images
+        options = value.get("options")
+        if isinstance(options, dict):
+            for key in ("cacheable", "deepLocate", "effort", "context", "timeoutMs"):
+                if key in options:
+                    detail[key] = options[key]
+    return {"kind": node, "text": str(text or "")[:200], **detail}
+
+
 def steps_of(yaml_text: str) -> list[dict]:
     """把 YAML 摊平成步骤清单，供调试面板逐步试跑。"""
     try:
@@ -399,75 +467,38 @@ def steps_of(yaml_text: str) -> list[dict]:
             continue
         name = str(case.get("name") or "")
         for index, step in enumerate(case.get("steps") or []):
-            if not isinstance(step, dict) or not step:
+            parsed = _parse_step(step)
+            if parsed is None:
                 continue
-            node = next(iter(step))
-            value = step.get(node)
-            prompt_value = value.get("prompt") if isinstance(value, dict) else None
-            if isinstance(prompt_value, dict):
-                text = prompt_value.get("prompt")
-            else:
-                text = prompt_value
-            if not text and isinstance(value, dict):
-                text = value.get("trigger")
-            if node == "apiRequest" and isinstance(value, dict):
-                text = f"{value.get('method') or 'GET'} {value.get('url') or ''}".strip()
-            if isinstance(value, str):
-                text = value
-            detail = {}
-            if isinstance(value, dict):
-                for key in (
-                    "name",
-                    "prompt",
-                    "trigger",
-                    "file",
-                    "files",
-                    "filename",
-                    "minBytes",
-                    "timeoutMs",
-                    "saveAs",
-                    "message",
-                    "datasource",
-                    "sql",
-                    "params",
-                    "column",
-                    "row",
-                    "as",
-                    "tolerance",
-                    "selector",
-                    "ignoreCase",
-                    "method",
-                    "url",
-                    "headers",
-                    "query",
-                    "json",
-                    "expect",
-                    "capture",
-                ):
-                    if key in value:
-                        # prompt 是结构化对象时，界面仍展示文本部分
-                        detail[key] = text if key == "prompt" and isinstance(
-                            prompt_value, dict
-                        ) else value[key]
-                if isinstance(prompt_value, dict):
-                    images = prompt_value.get("images")
-                    if isinstance(images, list) and images:
-                        detail["images"] = images
-                options = value.get("options")
-                if isinstance(options, dict):
-                    for key in ("cacheable", "deepLocate", "effort", "context", "timeoutMs"):
-                        if key in options:
-                            detail[key] = options[key]
             items.append(
                 {
                     "case": name,
                     "case_index": case_index,
                     "index": index,
-                    "kind": node,
-                    "text": str(text or "")[:200],
-                    **detail,
+                    **parsed,
                 }
             )
+    return items
+
+
+def lifecycle_steps_of(yaml_text: str) -> list[dict]:
+    """生命周期步骤（beforeAll/beforeEach/afterEach/afterAll）的只读投影，不混进 steps_of。"""
+    try:
+        doc = yaml.safe_load(yaml_text)
+    except yaml.YAMLError:
+        return []
+    if not isinstance(doc, dict):
+        return []
+    items: list[dict] = []
+    for phase in LIFECYCLE_PHASES:
+        steps = doc.get(phase)
+        if not isinstance(steps, list):
+            continue
+        for index, step in enumerate(steps):
+            parsed = _parse_step(step)
+            if parsed is None:
+                continue
+            items.append({"phase": phase, "index": index, **parsed})
     return items
 
 
@@ -1271,6 +1302,7 @@ async def draft_stream(
             "steps": steps,
             "description": describe_yaml(yaml_text) if yaml_text is not None else None,
             "test_cases": test_cases_of(yaml_text) if yaml_text else [],
+            "lifecycle": lifecycle_steps_of(yaml_text) if yaml_text else [],
         },
     }
 
@@ -1325,6 +1357,7 @@ async def draft(
         steps=steps,
         description=describe_yaml(yaml_text) if yaml_text is not None else None,
         test_cases=test_cases_of(yaml_text) if yaml_text else [],
+        lifecycle=lifecycle_steps_of(yaml_text) if yaml_text else [],
     )
 
 

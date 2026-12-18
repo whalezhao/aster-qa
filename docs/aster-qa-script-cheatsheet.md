@@ -20,12 +20,21 @@ cases:
 
 规则：
 
-- `beforeEach` / `afterEach` / `beforeAll` 里写节点，写法与 `steps` 相同。
-- `beforeEach` 在每个用例前都会执行；其中的 `gotoUrl` 会把页面重新打开到入口页，\
-后续用例不能依赖前一个用例留下的页面状态。需要多条用例共享同一次打开后的页面时，\
-把 `gotoUrl` 放到 `beforeAll`，或在用例开头自行导航。
+- 顶层只支持 `beforeAll` / `beforeEach` / `cases` / `afterEach` / `afterAll` 五个字段；\
+写成其他顶层键（例如 `tasks`、`flow`）会被 Midscene 的 midscene-test 解析器直接拒绝。
+- `beforeAll` / `beforeEach` / `afterEach` / `afterAll` 里都写节点列表，写法与 `steps` 相同；\
+每个阶段都必须是列表（空头 `beforeEach:` 也会报错）。
+  - `beforeAll`：整份 YAML 只执行一次，在所有用例之前运行；适合初始化共享数据，把 `gotoUrl` 放这里时整份只打开一次页面。
+  - `beforeEach`：每条用例前都会执行；其中的 `gotoUrl` 会把页面重新打开到入口页并复位状态，\
+后续用例不能依赖前一个用例留下的页面状态。需要多条用例共享同一次打开后的页面时，把 `gotoUrl` 放到 `beforeAll`，或在用例开头自行导航。
+  - `afterEach`：每条用例后执行，适合清理本条用例的数据或关闭弹窗；用例失败时也会尝试执行。
+  - `afterAll`：整份 YAML 所有用例结束后只执行一次；适合全局清理、导出日志或恢复环境。
+- `cases` 必填且非空；每项只支持 `name`（必填非空）、`tags`（可选，非空字符串数组）和 `steps`（必填非空列表）。
 - **一个 step 只能有一个节点**。`cacheable` 这类参数必须写在节点的 `options` 里，不能和节点平级。
 - 节点既可以写字符串简写，也可以写对象形式；需要参数时用对象形式。
+- 步骤可以带引擎元数据 `$`（写在节点值对象里，不是和节点平级）：\
+`$: { timeout: 30000, continue-on-error: true }`；`timeout` 是正数毫秒，`continue-on-error` 表示失败后是否继续执行后续步骤。`$` 支持 `timeout`、`continue-on-error` 两个键。
+- 仅支持 Midscene 1.18.2 的 native workflow 格式；旧版 `tasks`/`flow` YAML 或混合格式会被 midscene-test 直接拒绝。
 
 ## 2. 变量
 
@@ -112,7 +121,9 @@ cases:
 
 - `checkIntervalMs` 不要用默认 3000：3 分钟会检查约 60 次，每次都烧 token。
 - `wait` / `sleep` 是固定等待，不会判断结果，不能用它等“保存成功”。
-- 平台侧的 `CASE_TIMEOUT_MS`（默认 600000，即 10 分钟）是**每个 step 的超时**。step 上不能单独写超时（一个 step 只能有一个节点），所以 `aiWaitFor.options.timeoutMs` 写得比它大也没用，会先被 step 超时打断 —— 要等更久只能让运维调大 `CASE_TIMEOUT_MS`。
+- Midscene 1.18.2 支持在节点值对象里写引擎元数据 `$: { timeout: 30000 }` 设置单步超时（毫秒）；\
+平台侧的 `CASE_TIMEOUT_MS`（默认 600000，即 10 分钟）仍是**每个 step 的上限**，\
+`$` 或 `aiWaitFor.options.timeoutMs` 写得比它大也没用，会先被平台超时打断 —— 要等更久只能让运维调大 `CASE_TIMEOUT_MS`。
 
 ## 5. 缓存（cacheable）
 

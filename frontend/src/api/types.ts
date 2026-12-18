@@ -279,6 +279,13 @@ export interface CaseStep {
   images?: { name?: string; url?: string }[] | null;
 }
 
+export type LifecyclePhase = 'beforeAll' | 'beforeEach' | 'afterEach' | 'afterAll';
+
+/** 生命周期步骤：和 CaseStep 同一套节点/字段，只是没有 case 归属。 */
+export interface LifecycleStep extends Omit<CaseStep, 'case' | 'case_index'> {
+  phase: LifecyclePhase;
+}
+
 export type TestCasePhase = 'precondition' | 'action' | 'wait' | 'assert' | 'cleanup';
 
 /** 交付表格的一行：把 YAML 节点翻译成「测试步骤 + 预期结果」。 */
@@ -305,6 +312,8 @@ export interface ValidateResult {
   steps: CaseStep[];
   /** 交付用的测试用例表 */
   test_cases: TestCaseDoc[];
+  /** 顶层生命周期步骤（与 steps 分开，不打乱 case_index/index） */
+  lifecycle: LifecycleStep[];
 }
 
 export interface CaseHistoryItem {

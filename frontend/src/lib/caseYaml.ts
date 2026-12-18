@@ -1,6 +1,20 @@
-import type { CaseStep } from '../api/types';
+import type { CaseStep, LifecyclePhase, LifecycleStep } from '../api/types';
 
 export type Step = CaseStep;
+export type { LifecyclePhase, LifecycleStep };
+
+export const LIFECYCLE_PHASES: LifecyclePhase[] = [
+  'beforeAll',
+  'beforeEach',
+  'afterEach',
+  'afterAll',
+];
+
+export type EditableStep = Step | LifecycleStep;
+
+export function lifecycleKey(step: Pick<LifecycleStep, 'phase' | 'index'>): string {
+  return `lifecycle-${step.phase}-${step.index}`;
+}
 
 /** 步骤节点名 → 中文短标签；目录和步骤卡片共用。 */
 export const STEP_KIND_LABELS: Record<string, string> = {
@@ -169,6 +183,8 @@ export type StepOption = {
 
 export type YamlRow = {
   step?: Step;
+  /** 生命周期步骤（beforeAll / beforeEach / afterEach / afterAll） */
+  lifecycle?: LifecycleStep;
   tone?: number;
   /** 这条 case 的下标：左侧用来画「一条 case 一个气泡」 */
   caseIndex?: number;
@@ -177,65 +193,173 @@ export type YamlRow = {
   lines: { no: number; text: string }[];
 };
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function indentWidth(line: string): number {
+  return line.match(/^\s*/)?.[0].length ?? 0;
+}
+
+type TopSection = { key: string; header: number; start: number; end: number };
+
+/** 按列 0 的顶层 key 把 YAML 切成 beforeAll / beforeEach / cases / afterEach / afterAll 段。 */
+function topSections(lines: string[]): TopSection[] {
+  const heads: { key: string; index: number }[] = [];
+  lines.forEach((line, index) => {
+    const match = line.match(/^([A-Za-z_][A-Za-z0-9_-]*)\s*:(?:\s|$)/);
+    if (match) heads.push({ key: match[1], index });
+  });
+  return heads.map((head, i) => ({
+    key: head.key,
+    header: head.index,
+    start: head.index + 1,
+    end: i + 1 < heads.length ? heads[i + 1].index : lines.length,
+  }));
+}
+
+/** 段内直接子级列表项（`- ...`）的行号；缩进取段内第一个列表项。 */
+function listBlockStarts(
+  lines: string[],
+  section: TopSection,
+): { starts: number[]; indent: number } {
+  let indent = -1;
+  const starts: number[] = [];
+  for (let i = section.start; i < section.end; i++) {
+    const match = lines[i].match(/^(\s*)-\s+/);
+    if (!match) continue;
+    const width = match[1].length;
+    if (indent === -1) indent = width;
+    if (width === indent) starts.push(i);
+  }
+  return { starts, indent };
+}
+
+function findCaseStarts(
+  lines: string[],
+  casesSection: TopSection | undefined,
+): { starts: number[]; itemIndent: number } {
+  if (!casesSection) {
+    const starts: number[] = [];
+    lines.forEach((line, i) => {
+      if (/^\s*-\s+name\s*:/.test(line)) starts.push(i);
+    });
+    return { starts, itemIndent: -1 };
+  }
+  const list = listBlockStarts(lines, casesSection);
+  const starts = list.starts.filter((i) => /^\s*-\s+name\s*:/.test(lines[i]));
+  return { starts, itemIndent: list.indent };
+}
+
+/** 只在 cases 段内按 `- kind:` 顺序找用例步骤，避免把生命周期里的同名节点算进来。 */
+function findStepStarts(
+  lines: string[],
+  steps: Step[],
+  casesSection: TopSection | undefined,
+  caseItemIndent: number,
+): number[] {
+  const from = casesSection?.start ?? 0;
+  const to = casesSection?.end ?? lines.length;
+  const starts: number[] = [];
+  let cur = from;
+  for (const s of steps) {
+    const re = new RegExp(`^\\s*-\\s+${escapeRegExp(s.kind)}\\s*:`);
+    while (cur < to) {
+      if (
+        re.test(lines[cur]) &&
+        (caseItemIndent < 0 || indentWidth(lines[cur]) > caseItemIndent)
+      ) {
+        break;
+      }
+      cur++;
+    }
+    if (cur >= to) break;
+    starts.push(cur);
+    cur++;
+  }
+  return starts;
+}
+
 /**
  * 把 YAML 按步骤切开，供左右两栏并排对照。
  * 不引 YAML 库：步骤清单已经由后端按 `- kind:` 的顺序给出，这里只按同一顺序找起始行，
  * 行数对不上（用户正在手改、格式不规范）就退回整块展示，不做猜测。
+ *
+ * 生命周期步骤（lifecycle）与 cases 步骤分开匹配：两边都可能有 `- aiAct:`，
+ * 只在各自顶层段内按顺序配对；配对不上时该段退回普通行，不猜测。
  */
-export function yamlRows(yaml: string, steps: Step[]): YamlRow[] {
+export function yamlRows(
+  yaml: string,
+  steps: Step[],
+  lifecycle: LifecycleStep[] = [],
+): YamlRow[] {
   const lines = yaml.replace(/\n+$/, '').split('\n');
-  const caseStarts: number[] = [];
-  lines.forEach((line, i) => {
-    if (/^\s*-\s+name\s*:/.test(line)) caseStarts.push(i);
-  });
-  const starts: number[] = [];
-  let cur = 0;
-  for (const s of steps) {
-    const re = new RegExp(`^\\s*-\\s+${s.kind}\\s*:`);
-    while (cur < lines.length && !re.test(lines[cur])) cur++;
-    if (cur >= lines.length) break;
-    starts.push(cur);
-    cur++;
+  const sections = topSections(lines);
+  const casesSection = sections.find((section) => section.key === 'cases');
+  const { starts: caseStarts, itemIndent: caseItemIndent } = findCaseStarts(
+    lines,
+    casesSection,
+  );
+  const starts = findStepStarts(lines, steps, casesSection, caseItemIndent);
+
+  const lifecycleStarts = new Map<number, LifecycleStep>();
+  for (const section of sections) {
+    if (!LIFECYCLE_PHASES.includes(section.key as LifecyclePhase)) continue;
+    const phase = section.key as LifecyclePhase;
+    const items = lifecycle.filter((item) => item.phase === phase);
+    if (!items.length) continue;
+    const list = listBlockStarts(lines, section);
+    if (list.starts.length !== items.length) continue;
+    const matches = list.starts.every((start, i) =>
+      new RegExp(`^\\s*-\\s+${escapeRegExp(items[i].kind)}\\s*:`).test(
+        lines[start],
+      ),
+    );
+    if (!matches) continue;
+    list.starts.forEach((start, i) => lifecycleStarts.set(start, items[i]));
   }
+
   const all = () => [
     { lines: lines.map((text, i) => ({ no: i + 1, text })) },
   ];
   if (starts.length !== steps.length) return all();
+
   const rows: YamlRow[] = [];
-  const push = (from: number, to: number, step?: Step, tone?: number) => {
-    if (to > from) {
-      const block = lines.slice(from, to);
-      const nameLine = block.find((l) => /^\s*-\s+name\s*:/.test(l));
-      rows.push({
-        step,
-        tone,
-        caseName: nameLine
-          ? nameLine
-              .replace(/^\s*-\s+name\s*:\s*/, '')
-              .replace(/^["']|["']$/g, '')
-              .trim()
-          : undefined,
-        lines: block.map((text, k) => ({ no: from + k + 1, text })),
-      });
-    }
-  };
-  // 行边界 = 每条 case 的 `- name:` + 每一步的起始行：左侧的 case 名才会和
-  // YAML 里那一行对齐，而不是挂在整段前置内容的顶上
-  const bounds = [...new Set([0, ...caseStarts, ...starts, lines.length])].sort(
-    (a, b) => a - b,
-  );
+  const boundsSet = new Set<number>([0, lines.length]);
+  sections.forEach((section) => boundsSet.add(section.header));
+  caseStarts.forEach((i) => boundsSet.add(i));
+  starts.forEach((i) => boundsSet.add(i));
+  lifecycleStarts.forEach((_, i) => boundsSet.add(i));
+  const bounds = Array.from(boundsSet).sort((a, b) => a - b);
   const stepAt = new Map(starts.map((start, i) => [start, i]));
+  const caseStartSet = new Set(caseStarts);
   for (let k = 0; k < bounds.length - 1; k++) {
     const from = bounds[k];
     const to = bounds[k + 1];
-    const si = stepAt.get(from);
-    push(from, to, si === undefined ? undefined : steps[si], si);
+    if (to <= from) continue;
+    const block = lines.slice(from, to);
+    const stepIndex = stepAt.get(from);
+    const life = lifecycleStarts.get(from);
+    let caseName: string | undefined;
+    if (!life && stepIndex === undefined && caseStartSet.has(from)) {
+      caseName = block[0]
+        .replace(/^\s*-\s+name\s*:\s*/, '')
+        .replace(/^["']|["']$/g, '')
+        .trim();
+    }
+    rows.push({
+      step: stepIndex === undefined ? undefined : steps[stepIndex],
+      lifecycle: life,
+      tone: stepIndex,
+      caseName,
+      lines: block.map((text, i) => ({ no: from + i + 1, text })),
+    });
   }
-  // case 名那一行也归属到它下面的 case，气泡才不会断
   let caseNo = -1;
   for (const row of rows) {
     if (row.caseName) caseNo += 1;
-    row.caseIndex = row.step?.case_index ?? (caseNo >= 0 ? caseNo : undefined);
+    if (row.step) row.caseIndex = row.step.case_index;
+    else if (row.caseName) row.caseIndex = caseNo;
   }
   return rows;
 }
@@ -697,17 +821,15 @@ export function previewStepOptions(
 ): string {
   if (!Object.keys(opts).length) return yaml;
   const lines = yaml.replace(/\n+$/, '').split('\n');
-  const starts: number[] = [];
-  let cur = 0;
-  for (const s of steps) {
-    const re = new RegExp(`^\\s*-\\s+${s.kind}\\s*:`);
-    while (cur < lines.length && !re.test(lines[cur])) cur++;
-    if (cur >= lines.length) break;
-    starts.push(cur);
-    cur++;
-  }
+  const sections = topSections(lines);
+  const casesSection = sections.find((section) => section.key === 'cases');
+  const { starts: caseStarts, itemIndent: caseItemIndent } = findCaseStarts(
+    lines,
+    casesSection,
+  );
+  const starts = findStepStarts(lines, steps, casesSection, caseItemIndent);
   if (starts.length !== steps.length) return yaml;
-  const caseStarts = lines.flatMap((l, i) => (/^\s*-\s+name\s*:/.test(l) ? [i] : []));
+  const casesEnd = casesSection?.end ?? lines.length;
   for (let i = starts.length - 1; i >= 0; i--) {
     const step = steps[i];
     const o = opts[`${step.case_index}:${step.index}`];
@@ -715,35 +837,64 @@ export function previewStepOptions(
     const spec = optionSpec(step.kind, o);
     if (!spec) continue;
     const start = starts[i];
-    const nextCase = caseStarts.find((c) => c > start) ?? lines.length;
-    const end = Math.min(starts[i + 1] ?? lines.length, nextCase);
-    const block = lines.slice(start, end);
-    while (block.length > 1 && !block[block.length - 1].trim()) block.pop();
+    const nextCase = caseStarts.find((c) => c > start) ?? casesEnd;
+    const end = Math.min(starts[i + 1] ?? casesEnd, nextCase);
+    const slice = lines.slice(start, end);
+    let keep = slice.length;
+    while (keep > 1 && !slice[keep - 1].trim()) keep--;
+    const block = slice.slice(0, keep);
+    const tail = slice.slice(keep);
     mergeBlockOptions(block, spec);
-    lines.splice(start, end - start, ...block);
+    lines.splice(start, end - start, ...block, ...tail);
   }
   return lines.join('\n');
 }
-/** 某个步骤在 YAML 里的行范围（`- kind:` 到该步最后一行）。 */
-export function stepBlockRange(
+
+function findStepRow(
   yaml: string,
-  step: Step,
+  step: EditableStep,
   steps: Step[],
-): { start: number; end: number } | null {
-  const rows = yamlRows(yaml, steps);
-  const row = rows.find(
+  lifecycle: LifecycleStep[],
+): YamlRow | undefined {
+  const rows = yamlRows(yaml, steps, lifecycle);
+  if ('phase' in step) {
+    return rows.find(
+      (item) =>
+        item.lifecycle &&
+        item.lifecycle.phase === step.phase &&
+        item.lifecycle.index === step.index,
+    );
+  }
+  return rows.find(
     (item) =>
       item.step &&
       item.step.case_index === step.case_index &&
       item.step.index === step.index,
   );
+}
+
+/** 某个步骤（用例步骤或生命周期步骤）在 YAML 里的行范围（`- kind:` 到该步最后一行）。 */
+export function stepBlockRange(
+  yaml: string,
+  step: EditableStep,
+  steps: Step[],
+  lifecycle: LifecycleStep[] = [],
+): { start: number; end: number } | null {
+  const row = findStepRow(yaml, step, steps, lifecycle);
   if (!row || row.lines.length === 0) return null;
-  return { start: row.lines[0].no, end: row.lines[row.lines.length - 1].no };
+  let last = row.lines.length - 1;
+  while (last > 0 && !row.lines[last].text.trim()) last--;
+  return { start: row.lines[0].no, end: row.lines[last].no };
 }
 
 /** 取某个步骤的 YAML 片段（保持原缩进），给通用参数编辑器用。 */
-export function stepBlockText(yaml: string, step: Step, steps: Step[]): string {
-  const range = stepBlockRange(yaml, step, steps);
+export function stepBlockText(
+  yaml: string,
+  step: EditableStep,
+  steps: Step[],
+  lifecycle: LifecycleStep[] = [],
+): string {
+  const range = stepBlockRange(yaml, step, steps, lifecycle);
   if (!range) return '';
   return yaml
     .replace(/\n+$/, '')
@@ -755,14 +906,155 @@ export function stepBlockText(yaml: string, step: Step, steps: Step[]): string {
 /** 用编辑后的 YAML 片段替换该步骤。 */
 export function replaceStepBlock(
   yaml: string,
-  step: Step,
+  step: EditableStep,
   steps: Step[],
   text: string,
+  lifecycle: LifecycleStep[] = [],
 ): string {
-  const range = stepBlockRange(yaml, step, steps);
+  const range = stepBlockRange(yaml, step, steps, lifecycle);
   if (!range) return yaml;
   const lines = yaml.replace(/\n+$/, '').split('\n');
   const block = text.replace(/\n+$/, '').split('\n');
   lines.splice(range.start - 1, range.end - range.start + 1, ...block);
+  return lines.join('\n');
+}
+
+const LIFECYCLE_TOP_ORDER = [
+  'beforeAll',
+  'beforeEach',
+  'cases',
+  'afterEach',
+  'afterAll',
+] as const;
+const DEFAULT_STEP_INDENT = 2;
+
+type LifecycleSectionBlocks = {
+  indent: number;
+  blocks: { start: number; end: number }[];
+};
+
+/** 生命周期段内每个步骤的行范围（含子行，去掉尾部空行/注释）。 */
+function lifecycleSectionBlocks(
+  lines: string[],
+  section: TopSection,
+): LifecycleSectionBlocks {
+  const list = listBlockStarts(lines, section);
+  if (list.indent < 0) return { indent: -1, blocks: [] };
+  const blocks = list.starts.map((start, i) => {
+    const limit = i + 1 < list.starts.length ? list.starts[i + 1] : section.end;
+    let end = start + 1;
+    while (end < limit) {
+      const line = lines[end];
+      if (!line.trim() || /^\s*#/.test(line)) {
+        end++;
+        continue;
+      }
+      if (indentWidth(line) <= list.indent) break;
+      end++;
+    }
+    while (
+      end > start + 1 &&
+      (!lines[end - 1].trim() || /^\s*#/.test(lines[end - 1]))
+    ) {
+      end--;
+    }
+    return { start, end };
+  });
+  return { indent: list.indent, blocks };
+}
+
+function reindentLines(
+  lines: string[],
+  fromIndent: number,
+  toIndent: number,
+): string[] {
+  const delta = toIndent - fromIndent;
+  if (delta === 0) return [...lines];
+  return lines.map((line) => {
+    if (!line.trim()) return line;
+    if (delta > 0) return `${' '.repeat(delta)}${line}`;
+    return line.slice(Math.min(-delta, indentWidth(line)));
+  });
+}
+
+/**
+ * 把某条生命周期步骤移到另一个阶段，只搬运原始行、不重新序列化 YAML，
+ * 所以 case 名、变量占位符（${VAR} / ${{SECRET}} / ${BASE_URL}）和注释原样保留。
+ * 源阶段移空时连同 `phase:` 头一起删掉（空头会被 Midscene 当成非数组报错）；
+ * 目标阶段不存在时按 Midscene 顶层顺序（beforeAll/beforeEach/cases/afterEach/afterAll）插入。
+ * 无法安全识别格式时返回原文。
+ */
+export function moveLifecycleStep(
+  yaml: string,
+  fromPhase: LifecyclePhase,
+  index: number,
+  toPhase: LifecyclePhase,
+): string {
+  if (fromPhase === toPhase) return yaml;
+  if (
+    !LIFECYCLE_PHASES.includes(fromPhase) ||
+    !LIFECYCLE_PHASES.includes(toPhase)
+  ) {
+    return yaml;
+  }
+  const lines = yaml.replace(/\n+$/, '').split('\n');
+  let sections = topSections(lines);
+  const source = sections.find((section) => section.key === fromPhase);
+  if (!source) return yaml;
+  const sourceInfo = lifecycleSectionBlocks(lines, source);
+  const block = sourceInfo.blocks[index];
+  if (!block || sourceInfo.indent < 0) return yaml;
+  const moved = lines.slice(block.start, block.end);
+  if (!moved.length) return yaml;
+
+  lines.splice(block.start, block.end - block.start);
+  if (sourceInfo.blocks.length === 1) {
+    lines.splice(source.header, 1);
+    while (source.header < lines.length && lines[source.header].trim() === '') {
+      lines.splice(source.header, 1);
+    }
+  }
+
+  sections = topSections(lines);
+  const target = sections.find((section) => section.key === toPhase);
+  if (target) {
+    // 行内注释可能紧跟在冒号后（beforeEach: # 注释），先按“空白 + #”切出注释再判断值
+    const rawHeader = lines[target.header] ?? '';
+    const commentAt = rawHeader.search(/\s+#/);
+    const headerCode = commentAt >= 0 ? rawHeader.slice(0, commentAt) : rawHeader;
+    const headerComment = commentAt >= 0 ? rawHeader.slice(commentAt) : '';
+    const headerRest = headerCode.replace(/^[^:]+:\s*/, '').trim();
+    if (headerRest && headerRest !== '[]') return yaml;
+    if (headerRest === '[]') lines[target.header] = `${toPhase}:${headerComment}`;
+    const list = listBlockStarts(lines, target);
+    const targetIndent = list.indent >= 0 ? list.indent : DEFAULT_STEP_INDENT;
+    const reindented = reindentLines(moved, sourceInfo.indent, targetIndent);
+    const info = lifecycleSectionBlocks(lines, target);
+    const insertAt = info.blocks.length
+      ? info.blocks[info.blocks.length - 1].end
+      : target.header + 1;
+    lines.splice(insertAt, 0, ...reindented);
+  } else {
+    const reindented = reindentLines(moved, sourceInfo.indent, DEFAULT_STEP_INDENT);
+    const rank = (key: string) => {
+      const i = LIFECYCLE_TOP_ORDER.indexOf(
+        key as (typeof LIFECYCLE_TOP_ORDER)[number],
+      );
+      return i < 0 ? LIFECYCLE_TOP_ORDER.length : i;
+    };
+    const targetRank = rank(toPhase);
+    const before = sections.find((section) => rank(section.key) > targetRank);
+    const at = before ? before.header : lines.length;
+    const needsLeadingBlank = at > 0 && lines[at - 1].trim() !== '';
+    const needsTrailingBlank = at < lines.length && lines[at].trim() !== '';
+    lines.splice(
+      at,
+      0,
+      ...(needsLeadingBlank ? [''] : []),
+      `${toPhase}:`,
+      ...reindented,
+      ...(needsTrailingBlank ? [''] : []),
+    );
+  }
   return lines.join('\n');
 }

@@ -508,6 +508,7 @@ class CaseDraftOut(BaseModel):
     steps: list[dict] = []
     description: str | None = None
     test_cases: list[dict] = []
+    lifecycle: list[dict] = []
 
 
 class AiDraftIn(In):
@@ -530,6 +531,7 @@ class YamlValidateOut(BaseModel):
     case_count: int = 0
     steps: list[dict] = []
     test_cases: list[dict] = []
+    lifecycle: list[dict] = []
 
 
 # ------------------------------------------------------------------- 任务 / 回归

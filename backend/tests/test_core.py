@@ -229,3 +229,81 @@ async def test_superuser_is_owner_of_every_team():
 
     # 团队可见性也不再按 team_members 过滤
     assert await visible_team_ids(_Db(), admin) == [team_id]
+
+
+def test_yaml_validation_accepts_after_all_and_validates_lifecycle_steps():
+    good = """\
+beforeAll:
+  - gotoUrl: ${BASE_URL}
+beforeEach:
+  - apiRequest:
+      method: GET
+      url: /api/reset
+      $:
+        timeout: 30000
+        continue-on-error: true
+afterEach:
+  - aiAssert: 清理完成
+afterAll:
+  - download:
+      trigger: 导出日志
+cases:
+  - name: 登录
+    steps:
+      - aiAct: 打开登录页
+"""
+    errors, count = validate(good)
+    assert errors == []
+    assert count == 1
+
+    bad = """\
+beforeAll:
+  - aiAct: 初始化
+    cacheable: true
+afterAll:
+  - upload: {}
+beforeEach:
+cases:
+  - name: 登录
+    steps:
+      - aiAct: 打开登录页
+"""
+    errors, _ = validate(bad)
+    joined = " | ".join(errors)
+    assert "beforeAll 的第 1 步" in joined
+    assert "只能有一个节点" in joined
+    assert "afterAll 的第 1 步" in joined
+    assert "upload.prompt" in joined
+    assert "beforeEach 必须是列表" in joined
+
+
+def test_yaml_validation_checks_step_metadata():
+    good = """\
+cases:
+  - name: 登录
+    steps:
+      - aiAct:
+          prompt: 打开登录页
+          $:
+            timeout: 30000
+            continue-on-error: false
+"""
+    errors, _ = validate(good)
+    assert errors == []
+
+    bad = """\
+cases:
+  - name: 登录
+    steps:
+      - aiAct:
+          prompt: 打开登录页
+          $:
+            timeout: 0
+            continue-on-error: "yes"
+            retry: 2
+"""
+    errors, _ = validate(bad)
+    joined = " | ".join(errors)
+    assert "$.timeout" in joined
+    assert "$.continue-on-error" in joined
+    assert "retry" in joined

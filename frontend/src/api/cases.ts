@@ -5,6 +5,7 @@ import type {
   CaseOption,
   CaseStep,
   FeatureStage,
+  LifecycleStep,
   Priority,
   TestCase,
   TestCaseDoc,
@@ -129,6 +130,8 @@ export interface CaseDraftResult {
   description: string | null;
   /** 交付用的测试用例表 */
   test_cases: TestCaseDoc[];
+  /** 顶层生命周期步骤 */
+  lifecycle: LifecycleStep[];
 }
 
 /** 把当前 YAML 展开成测试用例表，下载 Excel。 */

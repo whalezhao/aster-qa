@@ -250,3 +250,45 @@ def test_steps_of_reads_structured_prompt_images():
     assert steps[0]["text"] == "按参考图操作"
     assert steps[0]["prompt"] == "按参考图操作"
     assert steps[0]["images"][0]["url"] == "asset:REF"
+
+
+def test_lifecycle_steps_of_keeps_phases_separate_from_case_steps():
+    text = (
+        "beforeAll:\n"
+        "  - gotoUrl: ${BASE_URL}\n"
+        "beforeEach:\n"
+        "  - aiAct: 准备数据\n"
+        "  - apiRequest:\n"
+        "      method: POST\n"
+        "      url: /api/reset\n"
+        "      $:\n"
+        "        timeout: 30000\n"
+        "cases:\n"
+        "  - name: A\n"
+        "    steps:\n"
+        "      - aiAct: 打开\n"
+        "afterEach:\n"
+        "  - aiAssert: 清理完成\n"
+        "afterAll:\n"
+        "  - download:\n"
+        "      trigger: 导出日志\n"
+    )
+    cases = ai_case.steps_of(text)
+    assert [(s["case"], s["kind"]) for s in cases] == [("A", "aiAct")]
+    lifecycle = ai_case.lifecycle_steps_of(text)
+    assert [(s["phase"], s["index"], s["kind"]) for s in lifecycle] == [
+        ("beforeAll", 0, "gotoUrl"),
+        ("beforeEach", 0, "aiAct"),
+        ("beforeEach", 1, "apiRequest"),
+        ("afterEach", 0, "aiAssert"),
+        ("afterAll", 0, "download"),
+    ]
+    assert lifecycle[0]["text"] == "${BASE_URL}"
+    assert lifecycle[1]["text"] == "准备数据"
+    assert lifecycle[3]["text"] == "清理完成"
+    assert lifecycle[4]["text"] == "导出日志"
+
+
+def test_lifecycle_steps_of_returns_empty_for_invalid_yaml():
+    assert ai_case.lifecycle_steps_of("beforeAll: [unclosed") == []
+    assert ai_case.lifecycle_steps_of("- just a list") == []
