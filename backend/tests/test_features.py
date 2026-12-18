@@ -213,15 +213,42 @@ def test_staging_writes_project_variables():
     assert '"BASE_URL": "https://example.test"' in config
 
 
-def test_shared_cache_dir_is_per_project(tmp_path):
+def test_shared_cache_dir_is_per_project_and_environment(tmp_path):
     project_id = uuid.uuid4()
-    cache_dir = staging.shared_cache_dir(tmp_path, project_id)
+    environment_id = uuid.uuid4()
+    cache_dir = staging.shared_cache_dir(
+        tmp_path, project_id, environment_id=environment_id
+    )
 
     assert cache_dir.is_dir()
-    assert cache_dir == tmp_path / "midscene_run" / "cache" / str(project_id)
-    # 同项目复用同一目录，换项目就换目录
-    assert staging.shared_cache_dir(tmp_path, project_id) == cache_dir
-    assert staging.shared_cache_dir(tmp_path, uuid.uuid4()) != cache_dir
+    assert cache_dir == (
+        tmp_path / "midscene_run" / "cache" / str(project_id) / str(environment_id)
+    )
+    # 同项目同环境复用同一目录；换项目或换环境就换目录
+    assert (
+        staging.shared_cache_dir(tmp_path, project_id, environment_id=environment_id)
+        == cache_dir
+    )
+    assert (
+        staging.shared_cache_dir(
+            tmp_path, uuid.uuid4(), environment_id=environment_id
+        )
+        != cache_dir
+    )
+    other_env = uuid.uuid4()
+    assert (
+        staging.shared_cache_dir(tmp_path, project_id, environment_id=other_env)
+        != cache_dir
+    )
+    # 没有环境 id 时按 base_url 区分（调试/临时地址）
+    url_a = staging.shared_cache_dir(
+        tmp_path, project_id, base_url="https://a.example.test"
+    )
+    url_b = staging.shared_cache_dir(
+        tmp_path, project_id, base_url="https://b.example.test"
+    )
+    assert url_a != url_b
+    assert url_a != cache_dir
 
     config = staging.render_config(
         run_id=uuid.uuid4(),
@@ -235,6 +262,7 @@ def test_shared_cache_dir_is_per_project(tmp_path):
     # agent 必须显式拿到共享的 cacheDir，否则缓存会落在 run 私有目录里
     assert "QA_CACHE_DIR" in config
     assert "cacheDir" in config
+    assert "installExecutionCachePolicy(context.agent)" in config
 
 
 def test_relocate_report_handles_single_file(tmp_path):

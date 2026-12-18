@@ -50,6 +50,9 @@ const slots = Array.from({ length: SLOTS }, (_, slot) => ({
   token: null,
   owner: null,
   context: null,
+  environmentId: null,
+  baseUrl: null,
+  cacheDir: null,
   child: null,
   tmpDir: null,
   readyTimer: null,
@@ -74,6 +77,9 @@ function snapshot(record) {
     context: record.context,
     project_id: record.projectId,
     team_id: record.teamId,
+    environment_id: record.environmentId,
+    base_url: record.baseUrl,
+    cache_dir: record.cacheDir,
     status: record.state.status,
     label: record.state.label,
     startedAt: record.state.startedAt,
@@ -130,6 +136,9 @@ function releaseSlot(record, id, reason) {
   record.context = null;
   record.projectId = null;
   record.teamId = null;
+  record.environmentId = null;
+  record.baseUrl = null;
+  record.cacheDir = null;
   record.completedAt = null;
   record.stopping = null;
   record.state = idleState();
@@ -366,6 +375,9 @@ function spawnSession(payload) {
   record.context = payload.context || null;
   record.projectId = payload.projectId || null;
   record.teamId = payload.teamId || null;
+  record.environmentId = payload.environmentId || null;
+  record.baseUrl = payload.baseUrl || null;
+  record.cacheDir = payload.cacheDir || null;
   record.completedAt = null;
   record.stopping = null;
   record.state = {
@@ -407,6 +419,9 @@ function spawnSession(payload) {
     record.context = null;
     record.projectId = null;
     record.teamId = null;
+    record.environmentId = null;
+    record.baseUrl = null;
+    record.cacheDir = null;
     if (record.state.status !== 'ready') {
       record.state.status = 'failed';
       record.state.error = record.state.error || `调试台进程退出（${code}）`;
@@ -469,6 +484,7 @@ function runLoginCase(payload) {
     dataSources: payload.dataSources || {},
     proxy: payload.proxy || null,
     projectId: payload.projectId || null,
+    environmentId: payload.environmentId || null,
     storageStatePath,
     savePath: payload.wantStorage ? savePath : null,
     wantStorage: Boolean(payload.wantStorage),

@@ -16,7 +16,7 @@
           result/<runId>/summary.json ...   # --result-dir
           midscene_run/{log,report}/  # MIDSCENE_RUN_DIR → 天然隔离
           stdout.log
-      midscene_run/cache/<project_id>/    # 跨 run 共享的 AI 缓存，不随 run 目录删除
+      midscene_run/cache/<project_id>/<env>/  # 跨 run 共享的 AI 缓存，按项目+环境隔离
 """
 
 import hashlib
@@ -51,6 +51,7 @@ import { PlaywrightAgent } from '@midscene/web/playwright/agent';
 import { type APIRequestContext, type Page, chromium, request } from 'playwright';
 import { createApiNodes } from '../../scripts/api-nodes';
 import { createDbNodes } from '../../scripts/db-nodes';
+import { installExecutionCachePolicy } from '../../scripts/execution-cache-policy.mjs';
 import { createFileNodes } from '../../scripts/file-nodes';
 
 interface ProjectContext {
@@ -83,6 +84,8 @@ const getAgentFromContext = (context: ProjectContext) => {
       context.page,
       cacheDir ? { cache: { id: 'default', cacheDir } } : undefined,
     );
+    // 关闭 plan 缓存并过滤不安全的 locate xpath，避免旧缓存把成功的步骤弄失败。
+    installExecutionCachePolicy(context.agent);
   }
   return context.agent;
 };
@@ -432,16 +435,65 @@ def runner_relative_run_dir(staged: StagedRun) -> str:
     return str(staged.run_dir.relative_to(staged.work_dir))
 
 
-def shared_cache_dir(runner_root: Path, project_id: uuid.UUID | None = None) -> Path:
+def _execution_cache_root(runner_root: Path) -> Path:
+    return runner_root / "midscene_run" / "cache"
+
+
+def execution_cache_dir(
+    runner_root: Path,
+    project_id: uuid.UUID | None = None,
+    environment_id: uuid.UUID | None = None,
+    *,
+    base_url: str | None = None,
+) -> Path:
+    """计算跨 run 共享的执行缓存目录（不创建）。
+
+    目录按项目 + 环境隔离：``cache/<project_id>/<environment_id>``；没有环境 id 时
+    用 base_url 的哈希（调试/临时地址）代替，避免不同环境共用同一份 AI 缓存。
+    """
+    project_key = str(project_id) if project_id is not None else "_no_project"
+    if environment_id is not None:
+        env_key = str(environment_id)
+    elif base_url:
+        env_key = f"url-{hashlib.sha256(base_url.encode('utf-8')).hexdigest()[:16]}"
+    else:
+        env_key = "default"
+    return _execution_cache_root(runner_root) / project_key / env_key
+
+
+def shared_cache_dir(
+    runner_root: Path,
+    project_id: uuid.UUID | None = None,
+    environment_id: uuid.UUID | None = None,
+    *,
+    base_url: str | None = None,
+) -> Path:
     """跨 run 共享的 AI 缓存目录。
 
     默认缓存会落在 MIDSCENE_RUN_DIR/cache，也就是每个 run 的私有目录里，第二次执行
-    必然冷启动。按项目分目录共享：不同项目互不干扰，同一项目的多次执行能命中缓存。
+    必然冷启动。按项目 + 环境分目录共享：不同项目/环境互不干扰，同一环境多次执行能命中。
     """
-    base = runner_root / "midscene_run" / "cache"
-    path = base / str(project_id) if project_id is not None else base
+    path = execution_cache_dir(
+        runner_root, project_id, environment_id=environment_id, base_url=base_url
+    )
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+def remove_execution_cache(
+    runner_root: Path,
+    project_id: uuid.UUID | None,
+    environment_id: uuid.UUID | None = None,
+    *,
+    base_url: str | None = None,
+) -> None:
+    """清理一个项目+环境的执行缓存目录，路径必须落在缓存根目录之内。"""
+    target = execution_cache_dir(
+        runner_root, project_id, environment_id=environment_id, base_url=base_url
+    ).resolve()
+    root = _execution_cache_root(runner_root).resolve()
+    if target.is_relative_to(root) and target != root and target.is_dir():
+        shutil.rmtree(target, ignore_errors=True)
 
 
 def purge_run_artifacts(

@@ -9,6 +9,7 @@ from fastapi import HTTPException
 
 from app import session_prepare
 from app.api import playground as pg
+from app.config import get_settings
 from app.models import (
     Project,
     ProjectEnvironment,
@@ -19,6 +20,7 @@ from app.models import (
     TestCaseVersion,
 )
 from app.runner import session as session_mod
+from app.runner import staging
 
 
 class FakeResult:
@@ -291,7 +293,103 @@ def test_create_session_carries_storage_state_into_the_playground_payload(
 
     assert posted["path"] == "/sessions"
     assert posted["payload"]["storageState"] == storage
+    assert posted["payload"]["environmentId"] == str(env_id)
+    assert posted["payload"]["cacheDir"] == str(
+        staging.shared_cache_dir(
+            get_settings().runner_path,
+            project_id,
+            environment_id=env_id,
+        )
+    )
     assert result["session"]["id"]
+
+
+def test_url_only_debug_session_cache_dir_uses_actual_debug_url(monkeypatch):
+    project_id = uuid.uuid4()
+    project = SimpleNamespace(
+        id=project_id,
+        name="项目",
+        team_id=uuid.uuid4(),
+        base_url="https://project.example.test",
+    )
+    user = SimpleNamespace(id=uuid.uuid4(), display_name="张三", username="zhangsan")
+    debug_url = "https://debug.example.test/login"
+
+    class RouteDB:
+        async def get(self, model, key):
+            if model is Project:
+                return project
+            return None
+
+        async def execute(self, stmt):
+            return FakeResult(None)
+
+    async def fake_access(*args, **kwargs):
+        return None
+
+    async def fake_files(db, env, prompts):
+        return []
+
+    async def fake_prepare(**kwargs):
+        return None
+
+    async def fake_states():
+        return [
+            (
+                0,
+                5801,
+                [
+                    {
+                        "slot": 0,
+                        "uiPort": 19000,
+                        "id": None,
+                        "token": None,
+                        "owner": None,
+                        "status": "idle",
+                    }
+                ],
+            )
+        ]
+
+    posted = {}
+
+    async def fake_control(port, method, path, payload=None, timeout=60):
+        posted["payload"] = payload
+        return {"uiPort": 19001, "id": "control-1", "token": "tok", "files": {}}
+
+    monkeypatch.setattr(pg, "require_project_access", fake_access)
+    monkeypatch.setattr(pg, "_file_payload", fake_files)
+    monkeypatch.setattr(pg, "_prepare_storage_state", fake_prepare)
+    monkeypatch.setattr(pg, "_pool_states", fake_states)
+    monkeypatch.setattr(pg, "_call_control", fake_control)
+    monkeypatch.setattr(pg, "_public_host", lambda request: "qa.example.com")
+
+    body = pg.PlaygroundSessionIn(
+        project_id=project_id, environment_id=None, url=debug_url
+    )
+    asyncio.run(
+        pg.create_playground_session(
+            body, SimpleNamespace(), user, RouteDB()
+        )
+    )
+
+    expected = staging.shared_cache_dir(
+        get_settings().runner_path,
+        project_id,
+        environment_id=None,
+        base_url=debug_url,
+    )
+    assert posted["payload"]["baseUrl"] == debug_url
+    assert posted["payload"]["environmentId"] is None
+    assert posted["payload"]["cacheDir"] == str(expected)
+    assert posted["payload"]["cacheDir"] != str(
+        staging.shared_cache_dir(
+            get_settings().runner_path,
+            project_id,
+            environment_id=None,
+            base_url=project.base_url,
+        )
+    )
 
 
 def test_create_session_fails_without_starting_a_browser_when_login_fails(

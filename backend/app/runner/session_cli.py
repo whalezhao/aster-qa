@@ -39,6 +39,8 @@ async def _run(payload: dict) -> dict:
     runner_root = settings.runner_path
     project_text = payload.get("projectId")
     project_id = uuid.UUID(str(project_text)) if project_text else None
+    env_text = payload.get("environmentId")
+    environment_id = uuid.UUID(str(env_text)) if env_text else None
     want_storage = bool(payload.get("wantStorage"))
     save_path = Path(payload["savePath"]) if payload.get("savePath") else None
     storage_path = (
@@ -59,6 +61,7 @@ async def _run(payload: dict) -> dict:
         variables=payload.get("variables") or {},
         base_url=payload.get("baseUrl"),
         project_id=project_id,
+        environment_id=environment_id,
         case_timeout_ms=min(settings.case_timeout_ms, execute_timeout_ms),
         max_download_bytes=settings.max_download_bytes,
         cache=True,

@@ -21,6 +21,7 @@ import { PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import ListToolbar from './ListToolbar';
 import {
+  clearEnvironmentExecutionCache,
   createEnvironment,
   deleteEnvironment,
   getProjectEnvironments,
@@ -379,6 +380,12 @@ export default function EnvironmentsCard({ projectId }: { projectId: string }) {
     onError: (e) => message.error(apiError(e)),
   });
 
+  const clearCache = useMutation({
+    mutationFn: (id: string) => clearEnvironmentExecutionCache(id),
+    onSuccess: () => message.success(t('执行缓存已清除')),
+    onError: (e) => message.error(apiError(e)),
+  });
+
   return (
     <div>
       <ListToolbar
@@ -467,7 +474,7 @@ export default function EnvironmentsCard({ projectId }: { projectId: string }) {
           },
           {
             title: t('操作'),
-            width: 470,
+            width: 540,
             render: (_value, row) => (
               <Space>
                 <Button size="small" onClick={() => setVariablesFor(row)}>
@@ -482,6 +489,20 @@ export default function EnvironmentsCard({ projectId }: { projectId: string }) {
                 <Button size="small" onClick={() => openEdit(row)}>
                   {t('编辑')}
                 </Button>
+                <Popconfirm
+                  title={t('清除这个环境的执行缓存？')}
+                  description={t('仅删除该环境的执行缓存，其他环境不受影响；下次执行会重新定位元素。')}
+                  onConfirm={() => clearCache.mutate(row.id)}
+                >
+                  <Button
+                    size="small"
+                    loading={
+                      clearCache.isPending && clearCache.variables === row.id
+                    }
+                  >
+                    {t('清除缓存')}
+                  </Button>
+                </Popconfirm>
                 {!row.is_default && (
                   <Popconfirm
                     title={t('删除这个环境？')}

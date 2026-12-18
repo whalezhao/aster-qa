@@ -5,6 +5,7 @@
 import { chromium } from 'playwright';
 import { PlaywrightAgent } from '@midscene/web/playwright/agent';
 import { playgroundForAgentFactory } from '@midscene/playground';
+import { installExecutionCachePolicy } from './execution-cache-policy.mjs';
 
 // 模型请求直连：宿主机/容器注入的 HTTP_PROXY 可能指向没运行的本地代理，
 // openai SDK 会走它导致 ECONNREFUSED。被测页面的出口仍由 PLAYGROUND_PROXY 单独控制。
@@ -87,9 +88,11 @@ try {
   // 复用执行器的跨 run 缓存：同一项目里验证过的步骤第二次能命中
   const cacheDir = process.env.QA_CACHE_DIR;
   const makeAgent = () =>
-    new PlaywrightAgent(
-      page,
-      cacheDir ? { cache: { id: 'default', cacheDir } } : undefined,
+    installExecutionCachePolicy(
+      new PlaywrightAgent(
+        page,
+        cacheDir ? { cache: { id: 'default', cacheDir } } : undefined,
+      ),
     );
 
   // 用工厂而不是单个实例：UI 里取消/重启任务会销毁 agent，需要能重新创建

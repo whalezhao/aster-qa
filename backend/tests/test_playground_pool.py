@@ -70,6 +70,65 @@ def test_find_reusable_session_matches_owner_and_context() -> None:
     assert _find_reusable_session(states, uuid.uuid4(), "case-1") is None
 
 
+def test_find_reusable_session_requires_same_environment_url_and_cache_dir() -> None:
+    user = SimpleNamespace(id=uuid.uuid4())
+    env_id = uuid.uuid4()
+    other_env = uuid.uuid4()
+    slot = {
+        "slot": 0,
+        "id": "abc",
+        "token": "t",
+        "owner": str(user.id),
+        "context": "case-1",
+        "environment_id": str(env_id),
+        "base_url": "https://a.example.test",
+        "cache_dir": "/cache/project/env-a",
+        "status": "ready",
+    }
+    states = [(0, 5801, [slot])]
+    assert _find_reusable_session(
+        states,
+        user.id,
+        "case-1",
+        environment_id=env_id,
+        base_url="https://a.example.test",
+        cache_dir="/cache/project/env-a",
+    ) == (0, 5801, slot)
+    # 换环境、换调试 URL 或换缓存目录都必须重建会话
+    assert _find_reusable_session(
+        states,
+        user.id,
+        "case-1",
+        environment_id=other_env,
+        base_url="https://a.example.test",
+        cache_dir="/cache/project/env-a",
+    ) is None
+    assert _find_reusable_session(
+        states,
+        user.id,
+        "case-1",
+        environment_id=env_id,
+        base_url="https://b.example.test",
+        cache_dir="/cache/project/env-a",
+    ) is None
+    assert _find_reusable_session(
+        states,
+        user.id,
+        "case-1",
+        environment_id=env_id,
+        base_url="https://a.example.test",
+        cache_dir="/cache/project/env-b",
+    ) is None
+    assert _find_reusable_session(
+        states,
+        user.id,
+        "case-1",
+        environment_id=env_id,
+        base_url="https://a.example.test",
+        cache_dir="/cache/project/env-a",
+    ) == (0, 5801, slot)
+
+
 def test_upload_items_use_staged_paths() -> None:
     items = [
         {"node": "upload", "type": "upload", "prompt": "上传", "file": "A"}

@@ -420,6 +420,10 @@ export const team: Record<string, string> = {
   环境已更新: 'Environment updated',
   环境已创建: 'Environment created',
   环境已删除: 'Environment deleted',
+  执行缓存已清除: 'Execution cache cleared',
+  '清除这个环境的执行缓存？': 'Clear the execution cache for this environment?',
+  '仅删除该环境的执行缓存，其他环境不受影响；下次执行会重新定位元素。':
+    'Only this environment’s execution cache is removed; other environments are unaffected. The next run will locate elements again.',
   新建环境: 'New environment',
   '任务按环境绑定；跨系统任务要求每个系统都有对应的环境。':
     'Tasks bind to an environment; cross-system tasks need a matching environment in every system.',
