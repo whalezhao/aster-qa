@@ -23,6 +23,24 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.37',
+    date: '2026-12-18',
+    items: [
+      {
+        category: 'feature',
+        title: '步骤气泡支持删除步骤并同步删除右侧 YAML 节点',
+        description:
+          'AI 修改用例与新建用例页的步骤气泡（含 beforeAll / beforeEach / afterEach / afterAll 生命周期步骤）新增删除按钮，二次确认后同步删除右侧 YAML 中对应的节点块（含嵌套的多行子行），缩进、注释、其他步骤、用例名与变量占位符保持不变；每条用例至少保留一个步骤，只剩最后一步时按钮置灰并提示原因。',
+      },
+      {
+        category: 'fix',
+        title: '调试重试失败步骤后继续执行后续步骤',
+        description:
+          '在 AI 用例页的步骤调试弹窗里重试失败的步骤，重试成功后会自动从该步骤继续执行后面的步骤，直到执行结束或再次失败，已成功的步骤不会重跑；重试成功后旧的失败提示也会清除。停止状态下手动「重试这一步」仍只执行当前步骤。',
+      },
+    ],
+  },
+  {
     version: '0.6.36',
     date: '2026-12-18',
     items: [
