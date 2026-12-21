@@ -431,6 +431,7 @@ async def _merge_batch_report(batch_id: uuid.UUID) -> None:
 
     if not manifest or host_dir is None:
         return
+    timeout = get_settings().report_merge_timeout_seconds
     try:
         proc = await asyncio.create_subprocess_exec(
             "node",
@@ -441,11 +442,11 @@ async def _merge_batch_report(batch_id: uuid.UUID) -> None:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
-        stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=300)
+        stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
     except TimeoutError:
         proc.kill()
         await proc.wait()
-        log.warning("批次聚合报告生成超时：%s", batch_id)
+        log.warning("批次聚合报告生成超时（%.0fs）：%s", timeout, batch_id)
         return
     except OSError as exc:
         log.warning("批次聚合报告生成失败（无法启动 node）：%s", exc)
@@ -479,6 +480,7 @@ async def _render_report_markdown(runner_root: Path, report_path: Path) -> None:
         return
 
     markdown_dir.mkdir(parents=True, exist_ok=True)
+    timeout = get_settings().report_transcript_timeout_seconds
     try:
         proc = await asyncio.create_subprocess_exec(
             "node",
@@ -489,11 +491,11 @@ async def _render_report_markdown(runner_root: Path, report_path: Path) -> None:
             stdout=asyncio.subprocess.DEVNULL,
             stderr=asyncio.subprocess.PIPE,
         )
-        _, stderr = await asyncio.wait_for(proc.communicate(), timeout=120)
+        _, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
     except TimeoutError:
         proc.kill()
         await proc.wait()
-        log.warning("报告 Markdown 生成超时：%s", report_path)
+        log.warning("报告 Markdown 生成超时（%.0fs）：%s", timeout, report_path)
         return
     except OSError as exc:
         log.warning("报告 Markdown 生成失败（无法启动 node）：%s", exc)
