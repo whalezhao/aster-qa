@@ -93,6 +93,35 @@ export async function getRunReportMarkdown(
   return data;
 }
 
+export interface RunReportTranscript {
+  status: 'missing' | 'pending' | 'running' | 'done' | 'failed';
+  available: boolean;
+  attempts: number;
+  error: string | null;
+  updated_at: string | null;
+  finished_at: string | null;
+}
+
+/** 后台报告转录的进度（结构化报告缺失时前端轮询）。 */
+export async function getRunReportTranscript(
+  id: string,
+): Promise<RunReportTranscript> {
+  const { data } = await http.get<RunReportTranscript>(
+    `/api/runs/${id}/report-transcript`,
+  );
+  return data;
+}
+
+/** 手动重新生成结构化报告；后台转录完成后自动可读。 */
+export async function requestRunReportTranscript(
+  id: string,
+): Promise<RunReportTranscript> {
+  const { data } = await http.post<RunReportTranscript>(
+    `/api/runs/${id}/report-transcript`,
+  );
+  return data;
+}
+
 export interface ReportKeyframe {
   id: string;
   url: string;

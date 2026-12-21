@@ -8,8 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
-    "test:case-yaml": "tsc src/lib/caseYaml.ts --outDir .test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node --test tests/caseYaml.test.mjs",
-    "test:markdown": "tsc src/lib/markdownSections.ts --outDir .test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node --test tests/markdownSections.test.mjs"
+    "test:case-yaml": "tsc src/lib/caseYaml.ts --outDir .test-build --module esnext --target es2022 --moduleResolution bundler --skipLibCheck && node --test tests/caseYaml.test.mjs"
   },
   "dependencies": {
     "@ant-design/icons": "^5.5.1",

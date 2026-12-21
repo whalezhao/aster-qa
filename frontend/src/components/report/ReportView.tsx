@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   Button,
@@ -27,7 +27,12 @@ import {
 } from '@ant-design/icons';
 import XMarkdown from '@ant-design/x-markdown';
 import { apiUrl } from '../../api/client';
-import { getRunReportMarkdown, getRunReportStructured } from '../../api/runs';
+import {
+  getRunReportMarkdown,
+  getRunReportStructured,
+  getRunReportTranscript,
+  requestRunReportTranscript,
+} from '../../api/runs';
 import type {
   ReportCase,
   ReportExecution,
@@ -38,7 +43,6 @@ import type {
   ReportTask,
 } from '../../api/runs';
 import { fmtDuration, fmtTokens } from '../../lib/format';
-import { splitMarkdownSections } from '../../lib/markdownSections';
 import { t } from '../../i18n';
 import AiFixModal from '../AiFixModal';
 import KeyframePlayer from './KeyframePlayer';
@@ -720,6 +724,7 @@ function TaskRow({ task }: { task: ReportTask }) {
 }
 
 function MarkdownReport({ runId }: { runId: string }) {
+  const queryClient = useQueryClient();
   const { data, isLoading, isError } = useQuery({
     queryKey: ['run-report-md', runId],
     queryFn: () => getRunReportMarkdown(runId),
@@ -730,12 +735,33 @@ function MarkdownReport({ runId }: { runId: string }) {
         ? 5000
         : false,
   });
-  const parsed = useMemo(
-    () => splitMarkdownSections(data?.markdown ?? ''),
-    [data?.markdown],
-  );
-  // null 表示还没手动操作过：默认只展开第一段（总览），其余按执行段折叠。
-  const [openKeys, setOpenKeys] = useState<string[] | null>(null);
+  // 结构化报告缺失时，后端会把它排进后台转录队列；这里轮询进度，
+  // 转录完成后让 /report-structured 重新拉取，页面自动恢复原样式。
+  const transcript = useQuery({
+    queryKey: ['run-report-transcript', runId],
+    queryFn: () => getRunReportTranscript(runId),
+    retry: false,
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      return status === 'pending' || status === 'running' ? 3000 : false;
+    },
+  });
+  const regenerate = useMutation({
+    mutationFn: () => requestRunReportTranscript(runId),
+    onSuccess: (state) => {
+      queryClient.setQueryData(['run-report-transcript', runId], state);
+    },
+  });
+  const [showRaw, setShowRaw] = useState(false);
+  const transcriptStatus = transcript.data?.status;
+  const generating = transcriptStatus === 'pending' || transcriptStatus === 'running';
+
+  useEffect(() => {
+    if (transcriptStatus === 'done') {
+      queryClient.invalidateQueries({ queryKey: ['run-report', runId] });
+      queryClient.invalidateQueries({ queryKey: ['run-report-md', runId] });
+    }
+  }, [transcriptStatus, queryClient, runId]);
 
   if (isLoading) {
     return (
@@ -748,51 +774,47 @@ function MarkdownReport({ runId }: { runId: string }) {
     return <Alert type="info" showIcon message={t('报告不可用（可能已被清理）')} />;
   }
 
-  const allKeys = parsed.sections.map((section) => section.key);
-  const collapsible = parsed.sections.length > 1;
-  const activeKeys = openKeys ?? (allKeys.length > 0 ? [allKeys[0]] : []);
-
   return (
     <div className="qa-report-md">
-      {collapsible ? (
-        <>
-          <Alert
-            type="info"
-            showIcon
-            style={{ marginBottom: 16 }}
-            message={t('该执行没有结构化报告，已按执行段折叠展示原始报告')}
-            description={t('展开对应执行段可查看完整截图和模型调用记录。')}
-            action={
-              <Space size={8}>
-                <Button size="small" onClick={() => setOpenKeys(allKeys)}>
-                  {t('展开全部')}
-                </Button>
-                <Button size="small" onClick={() => setOpenKeys([])}>
-                  {t('收起全部')}
-                </Button>
-              </Space>
-            }
-          />
-          {parsed.intro && <XMarkdown content={parsed.intro} />}
-          <Collapse
-            className="qa-report-md-sections"
-            activeKey={activeKeys}
-            destroyInactivePanel
-            onChange={(keys) =>
-              setOpenKeys(Array.isArray(keys) ? keys : [keys])
-            }
-            items={parsed.sections.map((section) => ({
-              key: section.key,
-              label: (
-                <span className="qa-report-md-section-title">{section.title}</span>
-              ),
-              children: <XMarkdown content={section.body} />,
-            }))}
-          />
-        </>
+      {generating ? (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          icon={<Spin size="small" />}
+          message={t('结构化报告正在后台生成')}
+          description={t('大报告可能需要几分钟，完成后会自动刷新。')}
+        />
       ) : (
-        <XMarkdown content={data.markdown} />
+        <Alert
+          type={transcriptStatus === 'failed' ? 'warning' : 'info'}
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={
+            transcriptStatus === 'failed'
+              ? t('结构化报告生成失败')
+              : t('结构化报告暂不可用')
+          }
+          description={
+            transcript.data?.error ||
+            t('可以重新生成结构化报告，完成后恢复关键帧与执行细节视图。')
+          }
+          action={
+            <Button
+              size="small"
+              loading={regenerate.isPending}
+              onClick={() => regenerate.mutate()}
+            >
+              {t('重新生成结构化报告')}
+            </Button>
+          }
+        />
       )}
+      {/* 最小兜底：平时不渲染 20 万像素的原始长文，只有用户主动展开时才挂载 */}
+      <Button type="link" size="small" onClick={() => setShowRaw((value) => !value)}>
+        {showRaw ? t('收起原始 Markdown') : t('查看原始 Markdown 报告')}
+      </Button>
+      {showRaw && <XMarkdown content={data.markdown} />}
     </div>
   );
 }

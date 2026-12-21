@@ -20,6 +20,7 @@ from ..models import (
     WorkerHeartbeat,
 )
 from ..recovery import finish_run, owner_is_stale, stale_cutoff
+from ..report_transcript import enqueue_report_transcript, transcript_status
 from ..run_dependencies import resolve_run_dependents
 from ..runner import parsers, persist
 from ..schemas import CaseResultOut, RunDetailOut, RunListOut, RunProgressOut
@@ -306,6 +307,31 @@ async def get_report_structured(
     if not isinstance(data, dict) or data.get("version") != 2:
         return {"available": False, "data": None}
     return {"available": True, "data": data}
+
+
+@router.get("/api/runs/{run_id}/report-transcript")
+async def get_report_transcript(
+    run_id: uuid.UUID, user: CurrentUser, db: DbSession
+) -> dict[str, object]:
+    """报告结构化转录的进度；前端在结构化报告不可用时轮询它。"""
+    run = await _require_run(db, run_id, user)
+    return await transcript_status(db, run)
+
+
+@router.post("/api/runs/{run_id}/report-transcript")
+async def request_report_transcript(
+    run_id: uuid.UUID, user: CurrentUser, db: DbSession
+) -> dict[str, object]:
+    """手动重新生成结构化报告（已有报告时可强制重跑）。"""
+    run = await _require_run(db, run_id, user)
+    job = await enqueue_report_transcript(db, run, force=True)
+    await db.commit()
+    state = await transcript_status(db, run)
+    if job is None and state.get("status") != "done":
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "该执行没有可转录的报告文件"
+        )
+    return state
 
 
 # ------------------------------------------------------------------------- 报告静态

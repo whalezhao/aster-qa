@@ -326,12 +326,16 @@ export const cases: Record<string, string> = {
     'This report has no test case structure; showing execution segments instead',
   '没有匹配「{query}」的步骤': 'No steps match "{query}"',
   '报告里没有用例结果': 'The report contains no test case results',
-  '该执行没有结构化报告，已按执行段折叠展示原始报告':
-    'This run has no structured report; the raw report is shown collapsed by execution segment',
-  '展开对应执行段可查看完整截图和模型调用记录。':
-    'Expand an execution segment to see the full screenshots and model call logs.',
-  展开全部: 'Expand all',
-  收起全部: 'Collapse all',
+  '结构化报告正在后台生成': 'Structured report is being generated in the background',
+  '大报告可能需要几分钟，完成后会自动刷新。':
+    'Large reports may take a few minutes; the page refreshes when it is done.',
+  '结构化报告生成失败': 'Failed to generate the structured report',
+  '结构化报告暂不可用': 'Structured report is not available yet',
+  '可以重新生成结构化报告，完成后恢复关键帧与执行细节视图。':
+    'Regenerate the structured report to restore keyframes and execution details.',
+  '重新生成结构化报告': 'Regenerate structured report',
+  '收起原始 Markdown': 'Hide raw Markdown',
+  '查看原始 Markdown 报告': 'View raw Markdown report',
   '分片 {index}/{total}': 'Shard {index}/{total}',
   '{n} 匹配': '{n} matched',
   '{passed}/{total} 用例通过': '{passed}/{total} test cases passed',
