@@ -23,6 +23,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.39',
+    date: '2026-12-21',
+    items: [
+      {
+        category: 'fix',
+        title: '修复报告页横向溢出并放宽大报告转录超时',
+        description:
+          '报告页卡片显式扣除两侧外边距，不再把卡片右侧顶出视口；窄屏下标题不再被按钮组挤成竖排。没有结构化报告时，Markdown 回退报告按执行段折叠展示，首屏只展开总览，避免一次铺开超长内容。报告转录与批次聚合超时改为可配置、默认 600s，大报告不会再在写完 report.md、尚未写 report.json 时被提前杀掉而导致结构化报告缺失。',
+      },
+    ],
+  },
+  {
     version: '0.6.38',
     date: '2026-12-18',
     items: [
