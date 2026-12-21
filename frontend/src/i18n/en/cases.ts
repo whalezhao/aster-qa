@@ -326,6 +326,12 @@ export const cases: Record<string, string> = {
     'This report has no test case structure; showing execution segments instead',
   '没有匹配「{query}」的步骤': 'No steps match "{query}"',
   '报告里没有用例结果': 'The report contains no test case results',
+  '该执行没有结构化报告，已按执行段折叠展示原始报告':
+    'This run has no structured report; the raw report is shown collapsed by execution segment',
+  '展开对应执行段可查看完整截图和模型调用记录。':
+    'Expand an execution segment to see the full screenshots and model call logs.',
+  展开全部: 'Expand all',
+  收起全部: 'Collapse all',
   '分片 {index}/{total}': 'Shard {index}/{total}',
   '{n} 匹配': '{n} matched',
   '{passed}/{total} 用例通过': '{passed}/{total} test cases passed',

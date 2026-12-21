@@ -38,6 +38,7 @@ import type {
   ReportTask,
 } from '../../api/runs';
 import { fmtDuration, fmtTokens } from '../../lib/format';
+import { splitMarkdownSections } from '../../lib/markdownSections';
 import { t } from '../../i18n';
 import AiFixModal from '../AiFixModal';
 import KeyframePlayer from './KeyframePlayer';
@@ -729,6 +730,12 @@ function MarkdownReport({ runId }: { runId: string }) {
         ? 5000
         : false,
   });
+  const parsed = useMemo(
+    () => splitMarkdownSections(data?.markdown ?? ''),
+    [data?.markdown],
+  );
+  // null 表示还没手动操作过：默认只展开第一段（总览），其余按执行段折叠。
+  const [openKeys, setOpenKeys] = useState<string[] | null>(null);
 
   if (isLoading) {
     return (
@@ -740,9 +747,52 @@ function MarkdownReport({ runId }: { runId: string }) {
   if (isError || !data || !data.available) {
     return <Alert type="info" showIcon message={t('报告不可用（可能已被清理）')} />;
   }
+
+  const allKeys = parsed.sections.map((section) => section.key);
+  const collapsible = parsed.sections.length > 1;
+  const activeKeys = openKeys ?? (allKeys.length > 0 ? [allKeys[0]] : []);
+
   return (
     <div className="qa-report-md">
-      <XMarkdown content={data.markdown} />
+      {collapsible ? (
+        <>
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message={t('该执行没有结构化报告，已按执行段折叠展示原始报告')}
+            description={t('展开对应执行段可查看完整截图和模型调用记录。')}
+            action={
+              <Space size={8}>
+                <Button size="small" onClick={() => setOpenKeys(allKeys)}>
+                  {t('展开全部')}
+                </Button>
+                <Button size="small" onClick={() => setOpenKeys([])}>
+                  {t('收起全部')}
+                </Button>
+              </Space>
+            }
+          />
+          {parsed.intro && <XMarkdown content={parsed.intro} />}
+          <Collapse
+            className="qa-report-md-sections"
+            activeKey={activeKeys}
+            destroyInactivePanel
+            onChange={(keys) =>
+              setOpenKeys(Array.isArray(keys) ? keys : [keys])
+            }
+            items={parsed.sections.map((section) => ({
+              key: section.key,
+              label: (
+                <span className="qa-report-md-section-title">{section.title}</span>
+              ),
+              children: <XMarkdown content={section.body} />,
+            }))}
+          />
+        </>
+      ) : (
+        <XMarkdown content={data.markdown} />
+      )}
     </div>
   );
 }

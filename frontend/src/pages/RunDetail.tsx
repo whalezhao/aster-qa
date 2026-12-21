@@ -113,7 +113,7 @@ export default function RunDetail() {
 
   return (
     <ProCard
-      style={{ margin: 24 }}
+      className="qa-run-detail-page"
       title={
         <Space>
           <span>{t('执行详情')}</span>
@@ -122,7 +122,7 @@ export default function RunDetail() {
         </Space>
       }
       extra={
-        <Space>
+        <Space wrap>
           {!active && (run.failed ?? 0) > 0 && (
             <Button
               loading={rerunFailed.isPending}

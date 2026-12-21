@@ -20,6 +20,12 @@ class Settings(BaseSettings):
 
     runner_dir: str = "runner"
     case_timeout_ms: int = 600_000
+    # 执行收尾时把 midscene HTML 报告转录成 Markdown + v2 结构化的超时。
+    # 大报告（几十次 AI 调用、上百张截图）在慢机器上轻松超过 2 分钟；超时会被
+    # 杀掉，只留下先写出的 report.md，前端就退回原始 Markdown。默认放宽到 10 分钟。
+    report_transcript_timeout_seconds: float = 600.0
+    # 批次聚合报告（多 run 合并）的转录超时
+    report_merge_timeout_seconds: float = 600.0
 
     # 测试文件库。API 与 worker 必须指向同一份目录（Compose 里挂同一个卷）
     assets_dir: str = "assets"

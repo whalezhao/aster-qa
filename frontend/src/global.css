@@ -784,6 +784,51 @@ html[data-theme='dark'] .qa-report-md blockquote {
   background: rgba(120, 140, 255, 0.09);
 }
 
+/* 没有结构化报告时的回退视图：按执行段折叠，避免一次铺开几十万像素的原始长文 */
+.qa-report-md-sections {
+  margin-top: 8px;
+}
+
+.qa-report-md-section-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.qa-report-md-sections .ant-collapse-content-box > .x-markdown > :first-child {
+  margin-top: 0;
+}
+
+/* ------------------------------------------------------------ 执行详情页布局 */
+
+/* ProCard 自带 width:100%，再叠加 margin:24 会把卡片右边缘顶出视口 24px。
+   报告页很长，横向滚动条在页面最底部，右侧内容实际上看不到 —— 这里显式扣掉两边 margin。 */
+.ant-pro-card.qa-run-detail-page {
+  width: calc(100% - 48px);
+  margin: 24px;
+}
+
+/* 侧栏展开但内容区不够宽时（约 1000–1150px），按钮组换行，
+   否则标题会被挤成一字一行、按钮组也会顶出卡片。 */
+.qa-run-detail-page .ant-pro-card-header {
+  flex-wrap: wrap;
+  row-gap: 12px;
+}
+
+.qa-run-detail-page .ant-pro-card-title {
+  white-space: nowrap;
+}
+
+.qa-run-detail-page .ant-pro-card-extra {
+  margin-inline-start: auto;
+}
+
+@media (max-width: 768px) {
+  .ant-pro-card.qa-run-detail-page {
+    width: calc(100% - 32px);
+    margin: 16px;
+  }
+}
+
 /* ---------- 结构化报告（执行段 / 步骤 / 截图 / 原始数据） ---------- */
 
 .qa-report-execs {
