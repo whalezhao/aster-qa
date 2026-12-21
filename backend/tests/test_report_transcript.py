@@ -5,11 +5,16 @@
 """
 
 import json
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 from app.report_transcript import (
+    RECONCILE_SECONDS,
+    STALE_RUNNING_FACTOR,
+    reconcile_due,
     report_json_is_v2,
     report_paths,
+    stale_running_cutoff,
     transcript_is_current,
 )
 
@@ -61,3 +66,21 @@ def test_transcript_is_current_reads_markdown_dir(tmp_path):
     )
     assert transcript_is_current(run) is True
     assert html.exists()
+
+
+def test_stale_running_cutoff_scales_timeout():
+    now = datetime(2026, 12, 21, 12, 0, 0, tzinfo=UTC)
+    cutoff = stale_running_cutoff(now, 600)
+    assert cutoff == now - timedelta(seconds=600 * STALE_RUNNING_FACTOR)
+    assert cutoff.tzinfo is UTC
+    # 超时配置更小的调试环境，cutoff 更靠近 now
+    assert stale_running_cutoff(now, 30) > cutoff
+
+
+def test_reconcile_due_throttles_to_interval():
+    assert RECONCILE_SECONDS > 0
+    # 首次（刚启动）不需要再跑一次全表 UPDATE
+    assert reconcile_due(100.0, 100.0) is False
+    assert reconcile_due(100.0, 100.0 + RECONCILE_SECONDS - 0.01) is False
+    assert reconcile_due(100.0, 100.0 + RECONCILE_SECONDS) is True
+    assert reconcile_due(100.0, 100.0 + RECONCILE_SECONDS * 2) is True

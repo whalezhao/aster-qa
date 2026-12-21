@@ -19,6 +19,7 @@ import json
 import logging
 import os
 import signal
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -38,6 +39,8 @@ MAX_ATTEMPTS = 3
 RETRY_BASE_SECONDS = 30
 # 超过这个倍数的 running 视为上一次 worker 被杀留下的僵尸任务
 STALE_RUNNING_FACTOR = 2
+# 运行期间回收僵尸 running 的节流间隔（不要每 5s 全表 UPDATE）
+RECONCILE_SECONDS = 60
 
 
 def resolve_data_path(raw: str | None) -> Path | None:
@@ -154,10 +157,26 @@ async def transcript_status(db: AsyncSession, run: Run) -> dict[str, object]:
     }
 
 
-async def reset_stale_transcripts() -> None:
-    """worker 启动时调用：上次进程被杀时停在 running 的任务重新排队。"""
-    timeout = get_settings().report_transcript_timeout_seconds
-    cutoff = datetime.now(UTC) - timedelta(seconds=timeout * STALE_RUNNING_FACTOR)
+def stale_running_cutoff(now: datetime, timeout_seconds: float) -> datetime:
+    """running 超过这个时间没结束，视为执行它的 worker 已经不在了。"""
+    return now - timedelta(seconds=timeout_seconds * STALE_RUNNING_FACTOR)
+
+
+def reconcile_due(last_reconciled: float, now: float) -> bool:
+    """按节流间隔判断是否该跑一次僵尸任务清理（不要每 5s 全表 UPDATE）。"""
+    return now - last_reconciled >= RECONCILE_SECONDS
+
+
+async def reset_stale_transcripts() -> int:
+    """把被 SIGKILL/OOM 的 worker 留在 running 的任务重新排队。
+
+    启动时调用一次，运行期间由 ``report_transcript_loop`` 每 60s 调一次 ——
+    否则只有重启 worker 才会回收，任务会永远卡在「生成中」。
+    """
+    now = datetime.now(UTC)
+    cutoff = stale_running_cutoff(
+        now, get_settings().report_transcript_timeout_seconds
+    )
     async with SessionLocal() as db:
         result = await db.execute(
             update(ReportTranscript)
@@ -166,11 +185,13 @@ async def reset_stale_transcripts() -> None:
                 ReportTranscript.started_at.is_not(None),
                 ReportTranscript.started_at < cutoff,
             )
-            .values(status="pending", next_attempt_at=datetime.now(UTC))
+            .values(status="pending", next_attempt_at=now)
         )
         await db.commit()
-        if result.rowcount:
-            log.warning("重新排队 %d 个中断的报告转录任务", result.rowcount)
+        count = result.rowcount or 0
+        if count:
+            log.warning("重新排队 %d 个中断的报告转录任务", count)
+        return count
 
 
 def _tail(path: Path, limit: int = 500) -> str:
@@ -356,17 +377,30 @@ async def process_next_transcript() -> bool:
 
 
 async def report_transcript_loop() -> None:
-    """worker 进程里的常驻协程：认领并执行报告转录，不占执行槽位。"""
+    """worker 进程里的常驻协程：认领并执行报告转录，不占执行槽位。
+
+    僵尸 running 不能只在启动时清理：某个 worker 被 SIGKILL/OOM 时，其他
+    已经运行的 worker 不会重启，任务会永远卡在「生成中」。所以运行期间每
+    ``RECONCILE_SECONDS`` 再回收一次，且用节流避免每 5s 全表 UPDATE。
+    """
     try:
         await reset_stale_transcripts()
     except Exception:
         log.exception("报告转录僵尸任务清理失败")
+    last_reconciled = time.monotonic()
     while True:
+        if reconcile_due(last_reconciled, time.monotonic()):
+            try:
+                await reset_stale_transcripts()
+            except Exception:
+                log.exception("报告转录僵尸任务清理失败")
+            last_reconciled = time.monotonic()
         try:
-            while await process_next_transcript():
-                pass
+            processed = await process_next_transcript()
         except asyncio.CancelledError:
             raise
         except Exception:
             log.exception("报告转录轮询出错")
-        await asyncio.sleep(POLL_SECONDS)
+            processed = False
+        if not processed:
+            await asyncio.sleep(POLL_SECONDS)
