@@ -64,6 +64,7 @@ from app.models import (
 from app.project_files import referenced_file_keys, resolve_storage_path
 from app.quality_gate import evaluate_gate
 from app.recovery import STALE_MESSAGE, recover_stale_runs
+from app.report_transcript import enqueue_report_transcript, report_transcript_loop
 from app.run_dependencies import (
     ensure_flow_result,
     resolve_run_dependents,
@@ -377,14 +378,6 @@ async def notify_batch_finished(db, run: Run) -> None:
         log.exception("批次聚合报告生成失败（不影响执行结果）")
 
 
-def _report_json_is_v2(path: Path) -> bool:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return False
-    return isinstance(data, dict) and data.get("version") == 2
-
-
 async def _merge_batch_report(batch_id: uuid.UUID) -> None:
     """批次收尾后，把这次执行下所有 run 的报告合并成一份任务级聚合报告。
 
@@ -460,53 +453,6 @@ async def _merge_batch_report(batch_id: uuid.UUID) -> None:
         )
         return
     log.info("批次 %s 聚合报告已生成：%s", batch_id, (stdout or b"").decode(errors="replace").strip()[-300:])
-
-
-async def _render_report_markdown(runner_root: Path, report_path: Path) -> None:
-    """把 HTML 报告转成 Markdown + 截图 + v2 结构化数据。
-
-    转换交给执行器自己的 @midscene/core（node 子进程），平台不重复实现解析逻辑。
-    失败只记日志 —— API 会把它当成正常降级，前端退回 Markdown。
-    """
-    if report_path.suffix.lower() != ".html":
-        return
-    markdown_dir = report_path.parent / "markdown"
-    target = markdown_dir / "report.md"
-    target_json = markdown_dir / "report.json"
-    if target.exists() and _report_json_is_v2(target_json):
-        return
-    script = runner_root / "scripts" / "report-to-markdown.mjs"
-    if not script.exists():
-        return
-
-    markdown_dir.mkdir(parents=True, exist_ok=True)
-    timeout = get_settings().report_transcript_timeout_seconds
-    try:
-        proc = await asyncio.create_subprocess_exec(
-            "node",
-            str(script),
-            str(report_path),
-            str(markdown_dir),
-            cwd=str(runner_root),
-            stdout=asyncio.subprocess.DEVNULL,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        _, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
-    except TimeoutError:
-        proc.kill()
-        await proc.wait()
-        log.warning("报告 Markdown 生成超时（%.0fs）：%s", timeout, report_path)
-        return
-    except OSError as exc:
-        log.warning("报告 Markdown 生成失败（无法启动 node）：%s", exc)
-        return
-
-    if proc.returncode != 0 or not target.exists():
-        log.warning(
-            "报告 Markdown 生成失败（exit=%s）：%s",
-            proc.returncode,
-            (stderr or b"").decode(errors="replace")[-500:],
-        )
 
 
 async def process(run_id: uuid.UUID) -> None:
@@ -979,9 +925,16 @@ async def process(run_id: uuid.UUID) -> None:
                                 retry_batch.id,
                             )
 
-        # 报告转 Markdown（纯展示层，失败不影响执行结果）
+        # 报告转录（Markdown + v2 结构化）交给 worker 里的独立后台协程：
+        # 大报告要 1–3 分钟，不能占着执行槽位，也不能随 run 收尾一起被超时杀掉。
+        # 入队失败只影响报告展示，不能让整个 run 收尾失败（例如迁移还没跑完时）。
         if run.report_html_path:
-            await _render_report_markdown(runner_root, Path(run.report_html_path))
+            try:
+                await enqueue_report_transcript(db, run)
+                await db.commit()
+            except Exception:
+                await db.rollback()
+                log.exception("报告转录入队失败（不影响执行结果）")
 
         try:
             await notify_batch_finished(db, run)
@@ -1373,6 +1326,8 @@ async def main() -> None:
     await _register_worker()
     heartbeat_task = asyncio.create_task(heartbeat_loop())
     probe_task = asyncio.create_task(probe_loop())
+    # 报告转录独立于执行槽位：不占并发，也不会因为某个 run 收尾而阻塞下一个 run
+    transcript_task = asyncio.create_task(report_transcript_loop())
     try:
         log.info(
             "worker %s 启动，runner=%s，每进程槽位=%d，全局上限=%d（在「测试任务」页可调，10 秒内生效）",
@@ -1391,7 +1346,10 @@ async def main() -> None:
     finally:
         heartbeat_task.cancel()
         probe_task.cancel()
-        await asyncio.gather(heartbeat_task, probe_task, return_exceptions=True)
+        transcript_task.cancel()
+        await asyncio.gather(
+            heartbeat_task, probe_task, transcript_task, return_exceptions=True
+        )
         await _deregister_worker()
         log.info("worker %s 停止", WORKER_ID[:8])
         await engine.dispose()

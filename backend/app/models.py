@@ -1590,6 +1590,45 @@ class AiCheck(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class ReportTranscript(Timestamped, Base):
+    """HTML 报告 → Markdown + v2 结构化的后台转录任务。
+
+    这张表就是队列：worker 执行收尾时只插入一条 ``pending`` 就释放槽位，
+    worker 进程里单独的协程认领并调用 node 脚本。大报告转录要 1–2 分钟甚至更久，
+    不能占着跑 midscene 的并发槽位，也不能随 run 收尾一起被杀掉。
+
+    ``status``：pending（待转录）/ running（转录中）/ done（已有 v2 JSON）/ failed。
+    失败按 ``attempts`` 退避重试；``next_attempt_at`` 是下一次可认领时间。
+    """
+
+    __tablename__ = "report_transcripts"
+    __table_args__ = (
+        CheckConstraint(
+            _in("status", "pending", "running", "done", "failed"),
+            name="ck_report_transcripts_status",
+        ),
+        UniqueConstraint("run_id", name="uq_report_transcripts_run"),
+        Index("ix_report_transcripts_due", "status", "next_attempt_at"),
+    )
+
+    id: Mapped[uuid.UUID] = _pk()
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("runs.id", ondelete="CASCADE"), nullable=False
+    )
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="pending", server_default="pending"
+    )
+    attempts: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    # 给前端看的一句话；完整 stderr 落在 log_path
+    error: Mapped[str | None] = mapped_column(Text)
+    log_path: Mapped[str | None] = mapped_column(Text)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class AiTokenUsage(Base):
     """平台侧 AI 调用的 token 流水（生成用例 / 执行评估 / 预检 / 团队复盘）。
 

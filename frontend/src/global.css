@@ -784,20 +784,6 @@ html[data-theme='dark'] .qa-report-md blockquote {
   background: rgba(120, 140, 255, 0.09);
 }
 
-/* 没有结构化报告时的回退视图：按执行段折叠，避免一次铺开几十万像素的原始长文 */
-.qa-report-md-sections {
-  margin-top: 8px;
-}
-
-.qa-report-md-section-title {
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.qa-report-md-sections .ant-collapse-content-box > .x-markdown > :first-child {
-  margin-top: 0;
-}
-
 /* ------------------------------------------------------------ 执行详情页布局 */
 
 /* ProCard 自带 width:100%，再叠加 margin:24 会把卡片右边缘顶出视口 24px。
