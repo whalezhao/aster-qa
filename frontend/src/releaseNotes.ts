@@ -23,6 +23,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.40',
+    date: '2026-12-21',
+    items: [
+      {
+        category: 'fix',
+        title: '报告转录改为后台队列并支持历史报告回填',
+        description:
+          '报告转录从执行收尾中拆出，改为持久化后台队列异步处理，不再占用执行槽位；转录产物先写入临时目录再原子替换，按截图、report.md、report.json 顺序落盘，避免中途失败留下半份报告。转录失败会自动退避重试（最多 3 次），worker 重启时会重新排队未完成任务。结构化报告缺失时，报告页显示后台生成进度，完成后自动切换回关键帧视图，失败可手动重新生成；原始 Markdown 报告改为用户主动点击后查看。新增 backfill-reports.mjs 脚本，可对缺失或旧版 report.json 的历史 run 幂等回填。',
+      },
+    ],
+  },
+  {
     version: '0.6.39',
     date: '2026-12-21',
     items: [
