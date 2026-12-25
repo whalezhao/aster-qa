@@ -23,6 +23,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.41',
+    date: '2026-12-25',
+    items: [
+      {
+        category: 'improvement',
+        title: '升级执行器与前端依赖版本',
+        description:
+          '升级执行器数据库驱动 mysql2 3.24.6 → 3.25.0、前端请求库 axios 1.20.0 → 1.22.0、前端构建工具 vite 6.4.5 → 6.4.6，获得上游稳定性与兼容性修复。',
+      },
+    ],
+  },
+  {
     version: '0.6.40',
     date: '2026-12-21',
     items: [
