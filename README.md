@@ -147,6 +147,8 @@ docker compose up -d
 4. 新建功能 → 打开功能 →「用 AI 写用例」，描述要测什么。
 5. 新建测试任务，勾选功能并执行；执行记录里看结果与 AI 诊断。
 
+用例怎么写、各类规则怎么判定，见 [使用手册](docs/user-manual.md)。脚本节点速查见 [用例脚本快捷指导书](docs/aster-qa-script-cheatsheet.md)。
+
 ### 测试文件上传与下载
 
 在「系统详情 → 环境与变量 → 环境行 → 测试文件」上传 fixture，文件只对当前环境生效。记下文件 key（例如 `INVOICE_PDF`），用例里直接引用：

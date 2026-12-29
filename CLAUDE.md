@@ -119,7 +119,7 @@ PIPE**（会撑爆 64KB 缓冲区卡死 run）；`start_new_session=True` + `kil
 `aiAct / aiAssert / aiWaitFor / gotoUrl ...`；平台在 `backend/runner/scripts/` 里额外提供
 `api-nodes.ts`（接口请求）、`db-nodes.ts`（`dbAssert` 数据库比对）、`file-nodes.ts`
 （`upload` / `download`）以及编排用的 `capture`。节点速查见
-`docs/aster-qa-script-cheatsheet.md`，用户向说明见 README。
+`docs/aster-qa-script-cheatsheet.md`，完整用法见 `docs/user-manual.md`，部署说明见 README。
 
 ### 版本与发布
 
