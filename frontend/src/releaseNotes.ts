@@ -23,6 +23,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.42',
+    date: '2026-12-31',
+    items: [
+      {
+        category: 'improvement',
+        title: 'Aster QA 使用手册文档上线',
+        description:
+          '新增面向测试同学的使用手册 docs/user-manual.md，覆盖从第一次使用、测试资产组织、环境变量与测试文件、用例创建编辑调试，到 YAML 结构、变量引用、步骤节点、用例编排、任务执行、报告统计、规则总表、CI 定时通知与权限的完整说明；用例脚本快捷指导书同时补充了平台扩展节点（upload、download、dbAssert、capture、apiRequest）速查，README 与功能概览已加入交叉引用。',
+      },
+    ],
+  },
+  {
     version: '0.6.41',
     date: '2026-12-25',
     items: [
