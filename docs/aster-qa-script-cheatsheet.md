@@ -1,6 +1,7 @@
 # Aster QA 用例脚本快捷指导书
 
-> 适用：Aster QA 执行器当前版本。节点参数的完整清单以执行器版本的「节点说明」为准，本页是常用写法的速查。
+> 适用：Aster QA 执行器当前版本。节点参数的完整清单以执行器版本的「节点说明」为准，本页是常用写法的速查。  
+> 从登录、建用例到编排和执行规则，见 [使用手册](user-manual.md)。
 
 ## 1. 基本结构
 
@@ -69,6 +70,20 @@ cases:
 | `recordToReport` | `recordToReport: 关键步骤截图` | `options.content`、`options.screenshots` |
 
 其余节点（`aiLocate`、`aiHover`、`aiDoubleClick`、`aiRightClick`、`aiDragAndDrop`、`aiAsk`、`aiLongPress`、`aiPinch`、`aiClearInput`、`setViewportSize`、`setCookies`、`clearCookies`、`setAIContext`、`runGherkinScenario` 等）见执行器自带的节点说明。
+
+### 平台扩展节点
+
+这些节点由 Aster QA 提供，完整写法和规则见 [使用手册](user-manual.md) 第 8 节。
+
+| 节点 | 用途 | 要点 |
+| --- | --- | --- |
+| `upload` | 按环境文件 key 上传 | 必填 `prompt`，以及 `file` 或 `files`；不要写 `options` |
+| `download` | 触发浏览器下载并保留产物 | 必填 `trigger`；`filename` / `minBytes` 可选 |
+| `dbAssert` | 页面值与数据库列值比较 | 只读单条 SQL；`prompt` 与 `selector` 只写一个 |
+| `capture` | 把页面或库值记成流程变量 | 给编排下游用 `${变量名}`；`prompt` / `selector` / `sql` 只写一个 |
+| `apiRequest` | 发 HTTP 并断言响应 | 纯接口用例不必 `gotoUrl`；同用例后续接口用 `{{变量}}` |
+
+跨用例传值要放进编排：上游 capture，下游再用 `${变量名}`。同一条用例里 `capture` 之后，`${新变量}` 不会立刻生效。
 
 ### 精准定位（XPath）
 
