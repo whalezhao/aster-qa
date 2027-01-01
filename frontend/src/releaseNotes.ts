@@ -23,6 +23,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.6.43',
+    date: '2027-01-01',
+    items: [
+      {
+        category: 'improvement',
+        title: '升级前端请求库 axios',
+        description:
+          '前端请求库 axios 由 1.22.0 升级至 1.23.0，获得上游稳定性与兼容性修复。',
+      },
+    ],
+  },
+  {
     version: '0.6.42',
     date: '2026-12-31',
     items: [
